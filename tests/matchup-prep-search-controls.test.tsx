@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { scoutFixFixture } from "./fixtures/scout-four-fixes";
 
 const testState = vi.hoisted(() => ({
   navigate: vi.fn(),
@@ -12,6 +13,7 @@ const testState = vi.hoisted(() => ({
 vi.mock("wouter", () => ({
   useParams: () => testState.params,
   useLocation: () => ["/prep", testState.navigate],
+  useSearch: () => window.location.search.slice(1),
 }));
 
 vi.mock("@/contexts/ThemeContext", () => ({
@@ -96,19 +98,10 @@ describe("Matchup Prep scout controls", () => {
   });
 
   it("keeps the report export action available through a keyboard-operable menu", async () => {
-    testState.params = { username: "scouted-player" };
+    testState.params = { username: "humblelowkey" };
     testState.authFetch.mockResolvedValue({
       ok: true,
-      json: async () => ({
-        opponent: { username: "scouted-player" },
-        reportSnapshot: {
-          activeRequest: {
-            platform: "chesscom", normalizedUsername: "scouted-player", displayUsername: "scouted-player",
-            formats: ["rapid", "blitz", "bullet"], mode: "standard", maxGames: 30,
-            schemaVersion: "launch-3", requestedAt: "2026-09-05T00:00:00.000Z",
-          },
-        },
-      }),
+      json: async () => scoutFixFixture().report,
     });
 
     render(<MatchupPrep />);

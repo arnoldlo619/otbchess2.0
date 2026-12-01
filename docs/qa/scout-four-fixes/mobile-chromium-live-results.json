@@ -1,0 +1,50 @@
+[
+  {
+    "provider": "chesscom",
+    "format": "all",
+    "status": "rendered"
+  },
+  {
+    "provider": "chesscom",
+    "format": "rapid",
+    "status": 200,
+    "breakdown": {
+      "rapid": {
+        "games": 30,
+        "score": 0.5333333333333333
+      }
+    },
+    "avgRating": 1588
+  },
+  {
+    "provider": "chesscom",
+    "format": "blitz",
+    "status": 200,
+    "breakdown": {
+      "blitz": {
+        "games": 30,
+        "score": 0.55
+      }
+    },
+    "avgRating": 1340
+  },
+  {
+    "provider": "chesscom",
+    "format": "all",
+    "status": 200,
+    "breakdown": {
+      "blitz": {
+        "games": 30,
+        "score": 0.55
+      }
+    },
+    "avgRating": 1340
+  },
+  {
+    "provider": "lichess",
+    "username": "DrNykterstein",
+    "format": "blitz",
+    "status": "rendered",
+    "games": 30
+  }
+]

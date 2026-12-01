@@ -30,9 +30,11 @@ describe("Matchup Prep submit action", () => {
   it("does not let duplicate route-submit requests overwrite the active Chess.com response", () => {
     expect(source).toContain("const reportRequestIdRef = useRef(0)");
     expect(source).toContain("const requestId = ++reportRequestIdRef.current");
-    expect(source).toContain("if (requestId !== reportRequestIdRef.current) return;");
+    expect(source).toContain("const isLatestRequest = () => requestId === reportRequestIdRef.current && !controller.signal.aborted");
+    expect(source).toContain("if (!isLatestRequest()) return;");
     expect(source).toContain("const route = scoutRequestRoute(request)");
-    expect(source).toContain("const sameRoute = `${window.location.pathname}${window.location.search}` === route");
+    expect(source).toContain("const search = useSearch()");
+    expect(source).toContain('`${location}${search ? `?${search}` : ""}` === route');
   });
 
   it("uses a tactile primary-action treatment with accessible loading state", () => {

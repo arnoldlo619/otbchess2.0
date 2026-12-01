@@ -7,6 +7,7 @@
  */
 import { Chess } from "chess.js";
 import { createHash } from "crypto";
+import { z } from "zod";
 import type {
   AnalysisLaunchSubject,
   AnalysisResolveError,
@@ -22,6 +23,36 @@ import type {
 export const LICHESS_GAME_ID_RE = /^[A-Za-z0-9]{8}$/;
 const INITIAL_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 const UCI_RE = /^[a-h][1-8][a-h][1-8][qrbn]?$/;
+
+const launchPreferences = {
+  reportCacheKey: z.string().min(1).max(300),
+  evidenceClaimId: z.string().min(1).max(200).optional(),
+  playerColor: z.enum(["white", "black"]).optional(),
+  orientation: z.enum(["white", "black"]).optional(),
+  reportRecovery: z.object({
+    provider: z.enum(["chesscom", "lichess"]),
+    username: z.string().min(2).max(50),
+    format: z.enum(["all", "rapid", "blitz", "bullet"]),
+  }).strict().optional(),
+};
+
+/** Deliberately excludes browser FEN/PGN/URLs. The old gameId validator rejected every launch. */
+export const analysisResolveRequestSchema = z.object({
+  subject: z.discriminatedUnion("kind", [
+    z.object({
+      ...launchPreferences,
+      kind: z.literal("source-game"),
+      sourceGameKey: z.string().min(1).max(300),
+      initialPly: z.number().int().min(0).max(1024).optional(),
+    }).strict(),
+    z.object({
+      ...launchPreferences,
+      kind: z.literal("report-position"),
+      canonicalUciPath: z.array(z.string().regex(UCI_RE)).max(512),
+      sourceGameKey: z.string().min(1).max(300).optional(),
+    }).strict(),
+  ]),
+}).strict();
 
 export interface ReplayedPly {
   ply: number;
@@ -227,6 +258,9 @@ export function resolveAnalysisWorkspace(options: ResolveOptions): ResolveOutcom
   if (subject.reportCacheKey !== snapshot.reportCacheKey || report.reportSnapshot?.id !== snapshot.reportCacheKey) {
     return { ok: false, error: "cross_report_substitution", message: "This analysis request does not belong to the selected report." };
   }
+  // Color preferences affect presentation only; they never identify or authorize a position.
+  const playerColor = subject.playerColor === "white" || subject.playerColor === "black" ? subject.playerColor : snapshot.submittedMyColor;
+  const orientation = subject.orientation === "white" || subject.orientation === "black" ? subject.orientation : playerColor;
 
   if (subject.kind === "source-game") {
     if (!snapshot.evidenceGameKeys.includes(subject.sourceGameKey)) {
@@ -239,7 +273,7 @@ export function resolveAnalysisWorkspace(options: ResolveOptions): ResolveOutcom
 
     const replay = replayPgn(game.sans, game.result);
     if (!replay.ok) return { ok: false, error: "game_malformed", message: replay.message };
-    const position = derivePositionAtPly(replay, subject.initialPly ?? 0, snapshot.submittedMyColor);
+    const position = { ...derivePositionAtPly(replay, subject.initialPly ?? 0, orientation), playerColor };
     return {
       ok: true,
       workspace: {
@@ -296,7 +330,8 @@ export function resolveAnalysisWorkspace(options: ResolveOptions): ResolveOutcom
         sideToMove: replay.sideToMove,
         sanBreadcrumb: replay.sanBreadcrumb,
         uciPath: [...subject.canonicalUciPath],
-        orientation: snapshot.submittedMyColor,
+        orientation,
+        playerColor,
       },
       sourceProvenance: { provider: report.provider, reportCreatedAt },
     },

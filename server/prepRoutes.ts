@@ -11,9 +11,10 @@ import { rateLimit, ipKeyGenerator } from "express-rate-limit";
 import { getDb } from "./db.js";
 import { prepCache, savedPrepReports, gameSessions, users } from "../shared/schema.js";
 import { logger } from "./logger.js";
-import { validate, prepResolveSchema, prepSaveSchema, coachInsightSchema } from "./validation.js";
+import { validate, prepSaveSchema, coachInsightSchema } from "./validation.js";
 import { buildPrepReport, ENGINE_VERSION } from "./prepEngine.js";
-import { resolveAnalysisWorkspace } from "./prep/analysisResolver.js";
+import { analysisResolveRequestSchema, resolveAnalysisWorkspace } from "./prep/analysisResolver.js";
+import { analysisReportRequest } from "../shared/prepAnalysisRouting.js";
 import { enrichLichessGame, getEnrichmentRateLimitState } from "./services/lichessGameEnrichment.js";
 import { buildCachedPrepAnalysisReport, ENGINE_VERSION as ENGINE_VERSION_V3 } from "./prep/buildReport.js";
 import { fetchChesscom } from "./services/chesscom.js";
@@ -367,7 +368,7 @@ export function createPrepRouter(): Router {
   });
 
   // POST /analysis/resolve
-  router.post("/analysis/resolve", requireAuth, requirePrepPro, prepLimiter, validate(prepResolveSchema), async (req, res) => {
+  router.post("/analysis/resolve", requireAuth, requirePrepPro, prepLimiter, validate(analysisResolveRequestSchema), async (req, res) => {
     try {
       const { subject } = req.body as { subject: unknown };
       if (!subject || typeof subject !== "object") {
@@ -411,7 +412,29 @@ export function createPrepRouter(): Router {
       }
 
       if (!cachedReport) {
-        res.status(404).json({ ok: false, error: "report_not_found", message: "Report not found. Please re-run Matchup Prep." }); return;
+        // Restarted/expired memory bridges can rebuild the same provider + format
+        // through the existing report routing model. Resolution below still checks
+        // membership in the new server-verified paths; no client FEN is trusted.
+        const request = analysisReportRequest(cacheKey, (subject as AnalysisLaunchSubject).reportRecovery);
+        if (request) {
+          try {
+            const fetchOpts: FetchOpts = {
+              maxGames: request.maxGames, months: SCOUT_ARCHIVE_MONTHS,
+              timeClasses: request.formats, ratedOnly: true,
+              deadlineAt: Date.now() + PREP_PIPELINE_DEADLINE_MS,
+            };
+            const raw = request.platform === "lichess"
+              ? await fetchLichess(request.normalizedUsername, fetchOpts)
+              : await fetchChesscom(request.normalizedUsername, fetchOpts);
+            cachedReport = buildCachedPrepAnalysisReport(request.platform, request.normalizedUsername, raw, fetchOpts, cacheKey, request);
+            rememberPrepAnalysisReport(cacheKey, cachedReport);
+          } catch (err) {
+            logger.warn("[analysis resolve] Report recovery unavailable:", err);
+          }
+        }
+        if (!cachedReport) {
+          res.status(404).json({ ok: false, error: "report_not_found", message: "This report could not be recovered. Your selected moves are retained; retry or return to Matchup Prep." }); return;
+        }
       }
 
       const db = await getDb();
@@ -425,7 +448,7 @@ export function createPrepRouter(): Router {
       }
 
       const outcome = resolveAnalysisWorkspace({
-        subject: s as AnalysisLaunchSubject,
+        subject: subject as AnalysisLaunchSubject,
         report: cachedReport.report,
         snapshot: cachedReport.analysisSnapshot,
         reportCreatedAt: cachedReport.analysisSnapshot.createdAt,

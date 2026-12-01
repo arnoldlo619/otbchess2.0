@@ -1,10 +1,7 @@
-/**
- * Trusted Matchup Prep analysis launch URLs.
- *
- * Browser URLs carry only immutable report/game identifiers and a local return
- * destination. The server derives FEN, orientation, provider embeds, and PGN.
- */
-import type { AnalysisLaunchSubject } from "../../../shared/prepTypes";
+/** Trusted launch URLs carry report/game/path identifiers, never arbitrary FEN or PGN. */
+import type { AnalysisLaunchSubject, PrepExplorerState } from "../../../shared/prepTypes";
+import { analysisRecoveryFromReportKey } from "../../../shared/prepAnalysisRouting";
+import { buildPrepExplorerReturnUrl, safePrepReturnUrl } from "./prepExplorerState";
 
 type Provider = "lichess" | "chesscom" | "chessotb";
 
@@ -15,16 +12,15 @@ export function buildSourceGameAnalysisUrl(opts: {
   evidenceClaimId?: string;
   returnPath?: string;
   initialPly?: number;
+  explorerContext?: PrepExplorerState;
 }): string | null {
   const gameId = extractGameId(opts.sourceGameUrl, opts.provider);
   if (!gameId) return null;
   return buildAnalysisUrl({
-    kind: "source-game",
-    reportCacheKey: opts.reportCacheKey,
+    kind: "source-game", reportCacheKey: opts.reportCacheKey,
     sourceGameKey: `${opts.provider}:${gameId}`,
-    initialPly: opts.initialPly ?? 0,
-    evidenceClaimId: opts.evidenceClaimId,
-  }, opts.returnPath);
+    initialPly: opts.initialPly ?? 0, evidenceClaimId: opts.evidenceClaimId,
+  }, opts.returnPath, opts.explorerContext);
 }
 
 export function buildPositionAnalysisUrl(opts: {
@@ -34,22 +30,25 @@ export function buildPositionAnalysisUrl(opts: {
   returnPath?: string;
   sourceGameUrl?: string;
   provider?: Provider;
+  /** ForecastWalkthrough supplies this as the builder callback's second argument. */
+  explorerContext?: PrepExplorerState;
 }): string | null {
-  if (!opts.canonicalUciPath.every(uci => /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(uci))) return null;
+  if (opts.canonicalUciPath.length > 512 || !opts.canonicalUciPath.every(uci => /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(uci))) return null;
   const gameId = opts.sourceGameUrl && opts.provider ? extractGameId(opts.sourceGameUrl, opts.provider) : null;
   return buildAnalysisUrl({
-    kind: "report-position",
-    reportCacheKey: opts.reportCacheKey,
-    canonicalUciPath: opts.canonicalUciPath,
-    evidenceClaimId: opts.evidenceClaimId,
+    kind: "report-position", reportCacheKey: opts.reportCacheKey,
+    canonicalUciPath: opts.canonicalUciPath, evidenceClaimId: opts.evidenceClaimId,
     sourceGameKey: gameId && opts.provider ? `${opts.provider}:${gameId}` : undefined,
-  }, opts.returnPath);
+  }, opts.returnPath, opts.explorerContext);
 }
 
-function buildAnalysisUrl(subject: AnalysisLaunchSubject, returnPath?: string): string {
+function buildAnalysisUrl(subject: AnalysisLaunchSubject, returnPath?: string, context?: PrepExplorerState): string {
   const params = new URLSearchParams();
-  params.set("subject", JSON.stringify(subject));
-  if (returnPath?.startsWith("/prep")) params.set("return", returnPath);
+  const reportRecovery = analysisRecoveryFromReportKey(subject.reportCacheKey);
+  params.set("subject", JSON.stringify({ ...subject, ...(reportRecovery ? { reportRecovery } : {}), ...(context ? { playerColor: context.playerColor, orientation: context.orientation } : {}) }));
+  if (returnPath || context) params.set("return", context
+    ? buildPrepExplorerReturnUrl(returnPath ?? "/prep", { ...context, reportCacheKey: subject.reportCacheKey })
+    : safePrepReturnUrl(returnPath));
   return `/prep/analysis?${params.toString()}`;
 }
 

@@ -12,16 +12,17 @@
  * No raw FEN/PGN/provider URLs from the browser control the embed.
  */
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
-import { useLocation } from "wouter";
+import { useLocation, useSearch } from "wouter";
 import { useTheme } from "@/contexts/ThemeContext";
 import {
   ArrowLeft, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight,
   RefreshCw, RotateCcw, ExternalLink, Loader2, AlertCircle,
-  Target, Gamepad2,
+  Target, Gamepad2, Copy,
 } from "lucide-react";
 import { Chessboard } from "react-chessboard";
 import { Chess } from "chess.js";
 import { authFetch } from "@/lib/apiFetch";
+import { readPrepExplorerState, safePrepReturnUrl } from "@/lib/prepExplorerState";
 import { NavLogo } from "@/components/NavLogo";
 import { AvatarNavDropdown } from "@/components/AvatarNavDropdown";
 import { LichessEmbed } from "@/components/prep/LichessEmbed";
@@ -42,20 +43,18 @@ type AnalysisMode = "game-replay" | "position-analysis";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-function parseLaunchParams(): {
+function parseLaunchParams(search: string): {
   subject: AnalysisLaunchSubject | null;
   returnUrl: string;
 } {
-  const params = new URLSearchParams(window.location.search);
-  const candidateReturn = params.get("return") ?? "/prep";
-  const returnUrl = candidateReturn.startsWith("/prep") ? candidateReturn : "/prep";
+  const params = new URLSearchParams(search);
+  const returnUrl = safePrepReturnUrl(params.get("return"));
 
   try {
     const subjectStr = params.get("subject");
     if (!subjectStr) return { subject: null, returnUrl };
     const subject = JSON.parse(subjectStr) as AnalysisLaunchSubject;
-    // Basic validation
-    if (!subject.kind || !subject.reportCacheKey) return { subject: null, returnUrl };
+    if (!["source-game", "report-position"].includes(subject.kind) || typeof subject.reportCacheKey !== "string" || !subject.reportCacheKey) return { subject: null, returnUrl };
     return { subject, returnUrl };
   } catch {
     return { subject: null, returnUrl };
@@ -198,10 +197,31 @@ export default function PrepAnalysis() {
   const { theme } = useTheme();
   const isDark = theme === "dark";
   const [, navigate] = useLocation();
+  const search = useSearch();
   const headingRef = useRef<HTMLHeadingElement>(null);
 
   // Parse launch params from URL
-  const { subject, returnUrl } = useMemo(() => parseLaunchParams(), []);
+  // Wouter pre-decodes search. Use raw search so nested return state is decoded
+  // exactly once and report-key '+' separators never become query spaces.
+  const rawSearch = typeof window === "undefined" ? search : window.location.search;
+  const { subject, returnUrl } = useMemo(() => parseLaunchParams(rawSearch), [rawSearch]);
+  // This is a local recovery preview, never an authorized embed/workspace.
+  // Replay identifiers, not a browser-supplied FEN, so copy/retry retains counters.
+  const recoveryPosition = useMemo(() => {
+    const state = readPrepExplorerState(new URL(returnUrl, window.location.origin).search, subject?.reportCacheKey);
+    const chess = new Chess();
+    try {
+      if (subject?.kind === "report-position" && Array.isArray(subject.canonicalUciPath) && subject.canonicalUciPath.length <= 512) {
+        for (const uci of subject.canonicalUciPath) {
+          if (typeof uci !== "string" || !/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(uci)) return null;
+          chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
+        }
+      } else if (state) {
+        for (const san of state.selectedPath.slice(0, state.selectedPly)) chess.move(san);
+      } else return null;
+      return { fen: chess.fen(), orientation: subject?.orientation ?? state?.orientation ?? "white", sideToMove: chess.turn() === "w" ? "White" : "Black" };
+    } catch { return null; }
+  }, [returnUrl, subject]);
 
   // State
   const [workspace, setWorkspace] = useState<TrustedAnalysisWorkspace | null>(null);
@@ -210,9 +230,15 @@ export default function PrepAnalysis() {
   const [mode, setMode] = useState<AnalysisMode>("game-replay");
   const [currentPly, setCurrentPly] = useState(0);
   const [orientation, setOrientation] = useState<"white" | "black">("white");
+  const [retryCount, setRetryCount] = useState(0);
+  const [copyStatus, setCopyStatus] = useState<"idle" | "copied" | "failed">("idle");
 
   // Resolve workspace on mount
   useEffect(() => {
+    const controller = new AbortController();
+    setWorkspace(null);
+    setError(null);
+    setLoading(true);
     if (!subject) {
       setError("Invalid launch context. Please return to Matchup Prep and try again.");
       setLoading(false);
@@ -223,6 +249,7 @@ export default function PrepAnalysis() {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ subject }),
+      signal: controller.signal,
     })
       .then(async res => {
         const data = await res.json();
@@ -233,11 +260,12 @@ export default function PrepAnalysis() {
           if (res.status === 403) {
             throw new Error("You do not have access to this Matchup Prep analysis workspace.");
           }
-          throw new Error(data.message ?? `Error ${res.status}`);
+          throw new Error(data.message ?? (Array.isArray(data.issues) ? data.issues.join("; ") : `Error ${res.status}`));
         }
         return data.workspace as TrustedAnalysisWorkspace;
       })
       .then(ws => {
+        if (controller.signal.aborted) return;
         setWorkspace(ws);
         // Default mode based on launch kind
         setMode(ws.launchKind === "source-game" ? "game-replay" : "position-analysis");
@@ -248,20 +276,25 @@ export default function PrepAnalysis() {
         setTimeout(() => headingRef.current?.focus(), 100);
       })
       .catch(err => {
+        if (controller.signal.aborted) return;
         setError(err instanceof Error ? err.message : "Failed to load analysis workspace.");
         setLoading(false);
       });
-  }, [subject]);
+    return () => controller.abort();
+  }, [subject, retryCount]);
 
   // Derive current FEN from workspace PGN at currentPly
   const currentFen = useMemo(() => {
-    if (!workspace?.game?.canonicalPgn) return workspace?.position.fen ?? null;
+    if (!workspace) return null;
+    if (currentPly === workspace.position.ply) return workspace.position.fen;
     try {
       const chess = new Chess();
-      const sans = workspace.game.canonicalPgn
-        .replace(/\d+\./g, "")
-        .split(/\s+/)
-        .filter(Boolean);
+      let sans = workspace.position.sanBreadcrumb;
+      if (workspace.game?.canonicalPgn) {
+        const game = new Chess();
+        game.loadPgn(workspace.game.canonicalPgn);
+        sans = game.history();
+      }
       for (let i = 0; i < Math.min(currentPly, sans.length); i++) {
         chess.move(sans[i]);
       }
@@ -311,6 +344,11 @@ export default function PrepAnalysis() {
     setCurrentPly(workspace?.position.ply ?? 0);
   }, [workspace]);
 
+  const copyFen = async (fen: string) => {
+    try { await navigator.clipboard.writeText(fen); setCopyStatus("copied"); }
+    catch { setCopyStatus("failed"); }
+  };
+
   // Theme tokens
   const t = {
     card: isDark
@@ -343,6 +381,17 @@ export default function PrepAnalysis() {
           <AlertCircle className="w-10 h-10 text-red-400 mx-auto" />
           <h1 className={`text-lg font-bold ${t.textPrimary}`}>Analysis unavailable</h1>
           <p className={`text-sm ${t.textSecondary}`}>{error ?? "Could not load analysis workspace."}</p>
+          {recoveryPosition && (
+            <div className={t.card + " p-4 space-y-3 text-left"}>
+              <p className={`text-sm font-semibold ${t.textPrimary}`}>Selected position retained · {recoveryPosition.sideToMove} to move</p>
+              <p className={`text-xs ${t.textSecondary}`}>Local replay of your selected moves. Supporting analysis has not been verified yet.</p>
+              <div className="mx-auto max-w-sm"><Chessboard options={{ position: recoveryPosition.fen, boardOrientation: recoveryPosition.orientation, allowDragging: false }} /></div>
+              <code className={`block break-all text-xs ${t.textSecondary}`}>{recoveryPosition.fen}</code>
+              <button type="button" onClick={() => void copyFen(recoveryPosition.fen)} className={`inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-semibold ${isDark ? "bg-[#7ed957]/15 text-[#d1f5ba]" : "bg-[#e5f2df] text-[#234f31]"}`}><Copy className="h-4 w-4" />{copyStatus === "copied" ? "Copied" : "Copy FEN"}</button>
+              {copyStatus === "failed" && <p role="status" className="text-xs text-red-500">Copy failed. Select and copy the FEN above.</p>}
+            </div>
+          )}
+          {subject && <button type="button" onClick={() => setRetryCount(value => value + 1)} className={`inline-flex min-h-11 items-center gap-2 rounded-xl px-4 py-2 text-sm font-medium mr-2 ${isDark ? "bg-[#7ed957]/15 text-[#d1f5ba]" : "bg-[#e5f2df] text-[#234f31]"}`}><RefreshCw className="h-4 w-4" />Retry supporting analysis</button>}
           <button
             onClick={() => navigate(returnUrl)}
             className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-colors ${
@@ -612,12 +661,13 @@ export default function PrepAnalysis() {
             {analysisEmbedResult?.ok && analysisFallbackResult?.ok && (
               <div className={t.card + " p-3 sm:p-4 min-h-[min(880px,calc(100dvh-10rem))]"}>
                 <div className="mb-3 px-1">
-                  <p className={`text-sm font-semibold ${t.textPrimary}`}>Position analysis</p>
-                  <p className={`text-xs mt-1 ${t.textTertiary}`}>Full-workspace Lichess analysis with board, engine, opening explorer, and tablebase tools.</p>
-                </div>
-                <LichessEmbed
-                  embedUrl={analysisEmbedResult.url}
-                  title={`Lichess analysis board for position after ${currentPly === 0 ? "starting position" : sanBreadcrumb[currentPly - 1] ?? "move " + currentPly}`}
+                    <p className={`text-sm font-semibold ${t.textPrimary}`}>Position analysis</p>
+                    <p className={`text-xs mt-1 ${t.textTertiary}`}>Full-workspace Lichess analysis with board, engine, opening explorer, and tablebase tools.</p>
+                  </div>
+                  {currentFen && <div className="mb-3 flex flex-wrap items-center gap-2"><code className={`flex-1 break-all text-xs ${t.textSecondary}`}>{currentFen}</code><button type="button" onClick={() => void copyFen(currentFen)} className={`inline-flex min-h-11 items-center gap-1.5 px-3 text-sm font-semibold ${t.textSecondary}`}><Copy className="h-4 w-4" />{copyStatus === "copied" ? "Copied" : "Copy FEN"}</button></div>}
+                  <LichessEmbed
+                    embedUrl={analysisEmbedResult.url}
+                    title={`Lichess analysis board for position after ${currentPly === 0 ? "starting position" : sanBreadcrumb[currentPly - 1] ?? "move " + currentPly}`}
                   fallbackUrl={analysisFallbackResult.url}
                   fallbackLabel="Open full analysis on Lichess"
                   minHeight={860}

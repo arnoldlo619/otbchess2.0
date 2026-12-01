@@ -7,7 +7,7 @@
  * - Practice Board: ChessPracticeBoard (SRS quiz with real chessboard)
  */
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
-import { useParams, useLocation } from "wouter";
+import { useParams, useLocation, useSearch } from "wouter";
 import { useTheme } from "@/contexts/ThemeContext";
 import { useAuthContext } from "@/context/AuthContext";
 import {
@@ -62,6 +62,8 @@ import {
   activeScoutRequestFromQuery,
   createActiveScoutRequest,
   formatFilterForFormats,
+  normalizeScoutUsername,
+  scoutRequestCacheKey,
   scoutRequestRoute,
   scoutRequestSearchParams,
 } from "../../../shared/scoutRequest";
@@ -267,9 +269,31 @@ function getPracticeProgress(): Record<string, { count: number; lastPracticed: s
 
 // ── Main Component ─────────────────────────────────────────────────────────────────────────────
 
+/** Do not trust a cached payload to describe a different submitted report. */
+function scoutReportMatchesRequest(report: ScoutReportV3, request: ActiveScoutRequest): boolean {
+  const snapshot = report?.reportSnapshot;
+  const identity = snapshot?.activeRequest;
+  if (!identity || !Array.isArray(identity.formats) || !report.opponent?.timeControlSplit) return false;
+  const key = scoutRequestCacheKey(request);
+  return snapshot.id === key
+    && scoutRequestCacheKey(identity) === key
+    && normalizeScoutUsername(identity.displayUsername) === request.normalizedUsername
+    && report.version === 3
+    && report.provider === request.platform
+    && identity.formats.length > 0
+    && identity.formats.every(format => request.formats.includes(format))
+    && normalizeScoutUsername(report.opponent.username) === request.normalizedUsername
+    && Object.entries(report.opponent.timeControlSplit).every(([format, sample]) =>
+      sample.games === 0 || request.formats.includes(format as ActiveScoutRequest["formats"][number]));
+}
+
 export default function MatchupPrep() {
   const params = useParams<{ username?: string }>();
   const [location, navigate] = useLocation();
+  const search = useSearch();
+  const routeRequest = useMemo(() => params.username
+    ? activeScoutRequestFromQuery(params.username, new URLSearchParams(search))
+    : null, [params.username, search]);
   const { theme } = useTheme();
   const isDark = theme === "dark";
   const t = useDesignTokens(isDark);
@@ -281,6 +305,7 @@ export default function MatchupPrep() {
   const [error, setError] = useState<{ code: PrepErrorPayload["error"]; message: string } | null>(null);
   const reportRequestIdRef = useRef(0);
   const reportAbortRef = useRef<AbortController | null>(null);
+  const resolvedRouteScopeRef = useRef<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [activeTab, setActiveTab] = useState<Tab>("scout");
 
@@ -296,8 +321,14 @@ export default function MatchupPrep() {
 
   // Draft controls are intentionally separate from the submitted immutable request.
   const [provider, setProvider] = useState<Provider>("chesscom");
-  const [reportV3, setReportV3] = useState<ScoutReportV3 | null>(null);
+  const [loadedReportV3, setReportV3] = useState<ScoutReportV3 | null>(null);
   const [activeScoutRequest, setActiveScoutRequest] = useState<ActiveScoutRequest | null>(null);
+  // Also hide the old report in the render preceding the route effect.
+  const reportV3 = loadedReportV3 && routeRequest && scoutReportMatchesRequest(loadedReportV3, routeRequest)
+    ? loadedReportV3 : null;
+  const requestLabel = activeScoutRequest
+    ? `${activeScoutRequest.displayUsername} · ${activeScoutRequest.platform === "lichess" ? "Lichess" : "Chess.com"} · ${formatFilterForFormats(activeScoutRequest.formats) === "all" ? "All formats" : formatFilterForFormats(activeScoutRequest.formats).replace(/^./, character => character.toUpperCase())}`
+    : "";
 
   // Time-control filter for prep report
   type TcFilter = ScoutFormatFilter;
@@ -420,28 +451,16 @@ export default function MatchupPrep() {
     setActiveTab("practice");
   }
 
-  useEffect(() => {
-    if (params.username) {
-      const request = activeScoutRequestFromQuery(params.username, new URLSearchParams(window.location.search));
-      setSearchInput(request.displayUsername);
-      setProvider(request.platform);
-      setTcFilter(formatFilterForFormats(request.formats));
-      void fetchReport(request);
-    }
-  }, [params.username, location]);
-
-  useEffect(() => () => reportAbortRef.current?.abort(), []);
-
-  async function fetchReport(request: ActiveScoutRequest, refresh = false) {
+  const fetchReport = useCallback(async (request: ActiveScoutRequest, refresh = false) => {
     const requestId = ++reportRequestIdRef.current;
     reportAbortRef.current?.abort();
     const controller = new AbortController();
     reportAbortRef.current = controller;
+    const isLatestRequest = () => requestId === reportRequestIdRef.current && !controller.signal.aborted;
     setActiveScoutRequest(request);
-    if (refresh) {
-      setRefreshing(true);
-    } else {
-      setLoading(true);
+    setRefreshing(refresh);
+    setLoading(!refresh);
+    if (!refresh) {
       setReport(null);
       setReportV3(null);
       setActiveTab("scout");
@@ -451,10 +470,12 @@ export default function MatchupPrep() {
         const query = scoutRequestSearchParams(request);
         query.set("schema", "3");
         if (refresh) query.set("refresh", "true");
-        const url = `/api/prep/${encodeURIComponent(request.displayUsername)}?${query.toString()}`;
+        const url = `/api/prep/${encodeURIComponent(request.normalizedUsername)}?${query.toString()}`;
         const res = await authFetch(url, { signal: controller.signal });
+        if (!isLatestRequest()) return;
         if (!res.ok) {
           const data: PrepErrorPayload = await res.json().catch(() => ({ error: "UPSTREAM_UNAVAILABLE", message: "Unknown error" }));
+          if (!isLatestRequest()) return;
           const friendlyMsg: Record<PrepErrorPayload["error"], string> = {
             INVALID_USERNAME: "Username must be 2–50 characters.",
             PLAYER_NOT_FOUND: `Player "${request.displayUsername}" was not found on ${request.platform === "lichess" ? "Lichess" : "chess.com"}.`,
@@ -468,34 +489,90 @@ export default function MatchupPrep() {
             REQUEST_CANCELLED: "The scout request was cancelled.",
             UNKNOWN_ERROR: "We couldn’t generate a prep report yet. Please retry your report.",
           };
+          setReport(null);
+          setReportV3(null);
           setError({ code: data.error, message: friendlyMsg[data.error] ?? data.message ?? `Error ${res.status}` });
           return;
         }
         const data: ScoutReportV3 = await res.json();
-        if (requestId !== reportRequestIdRef.current) return;
+        if (!isLatestRequest()) return;
+        if (!scoutReportMatchesRequest(data, request)) {
+          setReport(null);
+          setReportV3(null);
+          setError({ code: "UNKNOWN_ERROR", message: "The returned report did not match the requested player, provider, or format. Please retry your report." });
+          return;
+        }
+        if (data.dataQuality.parsed === 0) {
+          setReport(null);
+          setReportV3(null);
+          setError({ code: "NO_ELIGIBLE_GAMES", message: "No eligible games were found for this requested format." });
+          return;
+        }
         setReportV3(data);
-        const completedRequest = data.reportSnapshot?.activeRequest ?? request;
-        setActiveScoutRequest(completedRequest);
         const updated = addRecentlyScouted({
-          username: completedRequest.displayUsername,
-          provider: completedRequest.platform,
-          formats: completedRequest.formats,
-          mode: completedRequest.mode,
-          maxGames: completedRequest.maxGames,
-          schemaVersion: completedRequest.schemaVersion,
-          explorerColor: completedRequest.explorerColor,
+          username: request.displayUsername,
+          provider: request.platform,
+          formats: request.formats,
+          mode: request.mode,
+          maxGames: request.maxGames,
+          schemaVersion: request.schemaVersion,
+          explorerColor: request.explorerColor,
         });
         setRecentlyScouted(updated);
     } catch (err: unknown) {
-      if (requestId !== reportRequestIdRef.current) return;
-      if (controller.signal.aborted) return;
+      if (!isLatestRequest()) return;
+      setReport(null);
+      setReportV3(null);
       setError({ code: "UPSTREAM_UNAVAILABLE", message: err instanceof Error ? err.message : "Failed to fetch prep report" });
     } finally {
-      if (requestId === reportRequestIdRef.current) {
+      if (isLatestRequest()) {
         reportAbortRef.current = null;
         setLoading(false);
         setRefreshing(false);
       }
+    }
+  }, []);
+
+  useEffect(() => {
+    // Explorer query fields are presentation state, not a submitted report.
+    // Wouter observes replaceState; only provider/player/format scope may refetch.
+    const scope = routeRequest ? scoutRequestCacheKey(routeRequest) : null;
+    if (resolvedRouteScopeRef.current === scope) return;
+    resolvedRouteScopeRef.current = scope;
+    if (routeRequest) {
+      setSearchInput(routeRequest.displayUsername);
+      setProvider(routeRequest.platform);
+      setTcFilter(formatFilterForFormats(routeRequest.formats));
+      void fetchReport(routeRequest);
+    } else {
+      // /prep is a fresh lookup, not the last report or its pending request.
+      ++reportRequestIdRef.current;
+      reportAbortRef.current?.abort();
+      reportAbortRef.current = null;
+      setActiveScoutRequest(null);
+      setSearchInput("");
+      setReport(null);
+      setReportV3(null);
+      setError(null);
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, [routeRequest, fetchReport]);
+
+  useEffect(() => () => {
+    ++reportRequestIdRef.current;
+    reportAbortRef.current?.abort();
+  }, []);
+
+  function submitScoutRequest(request: ActiveScoutRequest) {
+    setSearchInput(request.displayUsername);
+    setProvider(request.platform);
+    setTcFilter(formatFilterForFormats(request.formats));
+    const route = scoutRequestRoute(request);
+    if (`${location}${search ? `?${search}` : ""}` === route) {
+      void fetchReport(request);
+    } else {
+      navigate(route);
     }
   }
 
@@ -567,13 +644,7 @@ export default function MatchupPrep() {
     const u = searchInput.trim();
     if (!u) return;
     const request = createActiveScoutRequest({ platform: provider, displayUsername: u, format: tcFilter });
-    const route = scoutRequestRoute(request);
-    const sameRoute = `${window.location.pathname}${window.location.search}` === route;
-    if (sameRoute) {
-      void fetchReport(request);
-      return;
-    }
-    navigate(route);
+    submitScoutRequest(request);
   }
 
   // ── Derive top weaknesses from opponent data ──
@@ -651,7 +722,7 @@ export default function MatchupPrep() {
               <>
                 <button
                   onClick={() => {
-                    const completedRequest = reportV3?.reportSnapshot?.activeRequest ?? activeScoutRequest;
+                    const completedRequest = activeScoutRequest ?? reportV3?.reportSnapshot?.activeRequest;
                     if (completedRequest) void fetchReport({ ...completedRequest, requestedAt: new Date().toISOString() }, true);
                   }}
                   disabled={refreshing}
@@ -741,7 +812,6 @@ export default function MatchupPrep() {
                   }`}
                   aria-label="Scout opponent filters"
                   aria-busy={loading}
-                  disabled={loading}
                 >
                   {loading ? <><Loader2 className="h-4 w-4 animate-spin" /> Building report</> : <><span>Scout opponent</span><ChevronDown className="h-4 w-4 transition-transform duration-200 group-data-[state=open]:rotate-180" /></>}
                 </button>
@@ -764,9 +834,9 @@ export default function MatchupPrep() {
                 <button
                   type="submit"
                   form="scout-opponent-form"
-                  disabled={!searchInput.trim() || loading}
+                  disabled={!searchInput.trim()}
                   className={`flex min-h-10 w-full items-center justify-center rounded-lg px-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8dcc9b] ${
-                    searchInput.trim() && !loading
+                    searchInput.trim()
                       ? "bg-[#4e805d] text-white hover:bg-[#416f50]"
                       : isDark ? "cursor-not-allowed bg-white/10 text-white/35" : "cursor-not-allowed bg-[#e8f0e5] text-[#56715b]"
                   }`}
@@ -791,10 +861,7 @@ export default function MatchupPrep() {
                 displayUsername: saved.opponentUsername,
                 requestedAt: new Date().toISOString(),
               };
-              setSearchInput(request.displayUsername);
-              setProvider(request.platform);
-              setTcFilter(formatFilterForFormats(request.formats));
-              navigate(scoutRequestRoute(request));
+              submitScoutRequest(request);
               setShowSavedPanel(false);
             }}
             onDelete={handleDeleteSaved}
@@ -806,7 +873,8 @@ export default function MatchupPrep() {
 
         {/* ── Loading State ── */}
         {loading && (
-          <section className={`animate-pulse rounded-xl border p-4 sm:p-6 ${isDark ? "border-white/10 bg-[#0b2a20]" : "border-[#c8d8c1] bg-white"}`} aria-busy="true" aria-label="Building your opponent report">
+          <section className={`animate-pulse rounded-xl border p-4 sm:p-6 ${isDark ? "border-white/10 bg-[#0b2a20]" : "border-[#c8d8c1] bg-white"}`} aria-busy="true" aria-label={`Building report for ${requestLabel}`}>
+            <p role="status" className={`mb-4 text-sm font-semibold ${t.textPrimary}`}>Building report for {requestLabel}</p>
             <div className={`h-3 w-44 rounded ${isDark ? "bg-white/10" : "bg-[#d8e1d3]"}`} />
             <div className={`mt-4 h-12 w-2/5 max-w-[22rem] rounded ${isDark ? "bg-white/10" : "bg-[#d8e1d3]"}`} />
             <div className={`mt-8 grid gap-px overflow-hidden rounded-lg border sm:grid-cols-3 xl:grid-cols-6 ${isDark ? "border-white/10 bg-white/10" : "border-[#d8e1d3] bg-[#d8e1d3]"}`}>
@@ -821,16 +889,19 @@ export default function MatchupPrep() {
           <PrepErrorState
             error={error.message}
             errorCode={error.code}
-            username={searchInput}
-            provider={provider}
+            username={activeScoutRequest?.displayUsername ?? ""}
+            provider={activeScoutRequest?.platform ?? "chesscom"}
+            requestLabel={requestLabel}
             onRetry={() => {
-              const request = createActiveScoutRequest({ platform: provider, displayUsername: searchInput, format: tcFilter });
-              void fetchReport(request);
+              if (activeScoutRequest) submitScoutRequest({ ...activeScoutRequest, requestedAt: new Date().toISOString() });
             }}
             onUseAllFormats={() => {
-              setTcFilter("all");
-              const request = createActiveScoutRequest({ platform: provider, displayUsername: searchInput, format: "all" });
-              void fetchReport(request);
+              if (activeScoutRequest) submitScoutRequest(createActiveScoutRequest({
+                platform: activeScoutRequest.platform,
+                displayUsername: activeScoutRequest.displayUsername,
+                explorerColor: activeScoutRequest.explorerColor,
+                format: "all",
+              }));
             }}
             isDark={isDark}
             t={t}
@@ -926,16 +997,13 @@ export default function MatchupPrep() {
           <RecentlyScoutedChips
             entries={recentlyScouted}
             onSelect={(entry) => {
-              setSearchInput(entry.username);
-              setProvider(entry.provider);
-              setTcFilter(formatFilterForFormats(entry.formats));
               const request = createActiveScoutRequest({
                 platform: entry.provider,
                 displayUsername: entry.username,
                 format: formatFilterForFormats(entry.formats),
                 explorerColor: entry.explorerColor,
               });
-              navigate(scoutRequestRoute(request));
+              submitScoutRequest(request);
             }}
             onRemove={(entry) => { const updated = removeRecentlyScouted(entry); setRecentlyScouted(updated); }}
             isDark={isDark}
@@ -2324,12 +2392,13 @@ function PracticeBoardTab({
 
 // ── Detailed Error State (requirement 11) ───────────────────────────────────────────────────────────────────────────
 function PrepErrorState({
-  error, errorCode, username, provider, onRetry, onUseAllFormats, isDark, t
+  error, errorCode, username, provider, requestLabel, onRetry, onUseAllFormats, isDark, t
 }: {
   error: string;
   errorCode?: PrepErrorPayload["error"];
   username: string;
   provider: "chesscom" | "lichess";
+  requestLabel: string;
   onRetry: () => void;
   onUseAllFormats: () => void;
   isDark: boolean;
@@ -2342,12 +2411,13 @@ function PrepErrorState({
   });
 
   return (
-    <div className={`${t.card} p-5 sm:p-6`}>
+    <div role="alert" className={`${t.card} p-5 sm:p-6`}>
+      <p className={`mb-3 text-sm font-semibold ${t.textPrimary}`}>{requestLabel}</p>
       <div className="flex items-start gap-3 mb-4">
         <AlertCircle className="w-5 h-5 text-red-400 shrink-0 mt-0.5" />
         <div>
           <p className={`text-sm font-semibold ${t.textPrimary}`}>{presentation.title}</p>
-          <p className={`text-xs mt-1 leading-relaxed ${t.textTertiary}`}>{presentation.detail}</p>
+          <p className={`text-xs mt-1 leading-relaxed ${t.textTertiary}`}>{error || presentation.detail}</p>
         </div>
       </div>
       <div className={`p-3 rounded-xl mb-4 ${

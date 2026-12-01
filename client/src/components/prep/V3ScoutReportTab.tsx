@@ -4,6 +4,8 @@ import { AlertCircle, ChevronRight, Database, LockKeyhole } from "lucide-react";
 
 import type { ScoutAction, ScoutReportV3 } from "../../../../shared/prepTypes";
 import { projectScoutReport } from "../../../../shared/scoutReportProjection";
+import { distinctScoutTasks, scoutLeadInsights, type ScoutLeadInsight } from "../../../../shared/scoutLeadInsight";
+import { formatFilterForFormats } from "../../../../shared/scoutRequest";
 import { formatScoutDateUtc, formatScoutDateWindowUtc } from "../../lib/scoutDateDisplay";
 import { ForecastWalkthrough } from "./ForecastWalkthrough";
 import { DataQualityBanner } from "./DataQualityBanner";
@@ -63,32 +65,17 @@ function actionConfidence(action: ScoutAction): string {
   return action.confidence.replace(/_/g, " ").replace(/^./, letter => letter.toUpperCase());
 }
 
-function moverForBranch(move: ScoutReportV3["openingForecast"]["white"][number]): "white" | "black" | null {
-  if (move.previewPath?.length) return move.previewPath.length % 2 === 1 ? "white" : "black";
-  if (move.sideToMove) return move.sideToMove === "white" ? "black" : "white";
-  return null;
-}
-
-function formatMove(move: ScoutReportV3["openingForecast"]["white"][number]): string {
-  const mover = moverForBranch(move);
-  const moveNumber = move.moveNumber ?? (move.previewPath?.length ? Math.ceil(move.previewPath.length / 2) : undefined);
-  if (!moveNumber || !mover) return move.moveSan;
-  return `${moveNumber}${mover === "black" ? "..." : "."} ${move.moveSan}`;
-}
-
-function firstObservedMove(branches: ScoutReportV3["openingForecast"]["white"], color: "white" | "black"): string | null {
-  for (const branch of branches) {
-    const mover = moverForBranch(branch);
-    if (mover === color) return formatMove(branch);
-    const nested = firstObservedMove(branch.children, color);
-    if (nested) return nested;
-  }
-  return null;
-}
-
 function formatMoveSequence(moves?: string[]): string | null {
   if (!moves?.length) return null;
   return moves.map((move, index) => `${Math.floor(index / 2) + 1}${index % 2 ? "..." : "."} ${move}`).join(" ");
+}
+
+function LeadInsight({ insight, isDark, t, onPractice, stale }: { insight: ScoutLeadInsight; isDark: boolean; t: Tokens; onPractice: () => void; stale: boolean }) {
+  return <article data-testid="scout-lead-insight" className={`mt-4 rounded-lg border p-4 sm:p-5 ${isDark ? "border-[#7ED957]/30 bg-[#0b2a20]" : "border-[#b8d2ae] bg-[#f2f8ee]"}`}>
+    <h3 className={`text-lg font-bold leading-snug sm:text-xl ${t.textPrimary}`}>{insight.statement}</h3>
+    <p className={`mt-2 text-sm leading-relaxed ${t.textSecondary}`}>{stale ? "Historical sample. Re-scout before relying on this tendency." : insight.sparse ? "Limited evidence in this sample; this is a tendency to check, not a prediction." : "A repeated tendency in this report, not a guarantee of their next move."}</p>
+    <button type="button" onClick={onPractice} className={`mt-4 inline-flex min-h-11 items-center justify-center gap-2 rounded-md px-4 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7ED957] focus-visible:ring-offset-2 ${isDark ? "bg-[#7ED957] text-[#08241a] hover:bg-[#a0e87d] focus-visible:ring-offset-[#0b2a20]" : "bg-[#315640] text-white hover:bg-[#23482f] focus-visible:ring-offset-[#f2f8ee]"}`}>{insight.actionLabel}<ChevronRight aria-hidden="true" className="h-4 w-4" /></button>
+  </article>;
 }
 
 function OpponentProfileAvatar({ username, provider, isDark }: { username: string; provider: ScoutReportV3["provider"]; isDark: boolean }) {
@@ -111,18 +98,18 @@ function OpponentProfileAvatar({ username, provider, isDark }: { username: strin
   );
 }
 
-function ActionCard({ action, index, isDark, t, analysisHref, expectedMoves }: { action: ScoutAction; index: number; isDark: boolean; t: Tokens; analysisHref: string | null; expectedMoves: { white: string | null; black: string | null } }) {
+function ActionCard({ action, index, isDark, t, analysisHref }: { action: ScoutAction; index: number; isDark: boolean; t: Tokens; analysisHref: string | null }) {
   const copy = ACTION_COPY[action.type];
   const denominator = action.evidence.parentGames ?? action.evidence.relevantGames;
-  const isExpectCard = action.type === "expect";
   return (
     <article className={`flex min-h-[258px] flex-col rounded-lg border p-5 sm:p-6 ${isDark ? "border-white/10 bg-[#0b2a20]" : "border-[#c8d8c1] bg-white"}`}>
       <div className="flex items-center justify-between gap-3">
         <span className={`text-xs font-bold uppercase tracking-[0.16em] ${isDark ? "text-[#aeea91]" : "text-[#315640]"}`}>{copy.label}</span>
         <span className={`grid h-8 w-8 place-items-center rounded-full border text-xs font-bold ${isDark ? "border-white/15 text-white/65" : "border-[#b8cdb0] text-[#315640]"}`}>{copy.number ?? index + 1}</span>
       </div>
-      <h3 className={`mt-6 text-xl font-bold leading-tight tracking-tight ${t.textPrimary}`}>{isExpectCard ? "Expect these opening moves" : action.title}</h3>
-      {isExpectCard ? <dl className={`mt-4 space-y-2 rounded-md border px-3 py-3 text-sm ${isDark ? "border-white/10 bg-black/10" : "border-[#d8e1d3] bg-[#f7faf5]"}`}><div className="flex items-baseline justify-between gap-3"><dt data-testid="scout-brief-as-white" className={`scout-brief-move-label text-base font-bold tracking-[-0.01em] ${isDark ? "text-[#d7ffbc]" : "text-[#234f31]"}`}>As White:</dt><dd className={`font-mono font-bold ${t.textPrimary}`}>{expectedMoves.white ?? "No repeated first move"}</dd></div><div className="flex items-baseline justify-between gap-3"><dt data-testid="scout-brief-as-black" className={`scout-brief-move-label text-base font-bold tracking-[-0.01em] ${isDark ? "text-[#d7ffbc]" : "text-[#234f31]"}`}>As Black:</dt><dd className={`font-mono font-bold ${t.textPrimary}`}>{expectedMoves.black ?? "No repeated first move"}</dd></div></dl> : <><p className={`mt-3 text-sm leading-relaxed ${t.textSecondary}`}>{action.whyItMatters}</p>{action.action.legalLine?.length ? <p className={`mt-4 font-mono text-sm font-bold ${isDark ? "text-[#FFF598]" : "text-[#6f6500]"}`}>{action.action.legalLine.join(" ")}</p> : null}</>}
+      <h3 className={`mt-6 text-xl font-bold leading-tight tracking-tight ${t.textPrimary}`}>{action.title}</h3>
+      <p className={`mt-3 text-sm leading-relaxed ${t.textSecondary}`}>{action.whyItMatters}</p>
+      {action.action.legalLine?.length ? <p className={`mt-4 font-mono text-sm font-bold ${isDark ? "text-[#FFF598]" : "text-[#234f31]"}`}>{action.action.legalLine.join(" ")}</p> : null}
       <div className={`mt-auto flex flex-wrap items-center justify-between gap-2 border-t pt-4 text-xs ${isDark ? "border-white/10" : "border-[#d8e1d3]"} ${t.textTertiary}`}>
         <span><strong className={t.textPrimary}>{action.evidence.relevantGames} of {denominator}</strong> observed games</span>
         <span>{actionConfidence(action)}</span>
@@ -167,17 +154,23 @@ function OpeningSnapshot({ report, isDark, t }: { report: ScoutReportV3; isDark:
 
 export function V3ScoutReportTab({ report, isDark, t, reportCacheKey }: Props) {
   const [evidenceOpen, setEvidenceOpen] = useState(false);
+  const [practiceTarget, setPracticeTarget] = useState<{ playerColor: "white" | "black"; path: string[]; revision: number; reportId: string }>();
   if (!report.reportSnapshot) {
     return <div className={`${t.card} flex items-start gap-3 p-5`} role="status"><AlertCircle aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-amber-500" /><div><h2 className={`text-base font-bold ${t.textPrimary}`}>Update this report</h2><p className={`mt-1 text-sm ${t.textSecondary}`}>This saved report predates immutable scouting snapshots. Run the scout again before using its recommendations or exports.</p></div></div>;
   }
 
   const view = projectScoutReport(report);
   const hasProAccess = view.tier === "pro";
-  const actions = view.actions.slice(0, 3);
+  const insights = scoutLeadInsights(report);
+  const lead = insights[0];
+  const alternate = insights.find(insight => insight.opponentColor !== lead?.opponentColor);
+  const actions = distinctScoutTasks(view.actions, lead);
   const supportingFacts = report.insights
     .filter(insight => insight.sampleSize >= 6)
     .filter(insight => !new Set(view.actions.map(action => action.sourceInsightId)).has(insight.id));
   const providerLabel = view.opponent.provider === "lichess" ? "Lichess" : "Chess.com";
+  const format = formatFilterForFormats(view.snapshot.activeRequest.formats);
+  const formatLabel = format === "all" ? "All formats" : format.charAt(0).toUpperCase() + format.slice(1);
   const combinedRecord = (["white", "black"] as const).reduce((total, color) => ({
     w: total.w + report.opponent.record[color].w,
     d: total.d + report.opponent.record[color].d,
@@ -187,15 +180,12 @@ export function V3ScoutReportTab({ report, isDark, t, reportCacheKey }: Props) {
   const overallScore = combinedGames ? Math.round(((combinedRecord.w + combinedRecord.d * 0.5) / combinedGames) * 100) : null;
   const whiteWinPercentage = winPercentage(report.opponent.record.white);
   const blackWinPercentage = winPercentage(report.opponent.record.black);
-  const expectedMoves = { white: firstObservedMove(report.openingForecast.white, "white"), black: firstObservedMove(report.openingForecast.black, "black") };
   const actionHref = (action: ScoutAction): string | null => {
     if (!reportCacheKey || !action.action.legalLine?.length || action.action.source !== "recentEvidence") return null;
     const path = canonicalUciPathFromSanLine(action.action.legalLine.join(" "));
-    return path ? buildPositionAnalysisUrl({ reportCacheKey, canonicalUciPath: path, evidenceClaimId: action.sourceInsightId, returnPath: `${window.location.pathname}${window.location.search}#scout-brief` }) : null;
+    return path ? buildPositionAnalysisUrl({ reportCacheKey, canonicalUciPath: path, evidenceClaimId: action.sourceInsightId, returnPath: `${window.location.pathname}${window.location.search}#scout-brief`, explorerContext: { version: 1, playerColor: action.colorPerspective, orientation: action.colorPerspective, selectedPath: action.action.legalLine, selectedPly: path.length, reportCacheKey } }) : null;
   };
-  const progressAction = actions[0];
-  const progressTotal = progressAction?.evidence.parentGames ?? progressAction?.evidence.relevantGames ?? 0;
-  const progressValue = progressAction && progressTotal ? Math.min(100, Math.round((progressAction.evidence.relevantGames / progressTotal) * 100)) : 0;
+  const practiceInsight = (insight: ScoutLeadInsight) => setPracticeTarget(previous => ({ playerColor: insight.playerColor, path: insight.path, revision: (previous?.revision ?? 0) + 1, reportId: view.snapshot.id }));
 
   return (
     <div className="space-y-5 sm:space-y-6">
@@ -204,7 +194,7 @@ export function V3ScoutReportTab({ report, isDark, t, reportCacheKey }: Props) {
           <div className="flex min-w-0 items-center gap-3 sm:gap-4">
             <OpponentProfileAvatar username={report.opponent.username} provider={report.provider} isDark={isDark} />
             <div className="min-w-0">
-              <p className={`text-[11px] font-bold uppercase tracking-[0.18em] ${isDark ? "text-[#aeea91]" : "text-[#315640]"}`}>Scout report / {providerLabel}</p>
+              <p data-testid="scout-active-scope" className={`text-sm font-semibold ${isDark ? "text-[#aeea91]" : "text-[#315640]"}`}>{providerLabel} <span aria-hidden="true">·</span> {formatLabel}</p>
               <h1 id="scout-report-title" className={`mt-2 break-words text-3xl font-black uppercase italic tracking-[-0.05em] sm:text-5xl ${t.textPrimary}`} style={{ fontFamily: "'Clash Display', sans-serif" }}>{report.opponent.username}</h1>
               <p className={`mt-2 text-base sm:text-lg ${t.textSecondary}`}><strong className={t.textPrimary}>{whiteWinPercentage} as White</strong> <span aria-hidden="true">·</span> <strong className={t.textPrimary}>{blackWinPercentage} as Black</strong></p>
             </div>
@@ -214,6 +204,11 @@ export function V3ScoutReportTab({ report, isDark, t, reportCacheKey }: Props) {
             <span className={`rounded-full border px-3 py-1.5 text-xs font-semibold ${report.dataQuality.grade === "A" || report.dataQuality.grade === "B" ? (isDark ? "border-[#7ED957]/35 bg-[#7ED957]/10 text-[#aeea91]" : "border-[#6da05d]/40 bg-[#edf7e8] text-[#315640]") : (isDark ? "border-amber-300/35 bg-amber-300/10 text-amber-200" : "border-amber-500/35 bg-amber-50 text-amber-800")}`}>{report.dataQuality.grade === "A" ? "Strong data" : report.dataQuality.grade === "B" ? "Fair data" : "Limited data"}</span>
           </div>
         </header>
+
+        {hasProAccess && <section id="scout-brief" className="mt-5 scroll-mt-24" aria-labelledby="scout-brief-title">
+          <h2 id="scout-brief-title" className={`text-xl font-bold tracking-tight sm:text-2xl ${t.textPrimary}`}>The 30-second plan</h2>
+          {lead ? <LeadInsight insight={lead} isDark={isDark} t={t} onPractice={() => practiceInsight(lead)} stale={view.freshness === "stale"} /> : <p className={`mt-3 text-sm leading-relaxed ${t.textSecondary}`}>No repeated opening move has enough verified evidence in this sample yet.</p>}
+        </section>}
 
         <dl className={`mt-6 grid overflow-hidden rounded-lg border sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 ${isDark ? "border-white/10 bg-[#0b2a20]" : "border-[#c8d8c1] bg-[#f7faf5]"}`}>
           <div className="border-b border-r border-current/10 p-4"><dt className={`text-[10px] font-bold uppercase tracking-[0.12em] ${t.textTertiary}`}>Opponent rating</dt><dd className={`mt-2 text-base font-bold ${t.textPrimary}`}>{view.opponent.avgRating ? `${view.opponent.avgRating} avg` : "Unavailable"}</dd></div>
@@ -227,19 +222,10 @@ export function V3ScoutReportTab({ report, isDark, t, reportCacheKey }: Props) {
 
       {hasProAccess ? (
         <>
-          <section id="scout-brief" aria-labelledby="scout-brief-title">
-            <header className="flex flex-wrap items-end justify-between gap-3">
-              <div>
-                <p className={`text-[11px] font-bold uppercase tracking-[0.18em] ${isDark ? "text-[#aeea91]" : "text-[#315640]"}`}>Your scout brief</p>
-                <h2 id="scout-brief-title" className={`mt-1 text-2xl font-bold tracking-tight sm:text-3xl ${t.textPrimary}`}>The 30-second plan</h2>
-              </div>
-              <p className={`text-sm ${t.textSecondary}`}>{actions.length > 0 ? `${actions.length} actions. No repeated filler.` : "No action card meets the evidence threshold yet."}</p>
-            </header>
-            {actions.length > 0 ? <div className="mt-5 grid gap-3 lg:grid-cols-3">{actions.map((action, index) => <ActionCard key={action.id} action={action} index={index} isDark={isDark} t={t} analysisHref={actionHref(action)} expectedMoves={expectedMoves} />)}</div> : <div className={`${t.card} mt-5 p-5`}><h3 className={`text-base font-bold ${t.textPrimary}`}>No repeated opening line yet</h3><p className={`mt-2 text-sm leading-relaxed ${t.textSecondary}`}>This report needs at least two verified games in the same opening sequence before it can create a practical plan.</p></div>}
-          </section>
-          {progressAction && <section className={`rounded-lg border px-4 py-4 sm:px-5 ${isDark ? "border-[#7ED957]/25 bg-[#7ED957]/[0.045]" : "border-[#b8d2ae] bg-[#f2f8ee]"}`} aria-label="Primary opening evidence share"><div className="flex flex-wrap items-center justify-between gap-3"><span className={`text-sm font-bold ${t.textPrimary}`}>{progressAction.title}</span><span className={`text-xs font-semibold ${t.textSecondary}`}>{progressAction.evidence.relevantGames} of {progressTotal} observed games</span></div><div className={`mt-3 h-2 overflow-hidden rounded-full ${isDark ? "bg-white/10" : "bg-[#dcebd6]"}`}><div className="h-full rounded-full bg-[#7ED957] transition-[width] duration-300" style={{ width: `${progressValue}%` }} /></div></section>}
+          {alternate && <section aria-label={`Preparation if you play ${alternate.playerColor}`}><h2 className={`text-lg font-bold ${t.textPrimary}`}>If you play {alternate.playerColor === "white" ? "White" : "Black"}</h2><LeadInsight insight={alternate} isDark={isDark} t={t} onPractice={() => practiceInsight(alternate)} stale={view.freshness === "stale"} /></section>}
+          {actions.length > 0 && <section aria-label="Distinct practice tasks" className="grid gap-3 lg:grid-cols-2">{actions.map((action, index) => <ActionCard key={action.id} action={action} index={index} isDark={isDark} t={t} analysisHref={actionHref(action)} />)}</section>}
           <OpeningSnapshot report={report} isDark={isDark} t={t} />
-          <ForecastWalkthrough openingForecast={report.openingForecast} isDark={isDark} t={t} opponentUsername={report.opponent.username} opponentRating={report.opponent.avgRating} analysisHrefForUciPath={reportCacheKey ? canonicalUciPath => buildPositionAnalysisUrl({ reportCacheKey, canonicalUciPath, returnPath: `${window.location.pathname}${window.location.search}#opening-forecast` }) : undefined} />
+          <ForecastWalkthrough key={report.reportSnapshot.id} reportCacheKey={reportCacheKey} openingForecast={report.openingForecast} initialExplorerColor={report.reportSnapshot.activeRequest.explorerColor} practiceTarget={practiceTarget?.reportId === view.snapshot.id ? practiceTarget : undefined} isDark={isDark} t={t} opponentUsername={report.opponent.username} opponentRating={report.opponent.avgRating} analysisHrefForUciPath={reportCacheKey ? (canonicalUciPath, explorerContext) => buildPositionAnalysisUrl({ reportCacheKey, canonicalUciPath, explorerContext, returnPath: `${window.location.pathname}${window.location.search}#opening-forecast` }) : undefined} />
           <details className={`${t.card} group overflow-hidden`} open={evidenceOpen} onToggle={event => setEvidenceOpen(event.currentTarget.open)}>
             <summary aria-expanded={evidenceOpen} className={`flex min-h-14 cursor-pointer list-none items-center gap-3 px-4 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#7ED957] sm:px-5 ${isDark ? "hover:bg-white/[0.025]" : "hover:bg-[#f7faf5]"}`}><Database aria-hidden="true" className={`h-4 w-4 ${t.textTertiary}`} /><span className={`flex-1 text-sm font-semibold ${t.textPrimary}`}>Evidence summary</span><span className={`text-xs ${t.textTertiary}`}>{supportingFacts.length} supporting fact{supportingFacts.length === 1 ? "" : "s"}</span><ChevronRight aria-hidden="true" className={`h-4 w-4 transition-transform group-open:rotate-90 ${t.textTertiary}`} /></summary>
             <div className={`border-t px-4 py-4 sm:px-5 ${t.divider}`}><DataQualityBanner dataQuality={report.dataQuality} isDark={isDark} />{supportingFacts.length > 0 && <ul className="mt-4 space-y-2">{supportingFacts.map(fact => <li key={fact.id} className={`rounded-lg border p-3 text-sm ${isDark ? "border-white/10 bg-black/15" : "border-[#d8e1d3] bg-[#f7faf5]"}`}><p className={`font-semibold leading-relaxed ${t.textPrimary}`}>{fact.claim}</p><p className={`mt-1 text-xs ${t.textTertiary}`}>{fact.evidence.stat} · {fact.confidence.replace("_", " ")} confidence</p></li>)}</ul>}</div>

@@ -97,7 +97,8 @@ describe("Matchup Prep launch blockers before remediation", () => {
     expect(scoutRequestRoute(lichess)).toContain("provider=lichess");
     expect(scoutRequestCacheKey(lichess)).not.toBe(scoutRequestCacheKey(chesscom));
     expect(pageSource).toContain("scoutRequestRoute(request)");
-    expect(pageSource).toContain("data.reportSnapshot?.activeRequest ?? request");
+    expect(pageSource).toContain("scoutReportMatchesRequest(data, request)");
+    expect(pageSource).not.toContain("data.reportSnapshot?.activeRequest ?? request");
   });
 
   it("MP-06: cache identity includes platform, normalized username, formats, mode, max games, and schema version only", () => {

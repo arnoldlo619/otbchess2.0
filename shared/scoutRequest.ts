@@ -76,7 +76,8 @@ export function activeScoutRequestFromQuery(
 }
 
 export function scoutRequestCacheKey(request: ActiveScoutRequest): string {
-  const formatKey = request.formats.join("+");
+  // Saved/recent identities may sort formats; order is not part of report scope.
+  const formatKey = ALL_SCOUT_FORMATS.filter(format => request.formats.includes(format)).join("+");
   return [
     "v5",
     request.platform,

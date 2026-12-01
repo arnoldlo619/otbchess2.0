@@ -266,8 +266,32 @@ export interface PrepErrorPayload {
 // ── Analysis Workspace Types ──────────────────────────────────────────────────
 // Phase 2: Matchup Prep Analysis Workspace
 
+/** URL-backed explorer selection. Playing side is independent of manual orientation. */
+export interface PrepExplorerState {
+  version: 1;
+  playerColor: Color;
+  orientation: Color;
+  /** Entire selected branch, including moves after the currently selected ply. */
+  selectedPath: string[];
+  selectedPly: number;
+  reportCacheKey?: string;
+}
+
+/** Identifiers sufficient to rebuild the existing report route after cache eviction. */
+export interface AnalysisReportRecovery {
+  provider: Provider;
+  username: string;
+  format: ScoutFormatFilter;
+}
+
+export interface AnalysisLaunchPreferences {
+  playerColor?: Color;
+  orientation?: Color;
+  reportRecovery?: AnalysisReportRecovery;
+}
+
 /** Stable launch context — browser submits only IDs and bounded path/ply */
-export type AnalysisLaunchSubject =
+export type AnalysisLaunchSubject = AnalysisLaunchPreferences & (
   | {
       kind: "source-game";
       /** Stable report cache key (e.g. v3:lichess:username:all:g100) */
@@ -286,7 +310,7 @@ export type AnalysisLaunchSubject =
       canonicalUciPath: string[];
       evidenceClaimId?: string;
       sourceGameKey?: string;
-    };
+    });
 
 /** Trusted resolved position — server-derived, never client-supplied */
 export interface TrustedAnalysisPosition {
@@ -296,6 +320,7 @@ export interface TrustedAnalysisPosition {
   sanBreadcrumb: string[];
   uciPath: string[];
   orientation: Color;
+  playerColor?: Color;
 }
 
 /** Verified source game record — server-validated */

@@ -1,9 +1,10 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Chess } from "chess.js";
 import { Chessboard } from "react-chessboard";
 import { BookOpen, Check, ChevronLeft, ChevronRight, Copy, ExternalLink, FlipVertical2, RotateCcw, SkipBack, SkipForward } from "lucide-react";
 
-import type { ForecastBranch } from "../../../../shared/prepTypes";
+import type { ForecastBranch, PrepExplorerState } from "../../../../shared/prepTypes";
+import { persistPrepExplorerState, readPrepExplorerState } from "../../lib/prepExplorerState";
 
 interface Tokens {
   card: string;
@@ -18,11 +19,13 @@ interface ForecastWalkthroughProps {
   /** @deprecated Legacy alias accepted for old links and tests. */
   myColor?: "white" | "black" | "not_sure";
   initialExplorerColor?: "white" | "black";
+  practiceTarget?: { playerColor: "white" | "black"; path: string[]; revision: number };
+  reportCacheKey?: string;
   isDark: boolean;
   t: Tokens;
   opponentUsername: string;
   opponentRating?: number | null;
-  analysisHrefForUciPath?: (uciPath: string[]) => string | null;
+  analysisHrefForUciPath?: (uciPath: string[], explorerContext: PrepExplorerState) => string | null;
 }
 
 type BoardColor = "white" | "black";
@@ -113,10 +116,10 @@ function actorLabel(branch: ForecastBranch, opponentUsername: string): string {
   return branch.actor === "opponent" ? `${opponentUsername}'s tendency` : "Your candidate";
 }
 
-function actorTone(branch: ForecastBranch) {
+function actorTone(branch: ForecastBranch, isDark: boolean) {
   return branch.actor === "opponent"
-    ? "border-[#7ED957]/35 bg-[#7ED957]/10 text-[#d1f5ba]"
-    : "border-[#FFF598]/45 bg-[#FFF598]/10 text-[#FFF598]";
+    ? `border-[#7ED957]/35 bg-[#7ED957]/10 ${isDark ? "text-[#d1f5ba]" : "text-[#234f31]"}`
+    : `border-[#FFF598]/45 bg-[#FFF598]/10 ${isDark ? "text-[#FFF598]" : "text-[#234f31]"}`;
 }
 
 function BranchButton({
@@ -153,7 +156,7 @@ function BranchButton({
       }`}
       aria-label={`${actor}: ${branch.moveSan}. Seen in ${branch.count} of ${parentGames} games reaching this position. Focus or hover to preview the move on the board.`}
     >
-      <span className={`grid min-h-10 min-w-14 place-items-center rounded-md border px-2 font-mono text-base font-bold ${actorTone(branch)}`}>
+      <span className={`grid min-h-10 min-w-14 place-items-center rounded-md border px-2 font-mono text-base font-bold ${actorTone(branch, isDark)}`}>
         {branch.moveSan}
       </span>
       <span className="min-w-0 flex-1">
@@ -162,7 +165,7 @@ function BranchButton({
       </span>
       <span className="shrink-0 text-right">
         <span className={`block text-sm font-bold tabular-nums ${t.textSecondary}`}>{frequency}%</span>
-        <span className={`block text-xs tabular-nums ${t.textTertiary}`}>{branch.count}/{parentGames}</span>
+        <span className={`block text-xs tabular-nums ${t.textSecondary}`}>{branch.count}/{parentGames}</span>
       </span>
       <ChevronRight aria-hidden="true" className={`h-4 w-4 shrink-0 ${t.textTertiary}`} />
     </button>
@@ -193,7 +196,7 @@ function PlayerRail({
           <span className="block text-xs opacity-70">{color === "white" ? "White pieces" : "Black pieces"}{detail ? ` · ${detail}` : ""}</span>
         </span>
       </div>
-      {toMove && <span className="shrink-0 rounded-full border border-[#7ED957]/45 bg-[#7ED957]/10 px-2 py-1 text-[10px] font-bold uppercase tracking-[0.1em] text-[#aeea91]">To move</span>}
+      {toMove && <span className={`shrink-0 rounded-full border border-[#7ED957]/45 bg-[#7ED957]/10 px-2 py-1 text-[10px] font-bold uppercase tracking-[0.1em] ${isDark ? "text-[#aeea91]" : "text-[#234f31]"}`}>To move</span>}
     </div>
   );
 }
@@ -202,25 +205,82 @@ export function ForecastWalkthrough({
   openingForecast,
   myColor = "white",
   initialExplorerColor,
+  practiceTarget,
+  reportCacheKey,
   isDark,
   t,
   opponentUsername,
   opponentRating,
   analysisHrefForUciPath,
 }: ForecastWalkthroughProps) {
-  const initialColor: BoardColor = initialExplorerColor ?? (myColor === "black" ? "black" : "white");
+  const sectionRef = useRef<HTMLElement>(null);
+  const appliedPractice = useRef<string | null>(null);
+  const [restored] = useState(() => readPrepExplorerState(undefined, reportCacheKey));
+  const initialColor: BoardColor = restored?.playerColor ?? initialExplorerColor ?? (myColor === "black" ? "black" : "white");
+  const initialPath = getPathBranches(openingForecast[initialColor === "white" ? "black" : "white"] ?? [], restored?.selectedPath ?? []).map(branch => branch.moveSan);
   const [playerColor, setPlayerColor] = useState<BoardColor>(initialColor);
   const opponentColor: BoardColor = playerColor === "white" ? "black" : "white";
   const rootBranches = useMemo(() => openingForecast[opponentColor] ?? [], [openingForecast, opponentColor]);
-  const [selectedPath, setSelectedPath] = useState<string[]>([]);
+  const [branchPath, setBranchPath] = useState<string[]>(initialPath);
+  const [selectedPly, setSelectedPly] = useState(Math.min(restored?.selectedPly ?? 0, initialPath.length));
+  const selectedPath = useMemo(() => branchPath.slice(0, selectedPly), [branchPath, selectedPly]);
+  const setSelectedPath = (path: string[]) => { setBranchPath(path); setSelectedPly(path.length); setPreviewBranch(null); };
+  const selectPly = (ply: number) => { setSelectedPly(ply); setPreviewBranch(null); };
   const [previewBranch, setPreviewBranch] = useState<ForecastBranch | null>(null);
-  const [flipped, setFlipped] = useState(initialColor === "black");
+  const [flipped, setFlipped] = useState((restored?.orientation ?? initialColor) === "black");
   const [copyStatus, setCopyStatus] = useState<"idle" | "copied" | "failed">("idle");
   const [prefersReducedMotion] = useState(() =>
     typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches,
   );
 
+  useEffect(() => {
+    if (!restored) return;
+    const scroll = () => sectionRef.current?.scrollIntoView?.({ block: "start", behavior: "auto" });
+    scroll();
+    // RouteFocusManager scrolls to top again at 450ms. Restore after its
+    // accessibility focus stabilization, when the asynchronously loaded board exists.
+    const timer = window.setTimeout(scroll, 500);
+    return () => window.clearTimeout(timer);
+  }, [restored]);
+
+  useEffect(() => {
+    if (!practiceTarget) return;
+    const key = `${practiceTarget.revision}:${practiceTarget.playerColor}:${practiceTarget.path.join(" ")}`;
+    if (appliedPractice.current === key) return;
+    const roots = openingForecast[practiceTarget.playerColor === "white" ? "black" : "white"] ?? [];
+    const path = getPathBranches(roots, practiceTarget.path).map(branch => branch.moveSan);
+    if (path.length !== practiceTarget.path.length || !replayPath(path)) return;
+    appliedPractice.current = key;
+    setPlayerColor(practiceTarget.playerColor);
+    setBranchPath(path);
+    setSelectedPly(path.length);
+    setPreviewBranch(null);
+    setFlipped(practiceTarget.playerColor === "black");
+    sectionRef.current?.scrollIntoView?.({ block: "start", behavior: prefersReducedMotion ? "auto" : "smooth" });
+  }, [openingForecast, practiceTarget, prefersReducedMotion]);
+
+  useEffect(() => {
+    const restore = () => {
+      const state = readPrepExplorerState(undefined, reportCacheKey);
+      if (!state) return;
+      const path = getPathBranches(openingForecast[state.playerColor === "white" ? "black" : "white"] ?? [], state.selectedPath).map(branch => branch.moveSan);
+      setPlayerColor(state.playerColor);
+      setBranchPath(path);
+      setSelectedPly(Math.min(state.selectedPly, path.length));
+      setFlipped(state.orientation === "black");
+      setPreviewBranch(null);
+      sectionRef.current?.scrollIntoView?.({ block: "start", behavior: "auto" });
+    };
+    window.addEventListener("popstate", restore);
+    return () => window.removeEventListener("popstate", restore);
+  }, [openingForecast, reportCacheKey]);
+
+  useEffect(() => {
+    persistPrepExplorerState({ version: 1, playerColor, orientation: flipped ? "black" : "white", selectedPath: branchPath, selectedPly, reportCacheKey });
+  }, [branchPath, flipped, playerColor, reportCacheKey, selectedPly]);
+
   const selectedBranches = useMemo(() => getPathBranches(rootBranches, selectedPath), [rootBranches, selectedPath]);
+  const branchSelections = useMemo(() => getPathBranches(rootBranches, branchPath), [rootBranches, branchPath]);
   const currentBranches = useMemo(() => branchesAtPath(rootBranches, selectedPath), [rootBranches, selectedPath]);
   const displayedPath = useMemo(
     () => previewBranch ? (previewBranch.previewPath ?? [...selectedPath, previewBranch.moveSan]) : selectedPath,
@@ -271,10 +331,9 @@ export function ForecastWalkthrough({
     submittedColor: playerColor,
   }) + (previewMove && previewBranch ? ` Previewing ${previewBranch.moveSan} from ${previewMove.from} to ${previewMove.to}.` : ""), [boardReplay?.fen, opponentUsername, orientation, playerColor, previewBranch, previewMove, selectedPath, sideToMove]);
   const analysisHref = selectedPath.length > 0 && analysisHrefForUciPath
-    ? analysisHrefForUciPath(committedReplay?.uci ?? [])
+    ? analysisHrefForUciPath(committedReplay?.uci ?? [], { version: 1, playerColor, orientation, selectedPath: branchPath, selectedPly, reportCacheKey })
     : null;
   const nextActor = currentBranches[0]?.actor === "opponent" ? "Opponent tendency" : "Your decision";
-  const decisionPath = selectedPath.length > 0 ? selectedPath.slice(0, -1) : [];
   const topIsUser = topColor === playerColor;
   const bottomIsUser = bottomColor === playerColor;
   const topDetail = topIsUser ? "Your side" : opponentRating ? `${opponentRating} rating` : "Opponent";
@@ -293,16 +352,16 @@ export function ForecastWalkthrough({
   if (rootBranches.length === 0) return null;
 
   return (
-    <section id="opening-forecast" className={`${t.card} overflow-hidden p-4 sm:p-6`} aria-labelledby="opening-forecast-title">
+    <section ref={sectionRef} id="opening-forecast" className={`${t.card} scroll-mt-20 overflow-hidden p-4 sm:p-6`} aria-labelledby="opening-forecast-title">
       <header className="flex flex-wrap items-start gap-3 border-b border-current/10 pb-4 sm:pb-5">
         <div className={`grid h-10 w-10 shrink-0 place-items-center rounded-lg ${isDark ? "bg-[#7ED957]/10 text-[#aeea91]" : "bg-[#e5f2df] text-[#315640]"}`}>
           <BookOpen aria-hidden="true" className="h-5 w-5" />
         </div>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 basis-[calc(100%-3.25rem)] sm:basis-0">
           <h2 id="opening-forecast-title" className={`text-lg font-bold tracking-tight sm:text-xl ${t.textPrimary}`}>Legal line explorer</h2>
           <p className={`mt-1 text-sm ${t.textSecondary}`}>Every move is ordered and attributed to the correct side.</p>
         </div>
-        <div className={`flex items-center gap-3 text-xs font-semibold ${t.textTertiary}`} aria-label="Move ownership key">
+        <div className={`flex w-full shrink-0 flex-wrap items-center gap-3 sm:w-auto text-xs font-semibold ${t.textTertiary}`} aria-label="Move ownership key">
           <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-[#FFF598]" />Your move</span>
           <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-[#7ED957]" />Opponent move</span>
         </div>
@@ -325,10 +384,10 @@ export function ForecastWalkthrough({
       </fieldset>
 
       <div className={`mt-4 flex flex-wrap items-center gap-2 rounded-lg border px-3 py-3 ${isDark ? "border-white/10 bg-black/15" : "border-[#d8e1d3] bg-[#f7faf5]"}`} aria-label="Current legal move sequence">
-        {selectedBranches.length > 0 ? selectedBranches.map((branch, index) => (
-          <span key={`${branch.moveSan}-${index}`} className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 font-mono text-sm font-bold ${actorTone(branch)}`}>
+        {branchSelections.length > 0 ? branchSelections.map((branch, index) => (
+          <button type="button" aria-label={`Select position after ${branch.moveSan}, ply ${index + 1}`} aria-current={selectedPly === index + 1 ? "step" : undefined} onClick={() => selectPly(index + 1)} key={`${branch.moveSan}-${index}`} className={`inline-flex min-h-11 items-center gap-1.5 rounded-md border px-2.5 py-1.5 font-mono text-sm font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#436850] ${selectedPly === index + 1 ? "ring-1 ring-[#436850]" : ""} ${actorTone(branch, isDark)}`}>
             {index % 2 === 0 ? `${Math.floor(index / 2) + 1}.` : ""} {branch.moveSan}
-          </span>
+          </button>
         )) : <span className={`text-sm ${t.textTertiary}`}>Select an observed line to begin.</span>}
       </div>
 
@@ -391,11 +450,11 @@ export function ForecastWalkthrough({
             <span className={`max-w-full truncate font-mono text-[11px] ${t.textTertiary}`}>{previewBranch ? `Preview: ${previewBranch.moveSan}` : pathLabel(selectedPath)}</span>
           </div>
           <div className="mt-3 grid grid-cols-5 gap-2" aria-label="Replay controls">
-            <button type="button" onClick={() => setSelectedPath([])} disabled={selectedPath.length === 0} className={`inline-flex min-h-11 items-center justify-center gap-1 rounded-md border px-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-35 ${isDark ? "border-white/10 bg-white/[0.04] text-white/75 hover:bg-white/[0.09]" : "border-[#c8d8c1] bg-white text-[#315640] hover:bg-[#f2f7ef]"}`}><SkipBack aria-hidden="true" className="h-3.5 w-3.5" /><span className="hidden sm:inline">Start</span></button>
-            <button type="button" onClick={() => setSelectedPath(path => path.slice(0, -1))} disabled={selectedPath.length === 0} className={`inline-flex min-h-11 items-center justify-center gap-1 rounded-md border px-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-35 ${isDark ? "border-white/10 bg-white/[0.04] text-white/75 hover:bg-white/[0.09]" : "border-[#c8d8c1] bg-white text-[#315640] hover:bg-[#f2f7ef]"}`}><ChevronLeft aria-hidden="true" className="h-3.5 w-3.5" /><span className="hidden sm:inline">Back</span></button>
-            <button type="button" onClick={() => currentBranches[0] && setSelectedPath(path => [...path, currentBranches[0].moveSan])} disabled={currentBranches.length === 0} className={`inline-flex min-h-11 items-center justify-center gap-1 rounded-md border px-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-35 ${isDark ? "border-white/10 bg-white/[0.04] text-white/75 hover:bg-white/[0.09]" : "border-[#c8d8c1] bg-white text-[#315640] hover:bg-[#f2f7ef]"}`}><span className="hidden sm:inline">Next</span><SkipForward aria-hidden="true" className="h-3.5 w-3.5" /></button>
-            <button type="button" onClick={() => setSelectedPath(decisionPath)} disabled={selectedPath.length === 0} className={`inline-flex min-h-11 items-center justify-center gap-1 rounded-md border px-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-35 ${isDark ? "border-white/10 bg-white/[0.04] text-white/75 hover:bg-white/[0.09]" : "border-[#c8d8c1] bg-white text-[#315640] hover:bg-[#f2f7ef]"}`}><RotateCcw aria-hidden="true" className="h-3.5 w-3.5" /><span className="hidden sm:inline">Decision</span></button>
-            <button type="button" onClick={() => setFlipped(value => !value)} aria-pressed={flipped} className={`inline-flex min-h-11 items-center justify-center gap-1 rounded-md border px-2 text-xs font-semibold transition-colors ${isDark ? "border-white/10 bg-white/[0.04] text-white/75 hover:bg-white/[0.09]" : "border-[#c8d8c1] bg-white text-[#315640] hover:bg-[#f2f7ef]"}`}><FlipVertical2 aria-hidden="true" className="h-3.5 w-3.5" /><span className="hidden sm:inline">Flip</span></button>
+            <button type="button" aria-label="Go to starting position" onClick={() => selectPly(0)} disabled={selectedPly === 0} className={`inline-flex min-h-11 items-center justify-center gap-1 rounded-md border px-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-35 ${isDark ? "border-white/10 bg-white/[0.04] text-white/75 hover:bg-white/[0.09]" : "border-[#c8d8c1] bg-white text-[#315640] hover:bg-[#f2f7ef]"}`}><SkipBack aria-hidden="true" className="h-3.5 w-3.5" /><span className="hidden sm:inline">Start</span></button>
+            <button type="button" aria-label="Previous move" onClick={() => selectPly(Math.max(0, selectedPly - 1))} disabled={selectedPly === 0} className={`inline-flex min-h-11 items-center justify-center gap-1 rounded-md border px-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-35 ${isDark ? "border-white/10 bg-white/[0.04] text-white/75 hover:bg-white/[0.09]" : "border-[#c8d8c1] bg-white text-[#315640] hover:bg-[#f2f7ef]"}`}><ChevronLeft aria-hidden="true" className="h-3.5 w-3.5" /><span className="hidden sm:inline">Back</span></button>
+            <button type="button" aria-label="Next move" onClick={() => selectedPly < branchPath.length ? selectPly(selectedPly + 1) : currentBranches[0] && setSelectedPath([...selectedPath, currentBranches[0].moveSan])} disabled={selectedPly >= branchPath.length && currentBranches.length === 0} className={`inline-flex min-h-11 items-center justify-center gap-1 rounded-md border px-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-35 ${isDark ? "border-white/10 bg-white/[0.04] text-white/75 hover:bg-white/[0.09]" : "border-[#c8d8c1] bg-white text-[#315640] hover:bg-[#f2f7ef]"}`}><span className="hidden sm:inline">Next</span><SkipForward aria-hidden="true" className="h-3.5 w-3.5" /></button>
+            <button type="button" aria-label="Return to previous decision" onClick={() => selectPly(Math.max(0, selectedPly - 1))} disabled={selectedPly === 0} className={`inline-flex min-h-11 items-center justify-center gap-1 rounded-md border px-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-35 ${isDark ? "border-white/10 bg-white/[0.04] text-white/75 hover:bg-white/[0.09]" : "border-[#c8d8c1] bg-white text-[#315640] hover:bg-[#f2f7ef]"}`}><RotateCcw aria-hidden="true" className="h-3.5 w-3.5" /><span className="hidden sm:inline">Decision</span></button>
+            <button type="button" aria-label="Flip board orientation" onClick={() => setFlipped(value => !value)} aria-pressed={flipped} className={`inline-flex min-h-11 items-center justify-center gap-1 rounded-md border px-2 text-xs font-semibold transition-colors ${isDark ? "border-white/10 bg-white/[0.04] text-white/75 hover:bg-white/[0.09]" : "border-[#c8d8c1] bg-white text-[#315640] hover:bg-[#f2f7ef]"}`}><FlipVertical2 aria-hidden="true" className="h-3.5 w-3.5" /><span className="hidden sm:inline">Flip</span></button>
           </div>
         </div>
 
@@ -406,7 +465,7 @@ export function ForecastWalkthrough({
 
           <div className="mt-5 space-y-2.5">
             {currentBranches.length > 0 ? currentBranches.map(branch => (
-              <BranchButton key={`${selectedPath.join("-")}-${branch.moveSan}`} branch={branch} opponentUsername={opponentUsername} isDark={isDark} t={t} onSelect={() => { setSelectedPath(path => [...path, branch.moveSan]); setPreviewBranch(null); }} onPreview={setPreviewBranch} />
+              <BranchButton key={`${selectedPath.join("-")}-${branch.moveSan}`} branch={branch} opponentUsername={opponentUsername} isDark={isDark} t={t} onSelect={() => { setSelectedPath([...selectedPath, branch.moveSan]); setPreviewBranch(null); }} onPreview={setPreviewBranch} />
             )) : (
               <div className={`rounded-lg border p-4 text-sm ${isDark ? "border-white/10 bg-black/15" : "border-[#d8e1d3] bg-[#f7faf5]"} ${t.textSecondary}`}>No further continuation met the evidence threshold.</div>
             )}
