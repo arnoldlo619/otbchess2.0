@@ -81,6 +81,44 @@ describe("ClubAlbumTab rendered behavior", () => {
 
   afterEach(() => cleanup());
 
+  it("uses an opaque light header surface and solid readable heading, metadata, and description colors", async () => {
+    render(<ClubAlbumTab {...baseProps} isDark={false} />);
+    const header = screen.getByTestId("club-albums-header");
+    expect(header.className).toContain("bg-[#eef6ef]");
+    expect(header.className).toContain("text-[#173a26]");
+    expect(header.getAttribute("aria-labelledby")).toBe("club-albums-heading");
+    expect(within(header).getByText("Photos").className).toContain("text-[#476450]");
+    expect(within(header).getByText(/A visual record/).className).toContain("text-base");
+    expect(within(header).getByText(/A visual record/).className).toContain("text-[#476450]");
+    await screen.findByText("No albums yet");
+  });
+
+  it("preserves the dark header's borderless surface and strengthens secondary text", async () => {
+    render(<ClubAlbumTab {...baseProps} />);
+    const header = screen.getByTestId("club-albums-header");
+    expect(header.className).not.toContain("bg-[#eef6ef]");
+    expect(within(header).getByText("Photos").className).toContain("text-white/70");
+    await screen.findByText("No albums yet");
+  });
+
+  it.each(["#4CAF50", "#ffffff", "#000000", "#757575", "#767676", "#fbbf24", "#fff", "#123"])("keeps header action labels above WCAG AA with custom accent %s", async (accent) => {
+    render(<ClubAlbumTab {...baseProps} canManage accent={accent} />);
+    const buttons = within(screen.getByTestId("club-albums-header")).getAllByRole("button", { name: "Create album" });
+    const luminance = (rgb: string) => {
+      const [r, g, b] = rgb.match(/\d+/g)!.map(Number).map((channel) => {
+        const value = channel / 255;
+        return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    for (const button of buttons) {
+      const background = luminance(button.style.backgroundColor);
+      const foreground = luminance(button.style.color);
+      expect((Math.max(background, foreground) + 0.05) / (Math.min(background, foreground) + 0.05)).toBeGreaterThanOrEqual(4.5);
+    }
+    await screen.findByText("No albums yet");
+  });
+
   it("uses the supplied category artwork for tournament, league, and meetup album covers", () => {
     expect(getCuratedClubAlbumCover("Chess Tournaments")).toBe("/manus-storage/chess-tournaments_23c8b088.jpg");
     expect(getCuratedClubAlbumCover("Chess Leagues")).toBe("/manus-storage/chess-leagues_770bca1d.jpg");

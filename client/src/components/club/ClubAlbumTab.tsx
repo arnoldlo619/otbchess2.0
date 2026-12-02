@@ -47,6 +47,18 @@ const MAX_SOURCE_BYTES = 12 * 1024 * 1024;
 const MAX_IMAGE_EDGE = 2048;
 const ACCEPTED_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 
+/** Black/white selection by WCAG luminance keeps custom Club accent labels readable. */
+function albumActionForeground(accent: string): string {
+  const hex = accent.replace(/^#/, "");
+  const expanded = hex.length === 3 ? hex.split("").map((digit) => digit + digit).join("") : hex;
+  const channels = [0, 2, 4].map((offset) => {
+    const value = parseInt(expanded.slice(offset, offset + 2), 16) / 255;
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  });
+  const luminance = channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
+  return luminance > 0.179 ? "#000000" : "#ffffff";
+}
+
 const CURATED_ALBUM_COVERS = {
   tournaments: "/manus-storage/chess-tournaments_23c8b088.jpg",
   leagues: "/manus-storage/chess-leagues_770bca1d.jpg",
@@ -566,10 +578,16 @@ export function ClubAlbumTab({
   const totalPhotos = useMemo(() => albums.reduce((sum, album) => sum + album.photos.length, 0), [albums]);
   const surface = isDark ? "border-white/8 bg-[#071309]/92 text-white" : "border-[#436850]/15 bg-white/92 text-[#12372A]";
   const muted = isDark ? "text-white/55" : "text-[#436850]/75";
+  const headerMuted = isDark ? "text-white/70" : "text-[#476450]";
+  const headerActionStyle = { background: accent, color: albumActionForeground(accent) };
 
   return (
     <section aria-label="Albums" className="mx-auto w-full max-w-5xl space-y-4">
-      <header className={`border-b px-1 pb-5 sm:px-2 sm:pb-6 ${isDark ? "border-white/10 text-white" : "border-[#436850]/15 text-[#12372A]"}`}>
+      <header
+        data-testid="club-albums-header"
+        aria-labelledby="club-albums-heading"
+        className={`border-b pb-5 sm:pb-6 ${isDark ? "border-white/10 px-1 text-white sm:px-2" : "border-[#436850]/15 bg-[#eef6ef] px-4 pt-5 text-[#173a26] sm:px-5 sm:pt-6"}`}
+      >
         <div className="flex items-center gap-4 sm:gap-5">
           <div className="relative shrink-0 rounded-full p-[2px]" style={{ background: `linear-gradient(135deg, ${accent}, ${accent}66, ${accent})` }}>
             <div className={`rounded-full p-1 ${isDark ? "bg-[#06130d]" : "bg-white"}`}>
@@ -579,21 +597,21 @@ export function ClubAlbumTab({
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <h2 id="club-albums-heading" className="truncate text-xl font-bold tracking-tight sm:text-2xl" style={{ fontFamily: "'Clash Display', sans-serif" }}>{clubName}</h2>
-              <span className={`text-xs font-semibold uppercase tracking-[0.12em] ${muted}`}>Photos</span>
+              <span className={`text-sm font-semibold uppercase tracking-[0.12em] ${headerMuted}`}>Photos</span>
             </div>
-            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-base">
               <span><strong className="font-semibold">{totalPhotos}</strong> photos</span>
               <span><strong className="font-semibold">{albums.length}</strong> album{albums.length === 1 ? "" : "s"}</span>
             </div>
-            <p className={`mt-2 max-w-2xl text-sm leading-relaxed ${muted}`}>A visual record of {clubName} tournament nights, meetups, and community moments.</p>
+            <p className={`mt-2 max-w-2xl text-base leading-relaxed ${headerMuted}`}>A visual record of {clubName} tournament nights, meetups, and community moments.</p>
           </div>
           {canManage && (
-            <Button type="button" onClick={openCreate} className="hidden h-11 shrink-0 rounded-xl px-4 font-semibold text-white sm:inline-flex" style={{ background: accent }}>
+            <Button type="button" onClick={openCreate} className="hidden h-11 shrink-0 rounded-xl px-4 text-base font-semibold sm:inline-flex" style={headerActionStyle}>
               <Plus className="mr-2 h-4 w-4" aria-hidden="true" /> Create album
             </Button>
           )}
         </div>
-        {canManage && <Button type="button" onClick={openCreate} className="mt-4 h-11 w-full rounded-xl font-semibold text-white sm:hidden" style={{ background: accent }}><Plus className="mr-2 h-4 w-4" aria-hidden="true" /> Create album</Button>}
+        {canManage && <Button type="button" onClick={openCreate} className="mt-4 h-11 w-full rounded-xl text-base font-semibold sm:hidden" style={headerActionStyle}><Plus className="mr-2 h-4 w-4" aria-hidden="true" /> Create album</Button>}
       </header>
       {headerNavigation}
 

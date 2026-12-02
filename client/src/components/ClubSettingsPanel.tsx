@@ -5,6 +5,7 @@
 import React, { useState, useRef } from "react";
 import { Settings2, Save, Globe, Lock, MapPin, FileText, Type, Palette, Check, Link2, Instagram, MessageCircle, Phone, Mail, Calendar, Megaphone, Tag, Flag } from "lucide-react";
 import { ClubAvatarUpload } from "./ClubAvatarUpload";
+import { AppearanceSettings } from "./AppearanceSettings";
 import { ClubBannerUpload } from "./ClubBannerUpload";
 import { ClubBackgroundPicker, type SilkSettings } from "./ClubBackgroundPicker";
 import { toast } from "sonner";
@@ -253,6 +254,8 @@ export function ClubSettingsPanel({ club, accent, isDark, onClubChange }: ClubSe
           <p className={`text-xs ${isDark ? "text-white/40" : "text-[#436850]"}`}>Manage your club's identity and appearance</p>
         </div>
       </div>
+
+      <AppearanceSettings />
 
       {/* ── Identity: Logo + Banner ── */}
       <div className={cardCls}>
