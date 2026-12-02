@@ -41,8 +41,10 @@ describe("Club Dashboard shared sidebar", () => {
   });
 
   it("gives the selected destination a strong but restrained brand frame across compact and expanded states", () => {
-    expect(sidebarSource).toContain("border: active ? `1px solid color-mix(in srgb, ${accent} 52%, transparent)`");
-    expect(sidebarSource).toContain("border: active ? `1px solid color-mix(in srgb, ${accent} 24%, transparent)`");
+    expect(sidebarSource).toContain('border: minimalNavigation ? "1px solid transparent" : active ?');
+    expect(sidebarSource).toContain('border: minimalNavigation ? "none" : active ?');
+    expect(sidebarSource).toContain("`1px solid color-mix(in srgb, ${accent} 52%, transparent)`");
+    expect(sidebarSource).toContain("`1px solid color-mix(in srgb, ${accent} 24%, transparent)`");
     expect(sidebarSource).toContain("aria-current={active ? \"page\" : undefined}");
     expect(sidebarSource).toContain("active:scale-[0.98]");
     expect(sidebarSource).toContain("focus-visible:ring-2");
@@ -51,9 +53,9 @@ describe("Club Dashboard shared sidebar", () => {
 
   it("keeps hover feedback subordinate to the active selection and safe for pointer, keyboard, and reduced-motion users", () => {
     expect(sidebarSource).toContain("event.pointerType !== \"touch\"");
-    expect(sidebarSource).toContain("color-mix(in srgb, ${accent} 11%, transparent)");
+    expect(sidebarSource).toContain("${minimalNavigation ? 5 : 11}%");
     expect(sidebarSource).toContain("hoveredItemId === item.id ? `1px solid color-mix(in srgb, ${accent} 34%, transparent)`");
-    expect(sidebarSource).toContain('transform: hoveredItemId === item.id ? "translateY(-1px) scale(1.04)" : "scale(1)"');
+    expect(sidebarSource).toContain('transform: minimalNavigation ? "none" : hoveredItemId === item.id ? "translateY(-1px) scale(1.04)" : "scale(1)"');
     expect(sidebarSource).toContain("focus-visible:ring-2");
     expect(sidebarSource).toContain("active:scale-[0.98]");
     expect(sidebarSource).toContain("motion-reduce:transition-none");
@@ -120,8 +122,9 @@ describe("Club Dashboard shared sidebar", () => {
     expect(sidebarSource).toContain("const Icon = CLUB_SIDEBAR_ICON_OVERRIDES[item.id] ?? item.icon");
   });
 
-  it("keeps navigation vertically centered and supports context-specific tooltip suppression", () => {
-    expect(sidebarSource).toContain('className="flex flex-1 flex-col justify-center overflow-y-auto px-3 py-5"');
+  it("top-aligns consolidated Club navigation while preserving centered sibling rails and tooltip control", () => {
+    expect(sidebarSource).toContain('minimalNavigation ? "justify-start pt-3 pb-5" : "justify-center py-5"');
+    expect(dashboardSource).toContain("minimalNavigation");
     expect(sidebarSource).toContain("const CLUB_SIDEBAR_ITEM_DESCRIPTIONS");
     expect(sidebarSource).toContain("const description = item.description ?? CLUB_SIDEBAR_ITEM_DESCRIPTIONS[item.id];");
     expect(sidebarSource).toContain("showTooltips?: boolean;");
@@ -129,7 +132,7 @@ describe("Club Dashboard shared sidebar", () => {
     expect(sidebarSource).toContain("if (!showTooltips) return button;");
     expect(sidebarSource).toContain("<Tooltip key={item.id} delayDuration={expanded ? 600 : 350}>");
     expect(sidebarSource).toContain("aria-label={item.label}");
-    expect(dashboardSource).toContain("showTooltips={isOwnerOrDirector}");
+    expect(dashboardSource).toContain("showTooltips={false}");
   });
 
   it("supports branded footer actions and context-specific navigation labels for sibling dashboards", () => {

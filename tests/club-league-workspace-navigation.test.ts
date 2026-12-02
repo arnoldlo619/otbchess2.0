@@ -25,7 +25,7 @@ describe("Club League workspace navigation", () => {
   it("loads canonical League data whenever the dedicated League workspace opens", () => {
     expect(dashboard).toContain('authFetch(`/api/leagues/club/${club.id}`, { credentials: "include" })');
     expect(dashboard).toContain('if (tab !== "leagues" || !club?.id) return;');
-    expect(dashboard).toContain('if (params.get("tab") === "leagues")');
+    expect(dashboard).toContain('resolveClubWorkspaceTab(params.get("tab"), isOwnerOrDirector)');
     expect(dashboard).toContain('setTab("leagues")');
     expect(dashboard).toContain("Loading Club Leagues");
     expect(dashboard).not.toContain("eventsFilter");

@@ -43,6 +43,8 @@ type ClubDashboardSidebarProps = {
   brandActionLabel?: string;
   brandTooltip?: string;
   showTooltips?: boolean;
+  /** Club-only restrained navigation; shared League consumers keep the existing style by default. */
+  minimalNavigation?: boolean;
   ariaLabel?: string;
   footerAriaLabel?: string;
   items: ClubDashboardSidebarItem[];
@@ -72,6 +74,7 @@ export function ClubDashboardSidebar({
   brandActionLabel = "Back to all clubs",
   brandTooltip,
   showTooltips = true,
+  minimalNavigation = false,
   ariaLabel = "Club dashboard sidebar",
   footerAriaLabel = "Club dashboard footer navigation",
   items,
@@ -86,6 +89,7 @@ export function ClubDashboardSidebar({
   footerContent,
 }: ClubDashboardSidebarProps) {
   const expanded = !collapsed || temporarilyExpanded;
+  const shouldShowTooltips = showTooltips && !(minimalNavigation && expanded);
   const [hoveredItemId, setHoveredItemId] = useState<string | null>(null);
   const workspaceItems = items.filter((item) => item.group === "workspace");
   const settingsItem = items.find((item) => item.group === "manage" && item.id === "settings");
@@ -140,9 +144,9 @@ export function ClubDashboardSidebar({
           alignSelf: "center",
           marginInlineStart: expanded ? "2px" : 0,
           color: active ? "#ffffff" : "rgba(229, 238, 232, 0.68)",
-          background: active ? `color-mix(in srgb, ${accent} 14%, transparent)` : hoveredItemId === item.id ? `color-mix(in srgb, ${accent} 11%, transparent)` : "transparent",
-          border: active ? `1px solid color-mix(in srgb, ${accent} 52%, transparent)` : hoveredItemId === item.id ? `1px solid color-mix(in srgb, ${accent} 34%, transparent)` : "1px solid transparent",
-          boxShadow: active ? `inset 0 1px 0 color-mix(in srgb, ${accent} 32%, transparent), 0 5px 14px rgb(0 0 0 / 0.13)` : hoveredItemId === item.id ? `inset 0 1px 0 color-mix(in srgb, ${accent} 18%, transparent), 0 7px 18px rgb(0 0 0 / 0.12)` : "none",
+          background: active ? `color-mix(in srgb, ${accent} ${minimalNavigation ? 12 : 14}%, transparent)` : hoveredItemId === item.id ? `color-mix(in srgb, ${accent} ${minimalNavigation ? 5 : 11}%, transparent)` : "transparent",
+          border: minimalNavigation ? "1px solid transparent" : active ? `1px solid color-mix(in srgb, ${accent} 52%, transparent)` : hoveredItemId === item.id ? `1px solid color-mix(in srgb, ${accent} 34%, transparent)` : "1px solid transparent",
+          boxShadow: minimalNavigation ? "none" : active ? `inset 0 1px 0 color-mix(in srgb, ${accent} 32%, transparent), 0 5px 14px rgb(0 0 0 / 0.13)` : hoveredItemId === item.id ? `inset 0 1px 0 color-mix(in srgb, ${accent} 18%, transparent), 0 7px 18px rgb(0 0 0 / 0.12)` : "none",
           // @ts-expect-error CSS custom property is supported by React at runtime.
           "--tw-ring-color": accent,
         }}
@@ -154,10 +158,10 @@ export function ClubDashboardSidebar({
             width: "40px",
             height: "40px",
             color: active || hoveredItemId === item.id ? accent : "inherit",
-            background: active ? `color-mix(in srgb, ${accent} 17%, transparent)` : hoveredItemId === item.id ? `color-mix(in srgb, ${accent} 8%, rgba(255,255,255,0.045))` : "transparent",
-            border: active ? `1px solid color-mix(in srgb, ${accent} 24%, transparent)` : "1px solid transparent",
+            background: minimalNavigation ? "transparent" : active ? `color-mix(in srgb, ${accent} 17%, transparent)` : hoveredItemId === item.id ? `color-mix(in srgb, ${accent} 8%, rgba(255,255,255,0.045))` : "transparent",
+            border: minimalNavigation ? "none" : active ? `1px solid color-mix(in srgb, ${accent} 24%, transparent)` : "1px solid transparent",
             opacity: active || hoveredItemId === item.id ? 1 : 0.82,
-            transform: hoveredItemId === item.id ? "translateY(-1px) scale(1.04)" : "scale(1)",
+            transform: minimalNavigation ? "none" : hoveredItemId === item.id ? "translateY(-1px) scale(1.04)" : "scale(1)",
           }}
         >
           <Icon size={22} strokeWidth={active ? 2 : 1.7} />
@@ -189,6 +193,14 @@ export function ClubDashboardSidebar({
             {badgeLabel(badge)}
           </span>
         )}
+        {minimalNavigation && active && (
+          <span
+            aria-hidden="true"
+            data-club-sidebar-indicator="true"
+            className="absolute left-0 top-1/2 h-5 w-0.5 -translate-y-1/2 rounded-full"
+            style={{ backgroundColor: accent }}
+          />
+        )}
       </button>
     );
 
@@ -197,7 +209,7 @@ export function ClubDashboardSidebar({
     return (
       <Tooltip key={item.id} delayDuration={expanded ? 600 : 350}>
         <TooltipTrigger asChild>{button}</TooltipTrigger>
-        {renderTooltipContent(item.label, description, badge)}
+        {shouldShowTooltips && renderTooltipContent(item.label, description, badge)}
       </Tooltip>
     );
   }
@@ -237,9 +249,9 @@ export function ClubDashboardSidebar({
           alignSelf: "center",
           marginInlineStart: expanded ? "2px" : 0,
           color: isHovered ? accent : "rgba(229, 238, 232, 0.68)",
-          background: isHovered ? `color-mix(in srgb, ${accent} 11%, transparent)` : "transparent",
-          border: isHovered ? `1px solid color-mix(in srgb, ${accent} 34%, transparent)` : "1px solid transparent",
-          boxShadow: isHovered ? `inset 0 1px 0 color-mix(in srgb, ${accent} 18%, transparent), 0 7px 18px rgb(0 0 0 / 0.12)` : "none",
+          background: isHovered ? `color-mix(in srgb, ${accent} ${minimalNavigation ? 5 : 11}%, transparent)` : "transparent",
+          border: !minimalNavigation && isHovered ? `1px solid color-mix(in srgb, ${accent} 34%, transparent)` : "1px solid transparent",
+          boxShadow: !minimalNavigation && isHovered ? `inset 0 1px 0 color-mix(in srgb, ${accent} 18%, transparent), 0 7px 18px rgb(0 0 0 / 0.12)` : "none",
           // @ts-expect-error CSS custom property is supported by React at runtime.
           "--tw-ring-color": accent,
         }}
@@ -251,10 +263,10 @@ export function ClubDashboardSidebar({
             width: "40px",
             height: "40px",
             color: isHovered ? accent : "inherit",
-            background: isHovered ? `color-mix(in srgb, ${accent} 8%, rgba(255,255,255,0.045))` : "transparent",
-            border: "1px solid transparent",
+            background: !minimalNavigation && isHovered ? `color-mix(in srgb, ${accent} 8%, rgba(255,255,255,0.045))` : "transparent",
+            border: minimalNavigation ? "none" : "1px solid transparent",
             opacity: isHovered ? 1 : 0.82,
-            transform: isHovered ? "translateY(-1px) scale(1.04)" : "scale(1)",
+            transform: minimalNavigation ? "none" : isHovered ? "translateY(-1px) scale(1.04)" : "scale(1)",
           }}
         >
           <Icon size={22} strokeWidth={1.7} />
@@ -281,7 +293,7 @@ export function ClubDashboardSidebar({
     return (
       <Tooltip delayDuration={expanded ? 600 : 350}>
         <TooltipTrigger asChild>{button}</TooltipTrigger>
-        {renderTooltipContent(footerAction.label, footerAction.description)}
+        {shouldShowTooltips && renderTooltipContent(footerAction.label, footerAction.description)}
       </Tooltip>
     );
   }
@@ -350,7 +362,7 @@ export function ClubDashboardSidebar({
     return (
       <Tooltip delayDuration={expanded ? 600 : 350}>
         <TooltipTrigger asChild>{button}</TooltipTrigger>
-        {renderTooltipContent(brandActionLabel, brandTooltip ?? "Return to your club dashboard.")}
+        {shouldShowTooltips && renderTooltipContent(brandActionLabel, brandTooltip ?? "Return to your club dashboard.")}
       </Tooltip>
     );
   }
@@ -386,9 +398,10 @@ export function ClubDashboardSidebar({
         </div>
       </div>
 
+      {/* Header bottom padding (12px) plus minimal nav top padding (12px) leaves a 24px logo-to-row gap. */}
       <nav
         aria-label="Club dashboard navigation"
-        className="flex flex-1 flex-col justify-center overflow-y-auto px-3 py-5"
+        className={`flex flex-1 flex-col overflow-y-auto px-3 ${minimalNavigation ? "justify-start pt-3 pb-5" : "justify-center py-5"}`}
       >
         {renderGroup(primaryItems)}
       </nav>

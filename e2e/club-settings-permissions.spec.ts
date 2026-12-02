@@ -75,7 +75,7 @@ for (const role of ["member", "director", "owner"] as const) {
   test(`${role} sees only the permitted Club management controls`, async ({ page }) => {
     const data = await fixture(page, role);
     await page.goto(`${dashboardUrl}?tab=settings`);
-    await expect(page.getByRole("heading", { name: club.name }).first()).toBeVisible();
+    await expect(page.getByRole("heading", { name: role === "member" ? club.name : "Club Settings", exact: true }).first()).toBeVisible();
     const navigation = await nav(page);
     if (role === "member") {
       await expect(navigation.getByRole("button", { name: "Settings", exact: true })).toHaveCount(0);

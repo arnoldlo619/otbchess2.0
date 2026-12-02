@@ -12,7 +12,9 @@
 
 import React, {lazy, Suspense, useState, useEffect, useRef, useCallback} from "react";
 import { useReducedMotion } from "framer-motion";
-import { useParams, useLocation, Link } from "wouter";
+import { useParams, useLocation, useSearch, Link } from "wouter";
+import { ClubFeedNavigation } from "@/components/club/ClubFeedNavigation";
+import { clubWorkspaceTabUrl, getClubNavigationItems, getClubPrimaryTab, resolveClubWorkspaceTab } from "@/lib/clubDashboardNavigation";
 import { NavLogo } from "@/components/NavLogo";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
 import { CreateLeagueWizard } from "@/components/CreateLeagueWizard";
@@ -2987,6 +2989,7 @@ type SettingsSubTab = "analytics" | "payments" | "profile" | "join" | "danger";
 export default function ClubDashboard() {
   const { id } = useParams<{ id: string }>();
   const [location, navigate] = useLocation();
+  const search = useSearch();
   const { user, loading: authLoading } = useAuthContext();
   const currentUserId = user?.id;
   const { theme } = useTheme();
@@ -2999,8 +3002,12 @@ export default function ClubDashboard() {
   const workspaceReady = !authLoading && resolvedWorkspace?.routeId === id && resolvedWorkspace?.userId === user?.id;
   const [events, setEvents] = useState<ClubEvent[]>([]);
   const [feedEvents, setFeedEvents] = useState<FeedEvent[]>([]);
-  const [tab, setTab] = useState<Tab>("feed");
-  const defaultTabApplied = useRef(false);
+  const [tab, setActiveTab] = useState<Tab>("feed");
+  const setTab = useCallback((nextTab: Tab) => {
+    setActiveTab(nextTab);
+    const nextUrl = clubWorkspaceTabUrl(nextTab, window.location.pathname, window.location.search);
+    if (nextUrl !== `${window.location.pathname}${window.location.search}`) navigate(nextUrl);
+  }, [navigate]);
   // ── Sidebar disclosure state ───────────────────────────────────────────────
   // The minimalist rail remains compact by default and reveals labels through
   // pointer hover or keyboard focus; no persistent pin control is rendered.
@@ -3194,18 +3201,6 @@ export default function ClubDashboard() {
   const [leagueWizardOpen, setLeagueWizardOpen] = useState(false);
   const [clubLeaguesLoading, setClubLeaguesLoading] = useState(false);
 
-  // The global League navigation deep-links to the dedicated Club League
-  // workspace, while regular Events navigation continues to open the gallery.
-  useEffect(() => {
-    const query = location.includes("?") ? location.slice(location.indexOf("?") + 1) : "";
-    const params = new URLSearchParams(query);
-    if (params.get("tab") === "leagues") {
-      setTab("leagues");
-    } else if (params.get("tab") === "home") {
-      setTab("home");
-    }
-  }, [location]);
-
   const fetchClubLeagues = useCallback(async () => {
     if (!club?.id) return;
     setClubLeaguesLoading(true);
@@ -3252,7 +3247,6 @@ export default function ClubDashboard() {
     setLoading(true);
     setResolvedWorkspace(null);
     setMembers([]);
-    defaultTabApplied.current = false;
 
     async function loadClub() {
       // The server is the privacy authority. Never hydrate a private workspace
@@ -3667,7 +3661,7 @@ export default function ClubDashboard() {
   // A role/account change must not leave previously opened management UI reachable.
   useEffect(() => {
     if (!isOwnerOrDirector) {
-      if (tab === "settings" || tab === "overview") setTab("home");
+      if (tab === "settings" || tab === "overview") setActiveTab("home");
       if (membersSubTab === "attendance") setMembersSubTab("members");
       setSettingsSubTab("profile");
       setShowJoinQRModal(false);
@@ -3739,20 +3733,13 @@ export default function ClubDashboard() {
     }
   }
 
-  // Set default landing tab once club + role are resolved:
-  // owners/directors land on Overview; regular members land on Home.
+  // URL-backed navigation preserves Album deep links, reloads and browser Back/Forward.
+  // Resolve only after the current Club/account permissions are known.
   useEffect(() => {
-    if (loading || !workspaceReady || defaultTabApplied.current) return;
-    defaultTabApplied.current = true;
-    const params = new URLSearchParams(location.includes("?") ? location.slice(location.indexOf("?") + 1) : "");
-    if (params.get("tab") === "home" || params.get("tab") === "leagues") return;
-    if (isOwnerOrDirector) {
-      setTab("overview");
-    } else {
-      setTab("home");
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loading, workspaceReady, isOwnerOrDirector, location]);
+    if (loading || !workspaceReady) return;
+    const params = new URLSearchParams(window.location.search);
+    setActiveTab(resolveClubWorkspaceTab(params.get("tab"), isOwnerOrDirector));
+  }, [loading, workspaceReady, isOwnerOrDirector, location, search]);
   // Load pending invites when Members tab is opened (owner/director only)
   useEffect(() => {
     if (tab === "members" && isOwnerOrDirector) {
@@ -4017,6 +4004,22 @@ export default function ClubDashboard() {
     { id: "settings", label: "Settings", icon: OtbSettingsIcon, ownerOnly: true, group: "manage" },
     // battles tab removed - now a sub-tab of Feed
   ];
+  const navigationItems = getClubNavigationItems(clubTabs, isOwnerOrDirector);
+  const primaryTab = getClubPrimaryTab(tab, isOwnerOrDirector);
+  const feedNavigation = (tab === "feed" || tab === "album") ? (
+    <ClubFeedNavigation
+      activeTab={tab}
+      pathname={`/clubs/${club.id}/home`}
+      search={window.location.search}
+      isDark={isDark}
+      onSelect={(nextTab) => {
+        setTab(nextTab);
+        window.requestAnimationFrame(() => {
+          document.querySelector<HTMLElement>('nav[aria-label="Feed sections"] a[aria-current="page"]')?.focus({ preventScroll: true });
+        });
+      }}
+    />
+  ) : null;
 
   // Club background image — set via ClubSettingsPanel > ClubBackgroundPicker
   const clubBgImage = club.backgroundImage ?? null;
@@ -4146,9 +4149,10 @@ export default function ClubDashboard() {
           compactBrandLogo="/brand/otb-animated-nav-thumbnail.webp"
           expandedBrandLogo="/brand/otb-retro-cream-green-rail-wordmark.webp"
           brandActionLabel="Back to all clubs"
-          showTooltips={isOwnerOrDirector}
-          items={clubTabs.filter((item) => !item.ownerOnly || isOwnerOrDirector)}
-          activeId={tab}
+          showTooltips={false}
+          minimalNavigation
+          items={navigationItems}
+          activeId={primaryTab}
           collapsed
           temporarilyExpanded={sidebarTemporarilyExpanded}
           onPointerExpandedChange={setSidebarHovered}
@@ -4582,7 +4586,8 @@ export default function ClubDashboard() {
                     }
                   />
                 )}
-        <TabTransition tabKey={tab}>
+        {tab === "feed" && <div className="mb-5">{feedNavigation}</div>}
+        <TabTransition tabKey={primaryTab}>
         {/* ── HOME TAB (members) / OVERVIEW TAB (owner/director) ─────────────── */}
         {(tab === "home" || (tab === "overview" && isOwnerOrDirector)) && (
           <div className="relative space-y-5">
@@ -5385,6 +5390,7 @@ export default function ClubDashboard() {
             currentUserName={user?.displayName ?? club.ownerName}
             accent={accent}
             isDark={isDark}
+            headerNavigation={feedNavigation}
           />
         )}
 
@@ -6916,16 +6922,16 @@ export default function ClubDashboard() {
             <nav aria-label="Club dashboard navigation" className="min-h-0 flex-1 overflow-y-auto px-3 py-4">
               <p className="px-3 pb-2 text-[10px] font-bold uppercase tracking-[0.14em]" style={{ color: isDark ? "rgba(255,255,255,0.40)" : "rgba(21,41,28,0.52)" }}>Club</p>
               <div className="space-y-1">
-                {clubTabs.filter((clubTab) => !clubTab.ownerOnly).map((clubTab) => {
+                {navigationItems.filter((clubTab) => clubTab.group === "workspace").map((clubTab) => {
                   const Icon = clubTab.icon;
-                  const isActive = tab === clubTab.id;
+                  const isActive = primaryTab === clubTab.id;
                   return (
                     <button
                       type="button"
                       key={clubTab.id}
                       onClick={() => { setTab(clubTab.id); closeMobileNavDrawer(); }}
                       aria-current={isActive ? "page" : undefined}
-                      className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold transition-transform active:scale-[0.985]"
+                      className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-base font-semibold transition-transform active:scale-[0.985]"
                       style={{
                         background: isActive ? `${accent}1f` : "transparent",
                         border: `1px solid ${isActive ? `${accent}55` : "transparent"}`,
@@ -6951,7 +6957,7 @@ export default function ClubDashboard() {
                   <div className="my-4 h-px" style={{ background: isDark ? "rgba(255,255,255,0.09)" : "rgba(21,41,28,0.10)" }} />
                   <p className="px-3 pb-2 text-[10px] font-bold uppercase tracking-[0.14em]" style={{ color: isDark ? "rgba(255,255,255,0.40)" : "rgba(21,41,28,0.52)" }}>Manage</p>
                   <div className="space-y-1">
-                    {clubTabs.filter((clubTab) => clubTab.ownerOnly).map((clubTab) => {
+                    {navigationItems.filter((clubTab) => clubTab.group === "manage").map((clubTab) => {
                       const Icon = clubTab.icon;
                       const isActive = tab === clubTab.id;
                       return (
@@ -6960,7 +6966,7 @@ export default function ClubDashboard() {
                           key={clubTab.id}
                           onClick={() => { setTab(clubTab.id); closeMobileNavDrawer(); }}
                           aria-current={isActive ? "page" : undefined}
-                          className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold transition-transform active:scale-[0.985]"
+                          className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-base font-semibold transition-transform active:scale-[0.985]"
                           style={{
                             background: isActive ? `${accent}1f` : "transparent",
                             border: `1px solid ${isActive ? `${accent}55` : "transparent"}`,

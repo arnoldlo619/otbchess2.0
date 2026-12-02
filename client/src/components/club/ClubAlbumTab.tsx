@@ -1,4 +1,4 @@
-import { type DragEvent, type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type DragEvent, type FormEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ChevronLeft,
   ChevronRight,
@@ -84,6 +84,8 @@ interface ClubAlbumTabProps {
   currentUserName?: string;
   accent: string;
   isDark: boolean;
+  /** Optional parent workspace navigation; other Album surfaces retain their existing header. */
+  headerNavigation?: ReactNode;
 }
 
 const SHARED_CATEGORY_ALBUM_TITLES = new Set([
@@ -244,6 +246,7 @@ export function ClubAlbumTab({
   currentUserName = "Club director",
   accent,
   isDark,
+  headerNavigation,
 }: ClubAlbumTabProps) {
   const [albums, setAlbums] = useState<ClubAlbum[]>([]);
   const [loading, setLoading] = useState(true);
@@ -592,6 +595,7 @@ export function ClubAlbumTab({
         </div>
         {canManage && <Button type="button" onClick={openCreate} className="mt-4 h-11 w-full rounded-xl font-semibold text-white sm:hidden" style={{ background: accent }}><Plus className="mr-2 h-4 w-4" aria-hidden="true" /> Create album</Button>}
       </header>
+      {headerNavigation}
 
       {loading && (
         <div className="space-y-4" aria-label="Loading club albums">

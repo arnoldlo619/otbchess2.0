@@ -119,7 +119,7 @@ describe("private Club workspace model", () => {
   it("uses the unified dashboard Home for member entry and League return actions", () => {
     expect(app).toContain("function CanonicalClubRedirect()");
     expect(dashboard).toContain('{ id: "home", label: "Home", icon: Home');
-    expect(dashboard).toContain('setTab("home")');
+    expect(dashboard).toContain('setActiveTab("home")');
     expect(dashboard).toContain('tab === "home" || (tab === "overview" && isOwnerOrDirector)');
     const league = readFileSync(resolve(root, "client/src/pages/LeagueDashboard.tsx"), "utf8");
     expect(league).toContain('/home?tab=home');
