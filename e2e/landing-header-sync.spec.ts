@@ -1,0 +1,61 @@
+import { expect, test, type Page } from "@playwright/test";
+
+async function expectTarget(page: Page, name: string) {
+  for (const marker of ["anime-nav-mascot", "anime-nav-highlight", "anime-nav-glow"]) {
+    const indicator = page.getByTestId(marker);
+    await expect(indicator).toHaveCount(1);
+    await expect(indicator.locator("..")).toContainText(name);
+  }
+  await expect.poll(async () => {
+    const mascot = await page.getByTestId("anime-nav-mascot").boundingBox();
+    const pill = await page.getByTestId("anime-nav-highlight").boundingBox();
+    if (!mascot || !pill) return Infinity;
+    return Math.abs(mascot.x + mascot.width / 2 - pill.x - pill.width / 2);
+  }).toBeLessThan(2);
+}
+
+for (const theme of ["light", "dark"] as const) {
+  test(`landing header logo and gradient border stay synchronized in ${theme} mode`, async ({ page }, testInfo) => {
+    await page.addInitScript((value) => localStorage.setItem("theme", value), theme);
+    const errors: string[] = [];
+    page.on("pageerror", (error) => {
+      if (error.message === "WebSocket closed without opened." && error.stack?.includes("/@vite/client:")) return;
+      errors.push(error.message);
+    });
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+
+    if (testInfo.project.name === "mobile-chromium") {
+      await expect(page.getByTestId("anime-nav-mascot")).toHaveCount(0);
+      await expect(page.getByTestId("anime-nav-highlight")).toHaveCount(0);
+      await page.getByRole("button", { name: "Open menu", exact: true }).click();
+      await expect(page.getByRole("link", { name: "Tools", exact: true })).toBeVisible();
+      await page.getByRole("button", { name: "Close menu", exact: true }).click();
+      await expect(page.getByRole("button", { name: "Open menu", exact: true })).toBeVisible();
+    } else {
+      await expectTarget(page, "Tournaments");
+      const tools = page.locator('a[href="/training"]').filter({ hasText: "Tools" }).first();
+      const clubs = page.locator('a[href="/clubs"]').filter({ hasText: "Clubs" }).first();
+      await tools.hover();
+      await expectTarget(page, "Tools");
+      await page.mouse.move(0, 200);
+      // Wait beyond the existing dropdown-dismiss delay: both visuals must retain Tools.
+      await page.waitForTimeout(180);
+      await expectTarget(page, "Tools");
+      await expect(page.getByTestId("anime-nav-highlight")).toHaveCSS("border-top-style", "solid");
+      await page.screenshot({ path: `/home/ubuntu/header-sync-qa/desktop-${theme}-tools.png` });
+
+      // Rapid interruptions must not leave a stale gradient border on Tournaments.
+      for (const target of [clubs, tools, clubs, tools]) await target.hover();
+      await expectTarget(page, "Tools");
+      await clubs.focus();
+      await expectTarget(page, "Clubs");
+      // Hover/focus are visual previews, not navigation or active-state commits.
+      await expect(page.getByTestId("anime-nav-highlight").locator("..")).not.toHaveAttribute("aria-current");
+      await expect(page).toHaveURL(/\/$/);
+      await expect.poll(() => page.getByTestId("anime-nav-mascot").locator("img").evaluate((image) => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    expect(errors).toEqual([]);
+  });
+}

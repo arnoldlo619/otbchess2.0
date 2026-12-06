@@ -208,6 +208,7 @@ export function AnimeNavBar({
         ([entry]) => {
           if (entry.isIntersecting && !manualOverrideRef.current) {
             setActiveTab(item.name)
+            setMascotTab(item.name)
             onActiveChange?.(item.name)
           }
         },
@@ -229,6 +230,7 @@ export function AnimeNavBar({
   const handleNavClick = (item: NavItem) => (e: React.MouseEvent) => {
     if (item.onClick) { e.preventDefault(); item.onClick(e) }
     setActiveTab(item.name)
+    setMascotTab(item.name)
     if (manualOverrideRef.current) clearTimeout(manualOverrideRef.current)
     manualOverrideRef.current = setTimeout(() => { manualOverrideRef.current = null }, 1500)
     onActiveChange?.(item.name)
@@ -299,7 +301,8 @@ export function AnimeNavBar({
                 }}
               >
                 {items.map((item) => {
-                  const isActive  = activeTab === item.name
+                  // All visual emphasis follows the mascot, including after hover ends.
+                  const isHighlighted = mascotTab === item.name
                   const isHovered = hoveredTab === item.name
 
                   // Use <div> when the item has a dropdown to avoid nested <a> violations
@@ -313,6 +316,8 @@ export function AnimeNavBar({
                       key={item.name}
                       {...navTagProps}
                       onClick={handleNavClick(item)}
+                      aria-current={activeTab === item.name ? "true" : undefined}
+                      onFocus={() => setMascotTab(item.name)}
                       onMouseEnter={() => {
                         if (closeTimerRef.current) clearTimeout(closeTimerRef.current)
                         setHoveredTab(item.name)
@@ -324,12 +329,13 @@ export function AnimeNavBar({
                       }}
                       className={cn(
                         "relative cursor-pointer text-xs md:text-sm font-semibold px-4 md:px-5 py-2 rounded-full transition-colors duration-200 select-none overflow-visible",
-                        isActive ? tabActiveText : tabInactiveText
+                        isHighlighted ? tabActiveText : tabInactiveText
                       )}
                     >
                       {/* ── Floating mascot above hovered tab (stays on last hovered, defaults to first) ── */}
-                      {mascotTab === item.name && (
+                      {isHighlighted && (
                         <motion.div
+                          data-testid="anime-nav-mascot"
                           layoutId="anime-mascot"
                           className="absolute -top-12 left-1/2 -translate-x-1/2 pointer-events-none"
                           initial={false}
@@ -339,9 +345,10 @@ export function AnimeNavBar({
                         </motion.div>
                       )}
 
-                      {/* ── Multi-layer OTB-green glow on active tab ── */}
-                      {isActive && (
+                      {/* ── Multi-layer OTB-green glow follows the mascot ── */}
+                      {isHighlighted && (
                         <motion.div
+                          data-testid="anime-nav-glow"
                           className="absolute inset-0 rounded-full -z-10 overflow-hidden"
                           initial={{ opacity: 0 }}
                           animate={{ opacity: [0.35, 0.55, 0.35], scale: [1, 1.03, 1] }}
@@ -365,22 +372,23 @@ export function AnimeNavBar({
                         </motion.div>
                       )}
 
-                      {/* ── Active tab solid pill background ── */}
-                      {isActive && (
+                      {/* ── Gradient border pill follows the same target and spring as the mascot ── */}
+                      {isHighlighted && (
                         <motion.div
+                          data-testid="anime-nav-highlight"
                           layoutId="expanded-pill"
                           className="absolute inset-0 rounded-full -z-10"
                           style={{
                             background: `linear-gradient(135deg, ${OTB_GREEN_GLOW}0.22) 0%, ${OTB_GREEN_GLOW}0.12) 100%)`,
                             border: `1px solid ${OTB_GREEN_GLOW}0.35)`,
                           }}
-                          transition={{ type: "spring", stiffness: 320, damping: 30 }}
+                          transition={{ type: "spring", stiffness: 300, damping: 30 }}
                         />
                       )}
 
                       {/* ── Hover background (non-active) ── */}
                       <AnimatePresence>
-                        {isHovered && !isActive && (
+                        {isHovered && !isHighlighted && (
                           <motion.div
                             initial={{ opacity: 0, scale: 0.85 }}
                             animate={{ opacity: 1, scale: 1 }}
@@ -403,7 +411,7 @@ export function AnimeNavBar({
                         <span
                           className="transition-all duration-200 group-hover:scale-110"
                           style={{
-                            filter: isActive ? `drop-shadow(0 0 5px ${OTB_GREEN_GLOW}0.7))` : "none",
+                            filter: isHighlighted ? `drop-shadow(0 0 5px ${OTB_GREEN_GLOW}0.7))` : "none",
                             display: "flex",
                             alignItems: "center",
                           }}
