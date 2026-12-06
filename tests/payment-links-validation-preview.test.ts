@@ -45,7 +45,7 @@ describe("tournament payment validation and registration preview", () => {
   });
 
   it("reuses the player payment surface on registration with safe external-link behavior", () => {
-    expect(join).toContain("<PlayerPaymentMethods payments={resolvedConfig ?? {}} isDark={isDark} />");
+    expect(join).toContain("<PlayerPaymentMethods payments={config} isDark={isDark} />");
     expect(playerPayment).toContain("target=\"_blank\"");
     expect(playerPayment).toContain("rel=\"noreferrer\"");
     expect(playerPayment).toContain("Player registration preview");

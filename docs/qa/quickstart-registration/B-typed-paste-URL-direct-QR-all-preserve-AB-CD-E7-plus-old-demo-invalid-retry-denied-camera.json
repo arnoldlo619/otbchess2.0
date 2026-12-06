@@ -1,0 +1,877 @@
+{
+  "mode": "private in-memory fixture API only; not production auth/database/transaction proof",
+  "parity": [
+    {
+      "method": "typed",
+      "tournamentId": "private-quickstart-fixture"
+    },
+    {
+      "method": "paste-bare",
+      "tournamentId": "private-quickstart-fixture"
+    },
+    {
+      "method": "paste-url",
+      "tournamentId": "private-quickstart-fixture"
+    },
+    {
+      "method": "direct",
+      "tournamentId": "private-quickstart-fixture"
+    },
+    {
+      "method": "qr",
+      "tournamentId": "private-quickstart-fixture"
+    }
+  ],
+  "qr": "Actual jsQR decoding of generated invite URL in canvas-capture simulated camera stream; no physical camera",
+  "captures": [
+    {
+      "method": "POST",
+      "pathname": "/api/send",
+      "body": {
+        "type": "event",
+        "payload": {
+          "website": "94dea69c-de9d-4860-b530-82d77560118f",
+          "screen": "390x844",
+          "language": "en-US",
+          "title": "ChessOTB.club | Chess Tournaments & Clubs Over the Board",
+          "hostname": "127.0.0.1",
+          "url": "http://127.0.0.1:3000/join",
+          "referrer": ""
+        }
+      },
+      "session": "parity-typed",
+      "at": 56519.817129,
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "pathname": "/api/auth/me",
+      "body": null,
+      "session": "parity-typed",
+      "at": 56561.152547,
+      "status": 401
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/operational-metrics",
+      "body": {
+        "eventType": "web_vital",
+        "path": "/join",
+        "metricName": "FCP",
+        "value": 3476,
+        "delta": 3476,
+        "rating": "poor",
+        "navigationType": "navigate"
+      },
+      "session": "parity-typed",
+      "at": 56573.645631,
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/operational-metrics",
+      "body": {
+        "eventType": "web_vital",
+        "path": "/join",
+        "metricName": "TTFB",
+        "value": 7,
+        "delta": 7,
+        "rating": "good",
+        "navigationType": "navigate"
+      },
+      "session": "parity-typed",
+      "at": 56574.025763,
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/operational-metrics",
+      "body": {
+        "eventType": "web_vital",
+        "path": "/join",
+        "metricName": "LCP",
+        "value": 3772,
+        "delta": 3772,
+        "rating": "needs-improvement",
+        "navigationType": "navigate"
+      },
+      "session": "parity-typed",
+      "at": 56909.867366,
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "pathname": "/api/auth/join/resolve/AB-CD_E7",
+      "body": null,
+      "session": "parity-typed",
+      "at": 56947.759683,
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/send",
+      "body": {
+        "type": "event",
+        "payload": {
+          "website": "94dea69c-de9d-4860-b530-82d77560118f",
+          "screen": "390x844",
+          "language": "en-US",
+          "title": "ChessOTB.club | Chess Tournaments & Clubs Over the Board",
+          "hostname": "127.0.0.1",
+          "url": "http://127.0.0.1:3000/join",
+          "referrer": ""
+        }
+      },
+      "session": "parity-paste-bare",
+      "at": 60176.695269,
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "pathname": "/api/auth/me",
+      "body": null,
+      "session": "parity-paste-bare",
+      "at": 60220.177038,
+      "status": 401
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/operational-metrics",
+      "body": {
+        "eventType": "web_vital",
+        "path": "/join",
+        "metricName": "FCP",
+        "value": 3080,
+        "delta": 3080,
+        "rating": "poor",
+        "navigationType": "navigate"
+      },
+      "session": "parity-paste-bare",
+      "at": 60234.313423,
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/operational-metrics",
+      "body": {
+        "eventType": "web_vital",
+        "path": "/join",
+        "metricName": "TTFB",
+        "value": 14.8,
+        "delta": 14.8,
+        "rating": "good",
+        "navigationType": "navigate"
+      },
+      "session": "parity-paste-bare",
+      "at": 60234.364379,
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "pathname": "/api/auth/join/resolve/AB-CD_E7",
+      "body": null,
+      "session": "parity-paste-bare",
+      "at": 60599.724955,
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/operational-metrics",
+      "body": {
+        "eventType": "web_vital",
+        "path": "/join",
+        "metricName": "LCP",
+        "value": 3376,
+        "delta": 3376,
+        "rating": "needs-improvement",
+        "navigationType": "navigate"
+      },
+      "session": "parity-paste-bare",
+      "at": 60607.354164,
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/send",
+      "body": {
+        "type": "event",
+        "payload": {
+          "website": "94dea69c-de9d-4860-b530-82d77560118f",
+          "screen": "390x844",
+          "language": "en-US",
+          "title": "ChessOTB.club | Chess Tournaments & Clubs Over the Board",
+          "hostname": "127.0.0.1",
+          "url": "http://127.0.0.1:3000/join",
+          "referrer": ""
+        }
+      },
+      "session": "parity-paste-url",
+      "at": 65286.787999,
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "pathname": "/api/auth/me",
+      "body": null,
+      "session": "parity-paste-url",
+      "at": 65330.056344,
+      "status": 401
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/operational-metrics",
+      "body": {
+        "eventType": "web_vital",
+        "path": "/join",
+        "metricName": "FCP",
+        "value": 4532,
+        "delta": 4532,
+        "rating": "poor",
+        "navigationType": "navigate"
+      },
+      "session": "parity-paste-url",
+      "at": 65348.287381,
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/operational-metrics",
+      "body": {
+        "eventType": "web_vital",
+        "path": "/join",
+        "metricName": "TTFB",
+        "value": 8,
+        "delta": 8,
+        "rating": "good",
+        "navigationType": "navigate"
+      },
+      "session": "parity-paste-url",
+      "at": 65348.34654,
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "pathname": "/api/auth/join/resolve/AB-CD_E7",
+      "body": null,
+      "session": "parity-paste-url",
+      "at": 65699.96092,
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/operational-metrics",
+      "body": {
+        "eventType": "web_vital",
+        "path": "/join",
+        "metricName": "LCP",
+        "value": 4828,
+        "delta": 4828,
+        "rating": "poor",
+        "navigationType": "navigate"
+      },
+      "session": "parity-paste-url",
+      "at": 65708.91088,
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/send",
+      "body": {
+        "type": "event",
+        "payload": {
+          "website": "94dea69c-de9d-4860-b530-82d77560118f",
+          "screen": "390x844",
+          "language": "en-US",
+          "title": "ChessOTB.club | Chess Tournaments & Clubs Over the Board",
+          "hostname": "127.0.0.1",
+          "url": "http://127.0.0.1:3000/join/AB-CD_E7",
+          "referrer": ""
+        }
+      },
+      "session": "parity-direct",
+      "at": 68818.098378,
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "pathname": "/api/auth/me",
+      "body": null,
+      "session": "parity-direct",
+      "at": 68860.826609,
+      "status": 401
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/operational-metrics",
+      "body": {
+        "eventType": "web_vital",
+        "path": "/join/:id",
+        "metricName": "FCP",
+        "value": 2968,
+        "delta": 2968,
+        "rating": "needs-improvement",
+        "navigationType": "navigate"
+      },
+      "session": "parity-direct",
+      "at": 68876.586429,
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/operational-metrics",
+      "body": {
+        "eventType": "web_vital",
+        "path": "/join/:id",
+        "metricName": "TTFB",
+        "value": 8.7,
+        "delta": 8.7,
+        "rating": "good",
+        "navigationType": "navigate"
+      },
+      "session": "parity-direct",
+      "at": 68876.637035,
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "pathname": "/api/auth/join/resolve/AB-CD_E7",
+      "body": null,
+      "session": "parity-direct",
+      "at": 69135.415776,
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/send",
+      "body": {
+        "type": "event",
+        "payload": {
+          "website": "94dea69c-de9d-4860-b530-82d77560118f",
+          "screen": "390x844",
+          "language": "en-US",
+          "title": "ChessOTB.club | Chess Tournaments & Clubs Over the Board",
+          "hostname": "127.0.0.1",
+          "url": "http://127.0.0.1:3000/join",
+          "referrer": ""
+        }
+      },
+      "session": "parity-qr",
+      "at": 72525.744563,
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "pathname": "/api/auth/me",
+      "body": null,
+      "session": "parity-qr",
+      "at": 72569.165106,
+      "status": 401
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/operational-metrics",
+      "body": {
+        "eventType": "web_vital",
+        "path": "/join",
+        "metricName": "FCP",
+        "value": 3228,
+        "delta": 3228,
+        "rating": "poor",
+        "navigationType": "navigate"
+      },
+      "session": "parity-qr",
+      "at": 72581.823403,
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/operational-metrics",
+      "body": {
+        "eventType": "web_vital",
+        "path": "/join",
+        "metricName": "TTFB",
+        "value": 7.5,
+        "delta": 7.5,
+        "rating": "good",
+        "navigationType": "navigate"
+      },
+      "session": "parity-qr",
+      "at": 72582.254089,
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/operational-metrics",
+      "body": {
+        "eventType": "web_vital",
+        "path": "/join",
+        "metricName": "LCP",
+        "value": 3524,
+        "delta": 3524,
+        "rating": "needs-improvement",
+        "navigationType": "navigate"
+      },
+      "session": "parity-qr",
+      "at": 72950.258434,
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "pathname": "/api/auth/join/resolve/AB-CD_E7",
+      "body": null,
+      "session": "parity-qr",
+      "at": 73030.76597,
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/send",
+      "body": {
+        "type": "event",
+        "payload": {
+          "website": "94dea69c-de9d-4860-b530-82d77560118f",
+          "screen": "390x844",
+          "language": "en-US",
+          "title": "ChessOTB.club | Chess Tournaments & Clubs Over the Board",
+          "hostname": "127.0.0.1",
+          "url": "http://127.0.0.1:3000/join/OLD2024",
+          "referrer": ""
+        }
+      },
+      "session": "parity-recovery",
+      "at": 76398.628938,
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "pathname": "/api/auth/me",
+      "body": null,
+      "session": "parity-recovery",
+      "at": 76440.617676,
+      "status": 401
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/operational-metrics",
+      "body": {
+        "eventType": "web_vital",
+        "path": "/join/:id",
+        "metricName": "FCP",
+        "value": 3136,
+        "delta": 3136,
+        "rating": "poor",
+        "navigationType": "navigate"
+      },
+      "session": "parity-recovery",
+      "at": 76465.527904,
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/operational-metrics",
+      "body": {
+        "eventType": "web_vital",
+        "path": "/join/:id",
+        "metricName": "TTFB",
+        "value": 8.4,
+        "delta": 8.4,
+        "rating": "good",
+        "navigationType": "navigate"
+      },
+      "session": "parity-recovery",
+      "at": 76465.768546,
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "pathname": "/api/auth/join/resolve/OLD2024",
+      "body": null,
+      "session": "parity-recovery",
+      "at": 76712.099327,
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/send",
+      "body": {
+        "type": "event",
+        "payload": {
+          "website": "94dea69c-de9d-4860-b530-82d77560118f",
+          "screen": "390x844",
+          "language": "en-US",
+          "title": "ChessOTB.club | Chess Tournaments & Clubs Over the Board",
+          "hostname": "127.0.0.1",
+          "url": "http://127.0.0.1:3000/join",
+          "referrer": ""
+        }
+      },
+      "session": "parity-recovery",
+      "at": 77854.976266,
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "pathname": "/api/auth/me",
+      "body": null,
+      "session": "parity-recovery",
+      "at": 77861.654264,
+      "status": 401
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/operational-metrics",
+      "body": {
+        "eventType": "web_vital",
+        "path": "/join",
+        "metricName": "FCP",
+        "value": 1072,
+        "delta": 1072,
+        "rating": "good",
+        "navigationType": "navigate"
+      },
+      "session": "parity-recovery",
+      "at": 77881.149543,
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/operational-metrics",
+      "body": {
+        "eventType": "web_vital",
+        "path": "/join",
+        "metricName": "TTFB",
+        "value": 7.5,
+        "delta": 7.5,
+        "rating": "good",
+        "navigationType": "navigate"
+      },
+      "session": "parity-recovery",
+      "at": 77881.249264,
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/operational-metrics",
+      "body": {
+        "eventType": "web_vital",
+        "path": "/join",
+        "metricName": "LCP",
+        "value": 1372,
+        "delta": 1372,
+        "rating": "good",
+        "navigationType": "navigate"
+      },
+      "session": "parity-recovery",
+      "at": 78229.326651,
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/send",
+      "body": {
+        "type": "event",
+        "payload": {
+          "website": "94dea69c-de9d-4860-b530-82d77560118f",
+          "screen": "390x844",
+          "language": "en-US",
+          "title": "ChessOTB.club | Chess Tournaments & Clubs Over the Board",
+          "hostname": "127.0.0.1",
+          "url": "http://127.0.0.1:3000/join/INVALID-CODE",
+          "referrer": ""
+        }
+      },
+      "session": "parity-recovery",
+      "at": 79268.473808,
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "pathname": "/api/auth/me",
+      "body": null,
+      "session": "parity-recovery",
+      "at": 79290.747893,
+      "status": 401
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/operational-metrics",
+      "body": {
+        "eventType": "web_vital",
+        "path": "/join/:id",
+        "metricName": "TTFB",
+        "value": 8.4,
+        "delta": 8.4,
+        "rating": "good",
+        "navigationType": "navigate"
+      },
+      "session": "parity-recovery",
+      "at": 79300.94461,
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/operational-metrics",
+      "body": {
+        "eventType": "web_vital",
+        "path": "/join/:id",
+        "metricName": "FCP",
+        "value": 1060,
+        "delta": 1060,
+        "rating": "good",
+        "navigationType": "navigate"
+      },
+      "session": "parity-recovery",
+      "at": 79342.52227,
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "pathname": "/api/auth/join/resolve/INVALID-CODE",
+      "body": null,
+      "session": "parity-recovery",
+      "at": 79576.580809,
+      "status": 404
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/send",
+      "body": {
+        "type": "event",
+        "payload": {
+          "website": "94dea69c-de9d-4860-b530-82d77560118f",
+          "screen": "390x844",
+          "language": "en-US",
+          "title": "ChessOTB.club | Chess Tournaments & Clubs Over the Board",
+          "hostname": "127.0.0.1",
+          "url": "http://127.0.0.1:3000/join/AB-CD_E7",
+          "referrer": ""
+        }
+      },
+      "session": "parity-recovery",
+      "at": 80660.718119,
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "pathname": "/api/auth/me",
+      "body": null,
+      "session": "parity-recovery",
+      "at": 80686.245769,
+      "status": 401
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/operational-metrics",
+      "body": {
+        "eventType": "web_vital",
+        "path": "/join/:id",
+        "metricName": "FCP",
+        "value": 1044,
+        "delta": 1044,
+        "rating": "good",
+        "navigationType": "navigate"
+      },
+      "session": "parity-recovery",
+      "at": 80705.623078,
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/operational-metrics",
+      "body": {
+        "eventType": "web_vital",
+        "path": "/join/:id",
+        "metricName": "TTFB",
+        "value": 7.8,
+        "delta": 7.8,
+        "rating": "good",
+        "navigationType": "navigate"
+      },
+      "session": "parity-recovery",
+      "at": 80705.970039,
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "pathname": "/api/auth/join/resolve/AB-CD_E7",
+      "body": null,
+      "session": "parity-recovery",
+      "at": 80966.338763,
+      "status": 0
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/client-errors",
+      "body": {
+        "eventType": "api_error",
+        "message": "We couldn’t reach ChessOTB. Check your connection and try again.",
+        "name": "ApiError",
+        "stack": "ApiError: We couldn’t reach ChessOTB. Check your connection and try again.\n    at toApiError (http://127.0.0.1:3000/src/lib/apiFetch.ts:40:12)\n    at authFetch (http://127.0.0.1:3000/src/lib/apiFetch.ts:83:22)",
+        "path": "/api/auth/join/resolve/AB-CD_E7",
+        "status": 0,
+        "code": "NETWORK_ERROR"
+      },
+      "session": "parity-recovery",
+      "at": 80985.764309,
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "pathname": "/api/auth/join/resolve/AB-CD_E7",
+      "body": null,
+      "session": "parity-recovery",
+      "at": 81060.287654,
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/operational-metrics",
+      "body": {
+        "eventType": "web_vital",
+        "path": "/join/:id",
+        "metricName": "LCP",
+        "value": 1364,
+        "delta": 1364,
+        "rating": "good",
+        "navigationType": "navigate"
+      },
+      "session": "parity-recovery",
+      "at": 81073.542046,
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/send",
+      "body": {
+        "type": "event",
+        "payload": {
+          "website": "94dea69c-de9d-4860-b530-82d77560118f",
+          "screen": "390x844",
+          "language": "en-US",
+          "title": "ChessOTB.club | Chess Tournaments & Clubs Over the Board",
+          "hostname": "127.0.0.1",
+          "url": "http://127.0.0.1:3000/join",
+          "referrer": ""
+        }
+      },
+      "session": "camera-denied-clean",
+      "at": 84166.531895,
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "pathname": "/api/auth/me",
+      "body": null,
+      "session": "camera-denied-clean",
+      "at": 84209.048491,
+      "status": 401
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/operational-metrics",
+      "body": {
+        "eventType": "web_vital",
+        "path": "/join",
+        "metricName": "FCP",
+        "value": 3040,
+        "delta": 3040,
+        "rating": "poor",
+        "navigationType": "navigate"
+      },
+      "session": "camera-denied-clean",
+      "at": 84229.152132,
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/operational-metrics",
+      "body": {
+        "eventType": "web_vital",
+        "path": "/join",
+        "metricName": "TTFB",
+        "value": 7.8,
+        "delta": 7.8,
+        "rating": "good",
+        "navigationType": "navigate"
+      },
+      "session": "camera-denied-clean",
+      "at": 84230.29487,
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/operational-metrics",
+      "body": {
+        "eventType": "web_vital",
+        "path": "/join",
+        "metricName": "LCP",
+        "value": 3336,
+        "delta": 3336,
+        "rating": "needs-improvement",
+        "navigationType": "navigate"
+      },
+      "session": "camera-denied-clean",
+      "at": 84554.424108,
+      "status": 200
+    }
+  ],
+  "unexpectedWrites": [],
+  "events": [
+    {
+      "config": {
+        "id": "private-quickstart-fixture",
+        "name": "Private Quickstart QA",
+        "inviteCode": "AB-CD_E7",
+        "directorCode": "DIR-PRIVATE-QA",
+        "venue": "Private fixture hall",
+        "date": "2026-12-06",
+        "description": "Synthetic isolated browser audit",
+        "format": "swiss",
+        "rounds": 5,
+        "maxPlayers": 16,
+        "timeBase": 10,
+        "timeIncrement": 5,
+        "timePreset": "10+5",
+        "ratingSystem": "chess.com",
+        "ratingType": "rapid",
+        "createdAt": "2026-12-06T00:00:00.000Z"
+      },
+      "state": {
+        "tournamentId": "private-quickstart-fixture",
+        "tournamentName": "Private Quickstart QA",
+        "format": "swiss",
+        "totalRounds": 5,
+        "players": [],
+        "rounds": [],
+        "currentRound": 0,
+        "status": "registration",
+        "roundMinutes": 25,
+        "config": {
+          "id": "private-quickstart-fixture",
+          "name": "Private Quickstart QA",
+          "inviteCode": "AB-CD_E7",
+          "directorCode": "",
+          "venue": "Private fixture hall",
+          "date": "2026-12-06",
+          "description": "Synthetic isolated browser audit",
+          "format": "swiss",
+          "rounds": 5,
+          "maxPlayers": 16,
+          "timeBase": 10,
+          "timeIncrement": 5,
+          "timePreset": "10+5",
+          "ratingSystem": "chess.com",
+          "ratingType": "rapid",
+          "createdAt": "2026-12-06T00:00:00.000Z"
+        },
+        "timeBase": 10,
+        "timeIncrement": 5,
+        "timePreset": "10+5",
+        "ratingSystem": "chess.com",
+        "ratingType": "rapid",
+        "maxPlayers": 16
+      },
+      "revision": 1
+    }
+  ]
+}

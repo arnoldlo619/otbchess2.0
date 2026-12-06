@@ -3,9 +3,13 @@ import { Router } from "express";
 import { and, eq, ne, or, sql } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { getDb } from "./db.js";
-import { userTournaments } from "../shared/schema.js";
+import { tournamentPlayers, tournamentState, userTournaments } from "../shared/schema.js";
 import { logger } from "./logger.js";
 import { getRequestToken, getTokenPayload } from "./authCore.js";
+import { canonicalTournamentConfig, configForCreation, createTournamentSchema, initialTournamentDocument, parseTournamentDocument, registrationProjection } from "./tournamentConfig.js";
+import { lockTournament, mergeTournamentRoster, parseRegisteredPlayers } from "./tournamentRoster.js";
+
+class TournamentOwnershipError extends Error {}
 
 function requireUserId(req: import("express").Request, res: import("express").Response): string | null {
   if (!getRequestToken(req)) {
@@ -41,41 +45,44 @@ export function createUserTournamentRouter(): Router {
   router.post("/user/tournaments", async (req, res) => {
     const userId = requireUserId(req, res);
     if (!userId) return;
-    const { tournamentId, name, venue, date, format, rounds, maxPlayers, inviteCode, status } = req.body as {
-      tournamentId: string;
-      name: string;
-      venue?: string;
-      date?: string;
-      format?: string;
-      rounds?: number;
-      maxPlayers?: number;
-      inviteCode?: string;
-      status?: string;
-    };
-    if (!tournamentId || !name) return res.status(400).json({ error: "tournamentId and name are required" });
+    const parsed = createTournamentSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: "Invalid tournament configuration", issues: parsed.error.issues });
+    const input = parsed.data;
+    const { tournamentId } = input;
     try {
       const db = await getDb();
-      const [existing] = await db.select().from(userTournaments)
-        .where(eq(userTournaments.tournamentId, tournamentId)).limit(1);
-      if (!existing) {
-        await db.insert(userTournaments).values({
-          id: nanoid(), userId, tournamentId, name,
-          venue: venue ?? null, date: date ?? null, format: format ?? null,
-          rounds: rounds ?? null,
-          maxPlayers: Number.isInteger(maxPlayers) && maxPlayers! > 0 ? maxPlayers : null,
-          inviteCode: inviteCode ?? null,
-          status: status ?? "registration",
-        });
-      } else if (existing.userId !== userId) {
-        return res.status(403).json({ error: "Not authorised to update this tournament" });
-      } else if (status || (Number.isInteger(maxPlayers) && maxPlayers! > 0)) {
-        await db.update(userTournaments).set({
-          ...(status ? { status } : {}),
-          ...(Number.isInteger(maxPlayers) && maxPlayers! > 0 ? { maxPlayers } : {}),
-        }).where(eq(userTournaments.tournamentId, tournamentId));
-      }
-      return res.json({ ok: true });
+      const result = await db.transaction(async (tx) => {
+        const proposed = configForCreation(input, input.config?.inviteCode ?? input.inviteCode ?? nanoid(8).toUpperCase());
+        proposed.ownerId = /^\d+$/.test(userId) ? Number(userId) : null;
+        // PK insert-if-absent is also safe when concurrent requests see no registry row.
+        // A no-op duplicate never resets an event, results, history, or revision.
+        const stateRow = await lockTournament(tx, tournamentId, initialTournamentDocument(proposed, input.status));
+        const [existing] = await tx.select().from(userTournaments).where(eq(userTournaments.tournamentId, tournamentId)).limit(1).for("update");
+        if (existing && existing.userId !== userId) throw new TournamentOwnershipError("Not authorised to update this tournament");
+        let metadata = existing;
+        if (!existing) {
+          const record = { id: nanoid(), userId, tournamentId, name: proposed.name, venue: proposed.venue || null,
+            date: proposed.date || null, format: proposed.format, rounds: proposed.rounds, maxPlayers: proposed.maxPlayers,
+            inviteCode: proposed.inviteCode, status: input.status ?? "registration", customSlug: proposed.customSlug ?? null };
+          await tx.insert(userTournaments).values(record);
+          metadata = { ...record, createdAt: new Date(), isPublic: 0, startedAt: null, parentBracketGroupId: null, bracketLabel: null, bracketOrder: null };
+        } else if (input.status || input.maxPlayers) {
+          // Preserve legacy director metadata updates, but creation retries carrying a
+          // full config never change the originally reviewed settings or lifecycle.
+          if (!input.config) {
+            await tx.update(userTournaments).set({ ...(input.status ? { status: input.status } : {}), ...(input.maxPlayers ? { maxPlayers: input.maxPlayers } : {}) }).where(eq(userTournaments.tournamentId, tournamentId));
+            metadata = { ...existing, ...(input.status ? { status: input.status } : {}), ...(input.maxPlayers ? { maxPlayers: input.maxPlayers } : {}) };
+          }
+        }
+        const state = parseTournamentDocument(stateRow!.stateJson);
+        const config = canonicalTournamentConfig(metadata!, state);
+        return { ok: true as const, tournamentId, inviteCode: config.inviteCode,
+          config, state, revision: stateRow!.revision, alreadyCreated: !!existing };
+      });
+      res.setHeader("Cache-Control", "no-store");
+      return res.json(result);
     } catch (error) {
+      if (error instanceof TournamentOwnershipError) return res.status(403).json({ error: error.message });
       logger.error("[user-tournaments] save error:", error);
       return res.status(500).json({ error: "Failed to save tournament" });
     }
@@ -126,25 +133,18 @@ export function createUserTournamentRouter(): Router {
     if (!codeOrSlug) return res.status(400).json({ error: "codeOrSlug is required" });
     try {
       const db = await getDb();
-      const [tournament] = await db.select({
-        tournamentId: userTournaments.tournamentId,
-        name: userTournaments.name,
-        venue: userTournaments.venue,
-        date: userTournaments.date,
-        format: userTournaments.format,
-        rounds: userTournaments.rounds,
-        maxPlayers: userTournaments.maxPlayers,
-        inviteCode: userTournaments.inviteCode,
-        customSlug: userTournaments.customSlug,
-        status: userTournaments.status,
-      }).from(userTournaments).where(or(
-        eq(userTournaments.inviteCode, codeOrSlug.toUpperCase()),
+      const [tournament] = await db.select().from(userTournaments).where(or(
+        sql`lower(${userTournaments.inviteCode}) = lower(${codeOrSlug})`,
         sql`lower(${userTournaments.customSlug}) = lower(${codeOrSlug})`,
         eq(userTournaments.tournamentId, codeOrSlug),
       )).limit(1);
       if (!tournament) return res.status(404).json({ error: "Tournament not found" });
+      const [stateRow] = await db.select().from(tournamentState).where(eq(tournamentState.tournamentId, tournament.tournamentId)).limit(1);
+      const state = parseTournamentDocument(stateRow?.stateJson);
+      const registrations = await db.select().from(tournamentPlayers).where(eq(tournamentPlayers.tournamentId, tournament.tournamentId));
+      const count = mergeTournamentRoster(state.players, parseRegisteredPlayers(registrations)).length;
       res.setHeader("Cache-Control", "no-store, max-age=0");
-      return res.json(tournament);
+      return res.json({ ...registrationProjection(tournament, state, count), revision: stateRow?.revision ?? 0 });
     } catch (error) {
       logger.error("[join] resolve error:", error);
       return res.status(500).json({ error: "Failed to resolve tournament" });

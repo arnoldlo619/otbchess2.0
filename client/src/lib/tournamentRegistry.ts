@@ -8,6 +8,8 @@
 export interface TournamentConfig {
   id: string;           // slug used in the URL, e.g. "spring-open-2026"
   inviteCode: string;   // short player join code, e.g. "ABCD1234"
+  /** Reviewed setup mode, independent of deliberate pairing-format edits. */
+  entryMode?: "quickstart" | "schedule" | "large_event" | "brackets" | "quads";
   /** Private director access code, e.g. "DIR-A1B2C3". Never shown to players. */
   directorCode: string;
   name: string;

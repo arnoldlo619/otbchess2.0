@@ -13,6 +13,8 @@ describe("authoritative Quads read models", () => {
   const directorState = read("client/src/lib/directorState.ts");
   const director = read("client/src/pages/Director.tsx");
   const server = read("server/index.ts");
+  const registration = read("server/tournamentRegistration.ts");
+  const roster = read("server/tournamentRoster.ts");
 
   it("uses one shared Quads projection in client and server views", () => {
     expect(clientQuads).toContain('import { projectQuadSectionStandings } from "@shared/quadsProjection"');
@@ -37,8 +39,9 @@ describe("authoritative Quads read models", () => {
   it("uses canonical spectator routes and server-owned lifecycle policy", () => {
     expect(director).toContain("/live/${encodeURIComponent(spectatorSlug)}");
     expect(server).toContain("requireTournamentLifecycleOwner");
-    expect(server).toContain("registration_full");
-    expect(server).toContain("SELECT tournament_id FROM user_tournaments");
+    expect(server).toContain("createTournamentPlayerHandler");
+    expect(registration).toContain("registration_full");
+    expect(roster).toContain("SELECT tournament_id FROM user_tournaments");
     expect(server).toContain("invalidateSnapshotCache(id);");
   });
 });

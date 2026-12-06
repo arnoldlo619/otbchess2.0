@@ -54,6 +54,14 @@ export interface DirectorState {
   status: "registration" | "in_progress" | "completed" | "paused";
   /** Minutes allocated per round (default 25). Used by the round timer. */
   roundMinutes: number;
+  /** Canonical creation settings retained independently of mutable round history. */
+  config?: TournamentConfig;
+  timeBase?: number;
+  timeIncrement?: number;
+  timePreset?: string;
+  ratingSystem?: TournamentConfig["ratingSystem"];
+  ratingType?: "rapid" | "blitz";
+  maxPlayers?: number;
   /** For quads: the generated sections (quads + optional bottom swiss). */
   quadSections?: QuadSection[];
   /** For quads: settings used for generation. */
@@ -498,6 +506,13 @@ function getNewTournamentState(config: TournamentConfig): DirectorState {
     currentRound: 0,
     status: "registration",
     roundMinutes: 25,
+    config: { ...config, directorCode: "" },
+    timeBase: config.timeBase,
+    timeIncrement: config.timeIncrement,
+    timePreset: config.timePreset || `${config.timeBase}+${config.timeIncrement}`,
+    ratingSystem: config.ratingSystem,
+    ratingType: config.ratingType ?? "rapid",
+    maxPlayers: config.maxPlayers,
     ...(config.format === "swiss_elim" ? {
       swissRounds: config.swissRounds ?? config.rounds,
       elimPhase: "swiss" as const,
@@ -578,6 +593,13 @@ export type AddPlayerResult =
   | { success: true; reason: "ok" }
   | { success: false; reason: "duplicate" | "full" | "closed" | "unknown" };
 
+function sameRosterIdentity(left: Player, right: Player): boolean {
+  if (left.id === right.id) return true;
+  return !!left.username && !!right.username
+    && (left.platform ?? "chesscom") === (right.platform ?? "chesscom")
+    && left.username.trim().toLowerCase() === right.username.trim().toLowerCase();
+}
+
 export function addPlayerToTournament(tournamentId: string, player: Player): AddPlayerResult {
   try {
     let existing = loadFromStorage(tournamentId);
@@ -593,7 +615,7 @@ export function addPlayerToTournament(tournamentId: string, player: Player): Add
       return { success: false, reason: "closed" };
     }
     // Prevent duplicate registrations
-    if (existing.players.some((p) => p.id === player.id || p.username === player.username)) {
+    if (existing.players.some((p) => sameRosterIdentity(p, player))) {
       return { success: false, reason: "duplicate" };
     }
     // Enforce player cap from registry config
@@ -679,7 +701,7 @@ export function applyLatePlayerRegistration(
     return { state: previousState, outcome: { locked: true } };
   }
 
-  if (previousState.players.some((candidate) => candidate.id === player.id || (candidate.username && candidate.username === player.username))) {
+  if (previousState.players.some((candidate) => sameRosterIdentity(candidate, player))) {
     return { state: previousState, outcome: { duplicate: true } };
   }
 
@@ -910,7 +932,7 @@ export function useDirectorState(
     setState((prev) => {
       if (publicationPendingRef.current) return prev;
       // Prevent duplicate registrations
-      if (prev.players.some((p) => p.id === player.id || p.username === player.username)) {
+      if (prev.players.some((p) => sameRosterIdentity(p, player))) {
         return prev;
       }
       return { ...prev, players: [...prev.players, player] };

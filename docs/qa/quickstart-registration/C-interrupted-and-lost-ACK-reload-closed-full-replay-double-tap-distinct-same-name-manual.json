@@ -1,0 +1,481 @@
+{
+  "mode": "private in-memory fixture API only; not production auth/database/transaction proof",
+  "limitation": "Seat and replay semantics are controlled in-memory UI fixtures, not DB transaction proof",
+  "captures": [
+    {
+      "method": "POST",
+      "pathname": "/api/send",
+      "body": {
+        "type": "event",
+        "payload": {
+          "website": "94dea69c-de9d-4860-b530-82d77560118f",
+          "screen": "390x844",
+          "language": "en-US",
+          "title": "ChessOTB.club | Chess Tournaments & Clubs Over the Board",
+          "hostname": "127.0.0.1",
+          "url": "http://127.0.0.1:3000/join/AB-CD_E7",
+          "referrer": ""
+        }
+      },
+      "session": "lost-ack",
+      "at": 116809.435608,
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "pathname": "/api/auth/me",
+      "body": null,
+      "session": "lost-ack",
+      "at": 116856.04905,
+      "status": 401
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/operational-metrics",
+      "body": {
+        "eventType": "web_vital",
+        "path": "/join/:id",
+        "metricName": "FCP",
+        "value": 4184,
+        "delta": 4184,
+        "rating": "poor",
+        "navigationType": "navigate"
+      },
+      "session": "lost-ack",
+      "at": 116887.661274,
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/operational-metrics",
+      "body": {
+        "eventType": "web_vital",
+        "path": "/join/:id",
+        "metricName": "TTFB",
+        "value": 6.9,
+        "delta": 6.9,
+        "rating": "good",
+        "navigationType": "navigate"
+      },
+      "session": "lost-ack",
+      "at": 116888.035315,
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "pathname": "/api/auth/join/resolve/AB-CD_E7",
+      "body": null,
+      "session": "lost-ack",
+      "at": 117128.505617,
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/operational-metrics",
+      "body": {
+        "eventType": "web_vital",
+        "path": "/join/:id",
+        "metricName": "LCP",
+        "value": 4508,
+        "delta": 4508,
+        "rating": "poor",
+        "navigationType": "navigate"
+      },
+      "session": "lost-ack",
+      "at": 117270.81836,
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/tournament/private-quickstart-fixture/players",
+      "body": {
+        "player": {
+          "id": "player-66ef3631-192a-40e6-bcb5-b2b1a1a4fcad",
+          "name": "Same Name",
+          "username": "manual-641a9360-706c-4c52-8d18-28d723689460",
+          "elo": 1650,
+          "pairingRating": 1650,
+          "ratingSource": "manual",
+          "manualPairingRating": 1650,
+          "platform": "chesscom",
+          "country": "",
+          "points": 0,
+          "wins": 0,
+          "draws": 0,
+          "losses": 0,
+          "buchholz": 0,
+          "colorHistory": [],
+          "joinedAt": 1796563376253
+        },
+        "registrationKey": "reg-641a9360-706c-4c52-8d18-28d723689460"
+      },
+      "session": "lost-ack",
+      "at": 117393.581641,
+      "status": 0
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/client-errors",
+      "body": {
+        "eventType": "api_error",
+        "message": "We couldn’t reach ChessOTB. Check your connection and try again.",
+        "name": "ApiError",
+        "stack": "ApiError: We couldn’t reach ChessOTB. Check your connection and try again.\n    at toApiError (http://127.0.0.1:3000/src/lib/apiFetch.ts:40:12)\n    at authFetch (http://127.0.0.1:3000/src/lib/apiFetch.ts:83:22)\n    at async postPlayerToServer (http://127.0.0.1:3000/src/lib/joinRegistrationFlow.ts:79:22)\n    at async handleConfirm (http://127.0.0.1:3000/src/pages/Join.tsx:406:177)",
+        "path": "/api/tournament/private-quickstart-fixture/players",
+        "status": 0,
+        "code": "NETWORK_ERROR"
+      },
+      "session": "lost-ack",
+      "at": 117412.704462,
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/tournament/private-quickstart-fixture/players",
+      "body": {
+        "player": {
+          "id": "player-66ef3631-192a-40e6-bcb5-b2b1a1a4fcad",
+          "name": "Same Name",
+          "username": "manual-641a9360-706c-4c52-8d18-28d723689460",
+          "elo": 1650,
+          "pairingRating": 1650,
+          "ratingSource": "manual",
+          "manualPairingRating": 1650,
+          "platform": "chesscom",
+          "country": "",
+          "points": 0,
+          "wins": 0,
+          "draws": 0,
+          "losses": 0,
+          "buchholz": 0,
+          "colorHistory": [],
+          "joinedAt": 1796563376253
+        },
+        "registrationKey": "reg-641a9360-706c-4c52-8d18-28d723689460"
+      },
+      "session": "lost-ack",
+      "at": 117478.258984,
+      "status": 0
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/send",
+      "body": {
+        "type": "event",
+        "payload": {
+          "website": "94dea69c-de9d-4860-b530-82d77560118f",
+          "screen": "390x844",
+          "language": "en-US",
+          "title": "ChessOTB.club | Chess Tournaments & Clubs Over the Board",
+          "hostname": "127.0.0.1",
+          "url": "http://127.0.0.1:3000/join/AB-CD_E7",
+          "referrer": ""
+        }
+      },
+      "session": "lost-ack",
+      "at": 118508.597837,
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "pathname": "/api/auth/me",
+      "body": null,
+      "session": "lost-ack",
+      "at": 118533.907507,
+      "status": 401
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/operational-metrics",
+      "body": {
+        "eventType": "web_vital",
+        "path": "/join/:id",
+        "metricName": "FCP",
+        "value": 1008,
+        "delta": 1008,
+        "rating": "good",
+        "navigationType": "reload"
+      },
+      "session": "lost-ack",
+      "at": 118554.092527,
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/operational-metrics",
+      "body": {
+        "eventType": "web_vital",
+        "path": "/join/:id",
+        "metricName": "TTFB",
+        "value": 8.5,
+        "delta": 8.5,
+        "rating": "good",
+        "navigationType": "reload"
+      },
+      "session": "lost-ack",
+      "at": 118555.207812,
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "pathname": "/api/auth/join/resolve/AB-CD_E7",
+      "body": null,
+      "session": "lost-ack",
+      "at": 118814.936601,
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/tournament/private-quickstart-fixture/players",
+      "body": {
+        "player": {
+          "id": "player-66ef3631-192a-40e6-bcb5-b2b1a1a4fcad",
+          "name": "Same Name",
+          "username": "manual-641a9360-706c-4c52-8d18-28d723689460",
+          "elo": 1650,
+          "pairingRating": 1650,
+          "ratingSource": "manual",
+          "manualPairingRating": 1650,
+          "platform": "chesscom",
+          "country": "",
+          "points": 0,
+          "wins": 0,
+          "draws": 0,
+          "losses": 0,
+          "buchholz": 0,
+          "colorHistory": [],
+          "joinedAt": 1796563376253
+        },
+        "registrationKey": "reg-641a9360-706c-4c52-8d18-28d723689460"
+      },
+      "session": "lost-ack",
+      "at": 118892.234187,
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/operational-metrics",
+      "body": {
+        "eventType": "web_vital",
+        "path": "/join/:id",
+        "metricName": "LCP",
+        "value": 1412,
+        "delta": 1412,
+        "rating": "good",
+        "navigationType": "reload"
+      },
+      "session": "lost-ack",
+      "at": 118971.089231,
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/send",
+      "body": {
+        "type": "event",
+        "payload": {
+          "website": "94dea69c-de9d-4860-b530-82d77560118f",
+          "screen": "390x844",
+          "language": "en-US",
+          "title": "ChessOTB.club | Chess Tournaments & Clubs Over the Board",
+          "hostname": "127.0.0.1",
+          "url": "http://127.0.0.1:3000/join/AB-CD_E7",
+          "referrer": ""
+        }
+      },
+      "session": "lost-ack",
+      "at": 119978.172111,
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "pathname": "/api/auth/me",
+      "body": null,
+      "session": "lost-ack",
+      "at": 120002.412625,
+      "status": 401
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/operational-metrics",
+      "body": {
+        "eventType": "web_vital",
+        "path": "/join/:id",
+        "metricName": "FCP",
+        "value": 1024,
+        "delta": 1024,
+        "rating": "good",
+        "navigationType": "reload"
+      },
+      "session": "lost-ack",
+      "at": 120016.051754,
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/operational-metrics",
+      "body": {
+        "eventType": "web_vital",
+        "path": "/join/:id",
+        "metricName": "TTFB",
+        "value": 10.8,
+        "delta": 10.8,
+        "rating": "good",
+        "navigationType": "reload"
+      },
+      "session": "lost-ack",
+      "at": 120016.260788,
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "pathname": "/api/auth/join/resolve/AB-CD_E7",
+      "body": null,
+      "session": "lost-ack",
+      "at": 120285.190987,
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/operational-metrics",
+      "body": {
+        "eventType": "web_vital",
+        "path": "/join/:id",
+        "metricName": "LCP",
+        "value": 1368,
+        "delta": 1368,
+        "rating": "good",
+        "navigationType": "reload"
+      },
+      "session": "lost-ack",
+      "at": 120371.054664,
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/tournament/private-quickstart-fixture/players",
+      "body": {
+        "player": {
+          "id": "player-8b8d8d3b-7ecd-4389-bfe6-6c973262cd15",
+          "name": "Same Name",
+          "username": "manual-1fcf1b78-ac60-40b4-bb79-af9239a7b0c2",
+          "elo": 1650,
+          "pairingRating": 1650,
+          "ratingSource": "manual",
+          "manualPairingRating": 1650,
+          "platform": "chesscom",
+          "country": "",
+          "points": 0,
+          "wins": 0,
+          "draws": 0,
+          "losses": 0,
+          "buchholz": 0,
+          "colorHistory": [],
+          "joinedAt": 1796563377822
+        },
+        "registrationKey": "reg-1fcf1b78-ac60-40b4-bb79-af9239a7b0c2"
+      },
+      "session": "lost-ack",
+      "at": 120477.801919,
+      "status": 200
+    }
+  ],
+  "unexpectedWrites": [],
+  "events": [
+    {
+      "config": {
+        "id": "private-quickstart-fixture",
+        "name": "Private Quickstart QA",
+        "inviteCode": "AB-CD_E7",
+        "directorCode": "DIR-PRIVATE-QA",
+        "venue": "Private fixture hall",
+        "date": "2026-12-06",
+        "description": "Synthetic isolated browser audit",
+        "format": "swiss",
+        "rounds": 5,
+        "maxPlayers": 4,
+        "timeBase": 10,
+        "timeIncrement": 5,
+        "timePreset": "10+5",
+        "ratingSystem": "chess.com",
+        "ratingType": "rapid",
+        "createdAt": "2026-12-06T00:00:00.000Z"
+      },
+      "state": {
+        "tournamentId": "private-quickstart-fixture",
+        "tournamentName": "Private Quickstart QA",
+        "format": "swiss",
+        "totalRounds": 5,
+        "players": [
+          {
+            "id": "player-66ef3631-192a-40e6-bcb5-b2b1a1a4fcad",
+            "name": "Same Name",
+            "username": "manual-641a9360-706c-4c52-8d18-28d723689460",
+            "elo": 1650,
+            "pairingRating": 1650,
+            "ratingSource": "manual",
+            "manualPairingRating": 1650,
+            "platform": "chesscom",
+            "country": "",
+            "points": 0,
+            "wins": 0,
+            "draws": 0,
+            "losses": 0,
+            "buchholz": 0,
+            "colorHistory": [],
+            "joinedAt": 1796563376253,
+            "checkedIn": false
+          },
+          {
+            "id": "player-8b8d8d3b-7ecd-4389-bfe6-6c973262cd15",
+            "name": "Same Name",
+            "username": "manual-1fcf1b78-ac60-40b4-bb79-af9239a7b0c2",
+            "elo": 1650,
+            "pairingRating": 1650,
+            "ratingSource": "manual",
+            "manualPairingRating": 1650,
+            "platform": "chesscom",
+            "country": "",
+            "points": 0,
+            "wins": 0,
+            "draws": 0,
+            "losses": 0,
+            "buchholz": 0,
+            "colorHistory": [],
+            "joinedAt": 1796563377822,
+            "checkedIn": false
+          }
+        ],
+        "rounds": [],
+        "currentRound": 0,
+        "status": "registration",
+        "roundMinutes": 25,
+        "config": {
+          "id": "private-quickstart-fixture",
+          "name": "Private Quickstart QA",
+          "inviteCode": "AB-CD_E7",
+          "directorCode": "",
+          "venue": "Private fixture hall",
+          "date": "2026-12-06",
+          "description": "Synthetic isolated browser audit",
+          "format": "swiss",
+          "rounds": 5,
+          "maxPlayers": 1,
+          "timeBase": 10,
+          "timeIncrement": 5,
+          "timePreset": "10+5",
+          "ratingSystem": "chess.com",
+          "ratingType": "rapid",
+          "createdAt": "2026-12-06T00:00:00.000Z"
+        },
+        "timeBase": 10,
+        "timeIncrement": 5,
+        "timePreset": "10+5",
+        "ratingSystem": "chess.com",
+        "ratingType": "rapid",
+        "maxPlayers": 1
+      },
+      "revision": 3
+    }
+  ]
+}

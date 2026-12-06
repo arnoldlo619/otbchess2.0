@@ -23,8 +23,14 @@ export function validate<T extends z.ZodTypeAny>(schema: T) {
 
 // ── Tournament player registration ───────────────────────────────────────────
 export const addPlayerSchema = z.object({
+  registrationKey: z.string().trim().min(1).max(128).regex(/^[a-zA-Z0-9_-]+$/).optional(),
   player: z.object({
     username: z.string().min(1).max(100).trim(),
+    id: z.string().min(1).max(128).optional(),
+    registrationKey: z.string().trim().min(1).max(128).regex(/^[a-zA-Z0-9_-]+$/).optional(),
+    elo: z.number().int().min(0).max(4000).optional(),
+    pairingRating: z.number().int().min(0).max(4000).optional(),
+    manualPairingRating: z.number().int().min(0).max(4000).optional(),
     name: z.string().max(200).optional(),
     rating: z.number().int().min(0).max(4000).optional(),
     title: z.string().max(10).optional(),

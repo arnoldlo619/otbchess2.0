@@ -1,0 +1,234 @@
+{
+  "mode": "private in-memory fixture API only; not production auth/database/transaction proof",
+  "width": 390,
+  "theme": "light",
+  "keyboard": "simulated 500px layout and visualViewport height plus resize; no physical OS keyboard",
+  "safeAreaEmulated": true,
+  "measurements": [
+    {
+      "step": "code",
+      "x": 195,
+      "y": 360,
+      "width": 324,
+      "height": 48,
+      "unoccluded": true
+    },
+    {
+      "step": "invalid-manual",
+      "x": 195,
+      "y": 476,
+      "width": 324,
+      "height": 48,
+      "unoccluded": true
+    },
+    {
+      "step": "manual-continue",
+      "x": 195,
+      "y": 458,
+      "width": 324,
+      "height": 48,
+      "unoccluded": true
+    },
+    {
+      "step": "confirm",
+      "x": 195,
+      "y": 336.59375,
+      "width": 324,
+      "height": 48,
+      "unoccluded": true
+    }
+  ],
+  "actualTouchscreenTaps": true,
+  "captures": [
+    {
+      "method": "POST",
+      "pathname": "/api/send",
+      "body": {
+        "type": "event",
+        "payload": {
+          "website": "94dea69c-de9d-4860-b530-82d77560118f",
+          "screen": "390x844",
+          "language": "en-US",
+          "title": "ChessOTB.club | Chess Tournaments & Clubs Over the Board",
+          "hostname": "127.0.0.1",
+          "url": "http://127.0.0.1:3000/join",
+          "referrer": ""
+        }
+      },
+      "session": "geometry-390-light",
+      "at": 155335.663801,
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "pathname": "/api/auth/me",
+      "body": null,
+      "session": "geometry-390-light",
+      "at": 155380.019726,
+      "status": 401
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/operational-metrics",
+      "body": {
+        "eventType": "web_vital",
+        "path": "/join",
+        "metricName": "FCP",
+        "value": 3952,
+        "delta": 3952,
+        "rating": "poor",
+        "navigationType": "navigate"
+      },
+      "session": "geometry-390-light",
+      "at": 155399.882563,
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/operational-metrics",
+      "body": {
+        "eventType": "web_vital",
+        "path": "/join",
+        "metricName": "TTFB",
+        "value": 7.7,
+        "delta": 7.7,
+        "rating": "good",
+        "navigationType": "navigate"
+      },
+      "session": "geometry-390-light",
+      "at": 155400.17304,
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "pathname": "/api/auth/join/resolve/AB-CD_E7",
+      "body": null,
+      "session": "geometry-390-light",
+      "at": 155807.917075,
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/operational-metrics",
+      "body": {
+        "eventType": "web_vital",
+        "path": "/join",
+        "metricName": "LCP",
+        "value": 4244,
+        "delta": 4244,
+        "rating": "poor",
+        "navigationType": "navigate"
+      },
+      "session": "geometry-390-light",
+      "at": 155818.698351,
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/tournament/private-quickstart-fixture/players",
+      "body": {
+        "player": {
+          "id": "player-80878260-261b-4295-964f-32888f1cf414",
+          "name": "Geometry Player",
+          "username": "manual-fc523be0-afe1-4819-a4c9-dc5024d5c3de",
+          "elo": 1650,
+          "pairingRating": 1650,
+          "ratingSource": "manual",
+          "manualPairingRating": 1650,
+          "platform": "chesscom",
+          "country": "",
+          "points": 0,
+          "wins": 0,
+          "draws": 0,
+          "losses": 0,
+          "buchholz": 0,
+          "colorHistory": [],
+          "joinedAt": 1796563415201
+        },
+        "registrationKey": "reg-fc523be0-afe1-4819-a4c9-dc5024d5c3de"
+      },
+      "session": "geometry-390-light",
+      "at": 156342.333526,
+      "status": 200
+    }
+  ],
+  "unexpectedWrites": [],
+  "events": [
+    {
+      "config": {
+        "id": "private-quickstart-fixture",
+        "name": "Private Quickstart QA",
+        "inviteCode": "AB-CD_E7",
+        "directorCode": "DIR-PRIVATE-QA",
+        "venue": "Private fixture hall",
+        "date": "2026-12-06",
+        "description": "Synthetic isolated browser audit",
+        "format": "swiss",
+        "rounds": 5,
+        "maxPlayers": 16,
+        "timeBase": 10,
+        "timeIncrement": 5,
+        "timePreset": "10+5",
+        "ratingSystem": "chess.com",
+        "ratingType": "rapid",
+        "createdAt": "2026-12-06T00:00:00.000Z"
+      },
+      "state": {
+        "tournamentId": "private-quickstart-fixture",
+        "tournamentName": "Private Quickstart QA",
+        "format": "swiss",
+        "totalRounds": 5,
+        "players": [
+          {
+            "id": "player-80878260-261b-4295-964f-32888f1cf414",
+            "name": "Geometry Player",
+            "username": "manual-fc523be0-afe1-4819-a4c9-dc5024d5c3de",
+            "elo": 1650,
+            "pairingRating": 1650,
+            "ratingSource": "manual",
+            "manualPairingRating": 1650,
+            "platform": "chesscom",
+            "country": "",
+            "points": 0,
+            "wins": 0,
+            "draws": 0,
+            "losses": 0,
+            "buchholz": 0,
+            "colorHistory": [],
+            "joinedAt": 1796563415201,
+            "checkedIn": false
+          }
+        ],
+        "rounds": [],
+        "currentRound": 0,
+        "status": "registration",
+        "roundMinutes": 25,
+        "config": {
+          "id": "private-quickstart-fixture",
+          "name": "Private Quickstart QA",
+          "inviteCode": "AB-CD_E7",
+          "directorCode": "",
+          "venue": "Private fixture hall",
+          "date": "2026-12-06",
+          "description": "Synthetic isolated browser audit",
+          "format": "swiss",
+          "rounds": 5,
+          "maxPlayers": 16,
+          "timeBase": 10,
+          "timeIncrement": 5,
+          "timePreset": "10+5",
+          "ratingSystem": "chess.com",
+          "ratingType": "rapid",
+          "createdAt": "2026-12-06T00:00:00.000Z"
+        },
+        "timeBase": 10,
+        "timeIncrement": 5,
+        "timePreset": "10+5",
+        "ratingSystem": "chess.com",
+        "ratingType": "rapid",
+        "maxPlayers": 16
+      },
+      "revision": 2
+    }
+  ]
+}

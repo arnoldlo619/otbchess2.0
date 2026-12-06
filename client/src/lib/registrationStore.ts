@@ -1,3 +1,5 @@
+import type { Player } from "./tournamentData";
+
 /**
  * registrationStore — lightweight localStorage helper for tracking
  * tournament registrations on the player's device.
@@ -23,6 +25,10 @@ export interface RegistrationEntry {
   tournamentName: string;
   /** ISO timestamp of registration */
   registeredAt: string;
+  registrationKey?: string;
+  playerId?: string;
+  registrationStatus?: "registered" | "checked_in";
+  nextAction?: string;
 }
 
 const STORAGE_KEY = "otb_registrations";
@@ -74,15 +80,15 @@ export function getRegistration(
   username?: string
 ): RegistrationEntry | null {
   const entries = readAll();
-  // If username is provided, match exactly; otherwise return the first entry
-  // for this tournament (useful when the code is known but username is not yet entered).
+  // If username is provided, match exactly; otherwise return the newest entry
+  // so registering another person opens that participant's board on this device.
   const match = username
     ? entries.find(
         (e) =>
           e.tournamentId === tournamentId &&
           e.username.toLowerCase() === username.toLowerCase()
       )
-    : entries.find((e) => e.tournamentId === tournamentId);
+    : [...entries].reverse().find((e) => e.tournamentId === tournamentId);
   return match ?? null;
 }
 
@@ -123,4 +129,109 @@ export function pruneOldRegistrations(maxAgeDays = 90): void {
     (e) => new Date(e.registeredAt).getTime() > cutoff
   );
   writeAll(entries);
+}
+
+export interface RegistrationAcknowledgment {
+  player: Player;
+  registrationStatus: "registered" | "checked_in";
+  alreadyRegistered: boolean;
+  count?: number;
+  nextAction?: string;
+}
+
+/** One active participant intent per event on this device, never keyed by name. */
+export interface RegistrationAttempt {
+  tournamentId: string;
+  inviteCode: string;
+  registrationKey: string;
+  playerId: string;
+  manualUsername: string;
+  createdAt: string;
+  /** Saved before POST; retries replay this exact payload, not the edited form. */
+  player?: Player;
+  acknowledgment?: RegistrationAcknowledgment;
+}
+
+const ATTEMPTS_KEY = "otb_registration_attempts_v1";
+
+function readAttempts(): Record<string, RegistrationAttempt> {
+  try {
+    const raw = localStorage.getItem(ATTEMPTS_KEY);
+    const data: unknown = raw ? JSON.parse(raw) : {};
+    return data && typeof data === "object" && !Array.isArray(data)
+      ? data as Record<string, RegistrationAttempt> : {};
+  } catch { return {}; }
+}
+
+export function getRegistrationAttempt(tournamentId: string): RegistrationAttempt | null {
+  const attempt = readAttempts()[tournamentId];
+  return attempt?.tournamentId === tournamentId && attempt.registrationKey && attempt.playerId
+    ? attempt : null;
+}
+
+/** Fail closed: a request must survive refresh before it may be sent. */
+export function saveRegistrationAttempt(attempt: RegistrationAttempt): void {
+  const attempts = readAttempts();
+  attempts[attempt.tournamentId] = attempt;
+  localStorage.setItem(ATTEMPTS_KEY, JSON.stringify(attempts));
+  const saved = getRegistrationAttempt(attempt.tournamentId);
+  if (JSON.stringify(saved) !== JSON.stringify(attempt)) {
+    throw new Error("Registration could not be saved on this device. Enable browser storage and try again.");
+  }
+}
+
+function newIdentity(): string {
+  return globalThis.crypto?.randomUUID?.()
+    ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
+}
+
+export function getOrCreateRegistrationAttempt(tournamentId: string, inviteCode: string): RegistrationAttempt {
+  const existing = getRegistrationAttempt(tournamentId);
+  if (existing) return existing;
+  const registrationKey = `reg-${newIdentity()}`;
+  const attempt: RegistrationAttempt = {
+    tournamentId,
+    inviteCode,
+    registrationKey,
+    playerId: `player-${newIdentity()}`,
+    manualUsername: `manual-${registrationKey.slice(4)}`,
+    createdAt: new Date().toISOString(),
+  };
+  saveRegistrationAttempt(attempt);
+  return attempt;
+}
+
+/** Explicitly start another person; never silently rotate a pending request key. */
+export function startAnotherRegistration(tournamentId: string, inviteCode: string): RegistrationAttempt {
+  const attempts = readAttempts();
+  const current = attempts[tournamentId];
+  if (current?.player && !current.acknowledgment) {
+    throw new Error("Confirm the pending registration before registering another person.");
+  }
+  delete attempts[tournamentId];
+  localStorage.setItem(ATTEMPTS_KEY, JSON.stringify(attempts));
+  return getOrCreateRegistrationAttempt(tournamentId, inviteCode);
+}
+
+/** Persist the canonical acknowledgment before any optional local roster update. */
+export function acknowledgeRegistration(
+  attempt: RegistrationAttempt,
+  acknowledgment: RegistrationAcknowledgment,
+  tournamentName: string,
+): RegistrationAttempt {
+  const saved = { ...attempt, acknowledgment };
+  saveRegistrationAttempt(saved);
+  saveRegistration({
+    tournamentId: attempt.tournamentId,
+    username: acknowledgment.player.username,
+    name: acknowledgment.player.name,
+    rating: acknowledgment.player.elo,
+    tournamentName,
+    registeredAt: new Date().toISOString(),
+    registrationKey: attempt.registrationKey,
+    playerId: acknowledgment.player.id,
+    registrationStatus: acknowledgment.registrationStatus,
+    nextAction: acknowledgment.nextAction,
+  });
+  return saved;
 }

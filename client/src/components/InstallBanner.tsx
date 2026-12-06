@@ -16,13 +16,16 @@
  * - Fully ARIA-labelled for screen readers
  */
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useLocation } from "wouter";
 import { X, Share, Plus, Download, Smartphone } from "lucide-react";
 import { usePwaInstall } from "@/hooks/usePwaInstall";
 import { useTheme } from "@/contexts/ThemeContext";
 import { useAccessibleOverlay } from "@/hooks/useAccessibleOverlay";
 
 export function InstallBanner() {
+  const [location] = useLocation();
+  const isParticipantJoin = /^\/join(?:\/|$)/.test(location);
   const { showBanner, platform, promptInstall, dismissBanner } = usePwaInstall();
   const { theme } = useTheme();
   const isDark = theme === "dark";
@@ -30,14 +33,19 @@ export function InstallBanner() {
   const [installing, setInstalling] = useState(false);
   const sheetRef = useRef<HTMLDivElement>(null);
   const gotItButtonRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (isParticipantJoin) setIosSheetOpen(false);
+  }, [isParticipantJoin]);
   useAccessibleOverlay({
-    open: iosSheetOpen,
+    open: iosSheetOpen && !isParticipantJoin,
     onClose: () => setIosSheetOpen(false),
     containerRef: sheetRef,
     initialFocusRef: gotItButtonRef,
   });
 
-  if (!showBanner) return null;
+  // Invitation remains available after successful registration when the player
+  // chooses their board. It must never cover a join action or steal its focus.
+  if (!showBanner || isParticipantJoin) return null;
 
   const handleInstallClick = async () => {
     if (platform === "ios") {

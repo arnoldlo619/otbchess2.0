@@ -41,6 +41,11 @@ export interface Player {
   colorHistory: ("W" | "B")[];
   joinedAt?: number;
   platform?: "chesscom" | "lichess";
+  /** Stable event-scoped retry key; registration never rewrites an existing entry. */
+  registrationKey?: string;
+  /** Server-confirmed door status; registering alone does not imply check-in. */
+  registrationStatus?: "registered" | "checked_in";
+  checkedIn?: boolean;
   avatarUrl?: string;
   flairEmoji?: string;
   phone?: string;

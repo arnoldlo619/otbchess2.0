@@ -6,9 +6,21 @@ const wizardSource = readFileSync(
   resolve(process.cwd(), "client/src/components/TournamentWizard.tsx"),
   "utf8",
 );
+const segmentedSource = wizardSource.slice(
+  wizardSource.indexOf("function SegmentedOnboardingStep"),
+  wizardSource.indexOf("// ─── Step 1: Details"),
+);
+const quickstartSource = wizardSource.slice(
+  wizardSource.indexOf("function QuickstartSetup"),
+  wizardSource.indexOf("function StepShare"),
+);
+const shareSource = wizardSource.slice(
+  wizardSource.indexOf("function StepShare"),
+  wizardSource.indexOf("// ─── Brackets Step 1"),
+);
 
 describe("Tournament Wizard segmented onboarding", () => {
-  it("uses the requested focused sequence before creation", () => {
+  it("keeps seven focused questions for Large Event and Quads, with one setup screen for Quickstart", () => {
     const stages = wizardSource.slice(
       wizardSource.indexOf("const ONBOARDING_STEPS = ["),
       wizardSource.indexOf("] as const;", wizardSource.indexOf("const ONBOARDING_STEPS = [")),
@@ -21,38 +33,67 @@ describe("Tournament Wizard segmented onboarding", () => {
     expect(stages).toContain('label: "Time control"');
     expect(stages).toContain('label: "Ratings"');
     expect(stages).toContain('label: "Preview"');
-    expect(wizardSource).toContain("const quickstartStepCount = ONBOARDING_STEPS.length + 1");
+    expect(stages.match(/label:/g)).toHaveLength(7);
+    expect(wizardSource).toContain('const isSegmentedMode = mode === "large_event" || mode === "quads"');
+    expect(wizardSource).toContain("const segmentedStepCount = ONBOARDING_STEPS.length + 1");
+    expect(wizardSource).toContain("const quickstartStepCount = 2;");
   });
 
-  it("renders a distinct focused step component rather than the legacy all-at-once Quickstart form", () => {
-    expect(wizardSource).toContain("function SegmentedOnboardingStep");
-    expect(wizardSource).toContain("mode === \"quickstart\" && step < ONBOARDING_STEPS.length");
-    expect(wizardSource).toContain("<SegmentedOnboardingStep");
+  it("renders Quickstart name, effective clock and editable summary without requiring the focused questions", () => {
+    expect(wizardSource).toContain('mode === "quickstart" && !isShareStep && <QuickstartSetup');
+    expect(wizardSource).toContain("isSegmentedMode && !isShareStep && (");
+    expect(quickstartSource).toContain('ariaLabel="Tournament name"');
+    expect(quickstartSource).toContain("{data.timeBase}+{data.timeIncrement}");
+    expect(quickstartSource).toContain("{getTournamentFormatLabel(data.format)} · {data.rounds} rounds · {data.maxPlayers} players");
+    expect(quickstartSource).toContain('aria-label="Edit tournament format, rounds and capacity"');
+    expect(quickstartSource).toContain('"Hide settings" : "Edit settings"');
+    expect(quickstartSource).toContain("{editing && (");
+    expect(quickstartSource).toContain("<SegmentedOnboardingStep step={settingsStep}");
+    expect(quickstartSource).not.toContain("Continue");
     expect(wizardSource).not.toContain('mode === "quickstart" && step === 0 && <QuickstartForm');
   });
 
-  it("routes standard Schedule Tournament entry and legacy schedule drafts through the shared flow", () => {
-    expect(wizardSource).toContain('draft?.mode === "schedule" ? "quickstart"');
-    expect(wizardSource).toContain('if (m === "quickstart" || m === "schedule")');
-    expect(wizardSource).toContain('setMode("quickstart")');
+  it("restores explicit entry identity before inferring older aliased drafts and keeps Schedule separate", () => {
+    const restore = wizardSource.slice(wizardSource.indexOf("// Restore an unfinished draft"), wizardSource.indexOf("// Switching modes is explicit"));
+    const selection = wizardSource.slice(wizardSource.indexOf("const handleSelectMode ="), wizardSource.indexOf("const scheduleStepCount ="));
+
+    expect(restore).toContain("draft?.entryMode ?? draft?.data?.entryMode");
+    expect(restore).toContain('draft.data.format === "swiss_elim" ? "large_event" : draft.data.format === "quads" ? "quads" : "quickstart"');
+    expect(restore).toContain('entryMode === "schedule" ? 3 : 7');
+    expect(selection).toContain("if (d.entryMode === m) return");
+    expect(selection).toContain("setMode(m)");
+    expect(wizardSource).toContain('mode === "schedule" && step === 0 && <StepDetails');
+    expect(wizardSource).toContain('mode === "schedule" && step === 1 && <StepFormat');
+    expect(wizardSource).toContain('mode === "schedule" && step === 2 && <StepTime');
+    expect(selection).not.toContain('setMode("quickstart")');
   });
 
-  it("creates a reviewable tournament structure before the share handoff", () => {
-    expect(wizardSource).toContain('{ label: "Event"');
-    expect(wizardSource).toContain("Review the plan below.");
-    expect(wizardSource).toContain("Create Tournament");
-    expect(wizardSource).toContain("quickstartStepCount - 1");
+  it("reviews the tournament structure and gates sharing on confirmed creation", () => {
+    expect(segmentedSource).toContain('{ label: "Event"');
+    expect(segmentedSource).toContain("Review the plan below.");
+    expect(wizardSource).toContain("Create tournament</>");
+    expect(wizardSource).toContain('const isCreateStep = mode !== "select" && step === totalSteps - 2');
+    expect(wizardSource).toContain('const isShareStep = mode !== "select" && step === totalSteps - 1');
+    expect(shareSource).toContain('const ready = data.creationStatus === "ready"');
+    expect(shareSource).toContain("{!ready ? (");
+    expect(shareSource).toContain("Syncing your tournament and invite…");
+    expect(shareSource).toContain("onClick={onRetry}");
+    expect(shareSource).toContain("<QRCodeSVG value={inviteUrl}");
+    expect(shareSource).toContain("Copy link");
   });
 
   it("keeps required name, date, and time-control validation in the segmented flow", () => {
     const validation = wizardSource.slice(
-      wizardSource.indexOf("const canAdvance ="),
-      wizardSource.indexOf("// registerTournamentNow", wizardSource.indexOf("const canAdvance =")),
+      wizardSource.indexOf("const validClock ="),
+      wizardSource.indexOf("const persistLinkedClubEvent =", wizardSource.indexOf("const validClock =")),
     );
 
     expect(validation).toContain("data.name.trim().length > 0");
     expect(validation).toContain("data.date.trim().length > 0");
     expect(validation).toContain("data.timePreset.trim().length > 0");
+    expect(validation).toContain("Number.isFinite(data.timeBase) && data.timeBase > 0");
+    expect(validation).toContain("Number.isFinite(data.timeIncrement) && data.timeIncrement >= 0");
+    expect(validation).toContain("validClock && data.rounds > 0 && data.maxPlayers > 0");
   });
 
   it("keeps single-field stages concise without repeating their field labels", () => {
@@ -119,15 +160,16 @@ describe("Tournament Wizard segmented onboarding", () => {
     expect(wizardSource).not.toContain("How fast will the clocks run?");
   });
 
-  it("keeps the Tournament Structure preview readable at its active summary scale", () => {
-    const preview = wizardSource.slice(
-      wizardSource.indexOf("const formatLabel = getTournamentFormatLabel"),
-      wizardSource.indexOf("// ─── Brackets Step 1", wizardSource.indexOf("const formatLabel = getTournamentFormatLabel")),
-    );
+  it("keeps the active structure preview and confirmed invite readable at their summary scales", () => {
+    const preview = segmentedSource.slice(segmentedSource.indexOf("const stages = ["));
 
-    expect(preview).toContain("text-3xl font-black leading-tight tracking-tight sm:text-4xl");
-    expect(preview).toContain("text-base font-bold");
-    expect(preview).toContain("text-sm font-bold sm:text-base");
-    expect(preview).toContain("text-base font-semibold sm:text-lg");
+    expect(preview).toContain('className="break-words text-2xl font-bold"');
+    expect(preview).toContain('className="mt-3 text-base font-semibold"');
+    expect(preview).toContain('className="mt-1 text-sm leading-relaxed"');
+    expect(shareSource).toContain("text-3xl font-black leading-tight tracking-tight sm:text-4xl");
+    expect(shareSource).toContain("text-base font-bold");
+    expect(shareSource).toContain("text-sm font-bold sm:text-base");
+    expect(shareSource).toContain('className="break-all text-2xl font-bold tracking-wider" data-testid="tournament-invite-code"');
+    expect(shareSource).toContain('className="text-sm text-center">Select <strong>Go to Tournament</strong>');
   });
 });

@@ -43,6 +43,9 @@ import { createPrepRouter } from "./prepRoutes.js";
 import { createClientErrorRouter } from "./clientErrorRoutes.js";
 import { createOperationalMetricsRouter } from "./operationalMetricsRoutes.js";
 import { materializeClubTournamentScores } from "./clubTournamentLeaderboard.js";
+import { createTournamentPlayerHandler } from "./tournamentRegistration.js";
+import { createTournamentPlayerRemovalHandler } from "./tournamentPlayerRemoval.js";
+import { lockTournament, mergeTournamentRoster, parseRegisteredPlayers } from "./tournamentRoster.js";
 import { validate, addPlayerSchema, saveStateSchema, analyticsEventSchema, broadcastSchema, timerUpdateSchema } from "./validation.js";
 export { _startCvJobQueue as startCvJobQueue };
 
@@ -650,105 +653,11 @@ export function createApp() {
   });
 
   // ── Tournament Players: POST /api/tournament/:id/players ─────────────────────
-  // Upserts a player registration (insert or update by username).
-  // Body: { player: Player }  (the full Player object from the client)
-  app.post("/api/tournament/:id/players", validate(addPlayerSchema), async (req, res) => {
-    const { id } = req.params;
-    const { player } = req.body as { player: Record<string, unknown> };
-    if (!id || !player || typeof player.username !== "string") {
-      return res.status(400).json({ error: "Missing tournament id or player.username" });
-    }
-    const username = (player.username as string).toLowerCase().trim();
-    if (!username) {
-      return res.status(400).json({ error: "Player username cannot be empty" });
-    }
-    const registrationPlayer = { ...player, username };
-    try {
-      const db = await getDb();
-      const registration = await db.transaction(async (tx) => {
-        // Serialise registration decisions on the host's tournament record so
-        // concurrent QR scans cannot both consume the final available place.
-        await tx.execute(sql`SELECT tournament_id FROM user_tournaments WHERE tournament_id = ${id} FOR UPDATE`);
-        const [policy] = await tx
-          .select({ status: userTournaments.status, maxPlayers: userTournaments.maxPlayers })
-          .from(userTournaments)
-          .where(eq(userTournaments.tournamentId, id))
-          .limit(1);
-
-        if (policy) {
-          const lifecycle = policy.status ?? "registration";
-          if (lifecycle !== "registration") {
-            return { error: "registration_closed" as const };
-          }
-
-          const [existing] = await tx
-            .select({ id: tournamentPlayers.id })
-            .from(tournamentPlayers)
-            .where(and(eq(tournamentPlayers.tournamentId, id), eq(tournamentPlayers.username, username)))
-            .limit(1);
-          if (!existing && policy.maxPlayers && policy.maxPlayers > 0) {
-            const [countRow] = await tx
-              .select({ count: sql<number>`count(*)` })
-              .from(tournamentPlayers)
-              .where(eq(tournamentPlayers.tournamentId, id));
-            if (Number(countRow?.count ?? 0) >= policy.maxPlayers) {
-              return { error: "registration_full" as const };
-            }
-          }
-        } else {
-          // Compatibility fallback for legacy, pre-policy events. New events
-          // always have a user_tournaments policy row. A malformed state never
-          // reopens a terminal legacy event.
-          const [stateRow] = await tx
-            .select({ stateJson: tournamentState.stateJson })
-            .from(tournamentState)
-            .where(eq(tournamentState.tournamentId, id))
-            .limit(1);
-          if (stateRow) {
-            try {
-              const lifecycle = (JSON.parse(stateRow.stateJson) as { status?: string }).status ?? "registration";
-              if (lifecycle !== "registration") return { error: "registration_closed" as const };
-            } catch {
-              return { error: "registration_closed" as const };
-            }
-          }
-        }
-
-        await tx
-          .insert(tournamentPlayers)
-          .values({
-            id: nanoid(),
-            tournamentId: id,
-            username,
-            playerJson: JSON.stringify(registrationPlayer),
-          })
-          .onDuplicateKeyUpdate({
-            set: {
-              // Preserve original joinedAt/id while refreshing player details.
-              playerJson: JSON.stringify(registrationPlayer),
-            },
-          });
-        return { error: null };
-      });
-      if (registration.error === "registration_closed") {
-        return res.status(409).json({ error: "registration_closed", message: "Tournament registration is closed" });
-      }
-      if (registration.error === "registration_full") {
-        return res.status(409).json({ error: "registration_full", message: "Tournament registration is full" });
-      }
-      // Broadcast the new/updated player to all connected SSE director clients
-      broadcastPlayerJoined(id, registrationPlayer);
-      res.json({ ok: true, username });
-      // Fire-and-forget cache warm-up for chess.com players
-      const platform = (player.platform as string | undefined) ?? "chesscom";
-      if (platform === "chesscom" && player.ratingSource !== "manual") {
-        warmChessPlayerCache([username]).catch(() => {});
-      }
-    } catch (err) {
-      logger.error("[players] POST error:", err);
-      res.status(500).json({ error: "Database error" });
-    }
-  });
+  // Immutable idempotent registration; stable identity recovers even after registration_closed/full.
+  app.post("/api/tournament/:id/players", validate(addPlayerSchema), createTournamentPlayerHandler({
+    onRegistered: (id, player) => { invalidateSnapshotCache(id); broadcastPlayerJoined(id, player); },
+    warmCache: warmChessPlayerCache,
+  }));
 
   // ── Tournament Players: POST /api/tournament/:id/players/warm-cache ──────────
   // Accepts an array of { username, platform } objects and pre-warms the
@@ -1056,6 +965,8 @@ export function createApp() {
         parentBracketGroupId?: string;
         parentTournamentId?: string;
       };
+      const registeredRows = await db.select().from(tournamentPlayers).where(eq(tournamentPlayers.tournamentId, id));
+      const livePlayers = mergeTournamentRoster(s.players, parseRegisteredPlayers(registeredRows));
       // Return all rounds so fresh-device spectators get the full round history.
       // Also include current round's games separately for backwards compatibility.
       const currentRoundData = s.rounds?.find((r) => r.number === (s.currentRound ?? 0));
@@ -1064,7 +975,7 @@ export function createApp() {
         currentRound: s.currentRound ?? 0,
         totalRounds: s.totalRounds ?? 0,
         tournamentName: s.tournamentName ?? "",
-        players: s.players ?? [],
+        players: livePlayers,
         games: currentRoundData?.games ?? [],
         rounds: s.rounds ?? [],
         // swiss_elim phase tracking — needed by spectators on fresh devices
@@ -1766,25 +1677,7 @@ export function createApp() {
 
   // ── Tournament Players: DELETE /api/tournament/:id/players/:username ──────────
   // Removes a player registration (director removes a player).
-  app.delete("/api/tournament/:id/players/:username", async (req, res) => {
-    const { id, username } = req.params;
-    if (!id || !username) return res.status(400).json({ error: "Missing params" });
-    try {
-      const db = await getDb();
-      await db
-        .delete(tournamentPlayers)
-        .where(
-          and(
-            eq(tournamentPlayers.tournamentId, id),
-            eq(tournamentPlayers.username, username.toLowerCase().trim())
-          )
-        );
-      res.json({ ok: true });
-    } catch (err) {
-      logger.error("[players] DELETE error:", err);
-      res.status(500).json({ error: "Database error" });
-    }
-  });
+  app.delete("/api/tournament/:id/players/:username", createTournamentPlayerRemovalHandler(invalidateSnapshotCache));
 
   // ── Tournament: POST /api/tournament/:id/start ────────────────────────────
   // Called by the director when they click "Start Tournament".
@@ -1805,19 +1698,20 @@ export function createApp() {
     }
     try {
       const db = await getDb();
-      // 1. Immediately patch tournamentState so the polling fallback (/live-state)
-      //    sees status=in_progress without waiting for the 1500ms director debounce.
-      //    We merge only the known fields, preserving everything else already in the DB.
-      const stateRows = await db
-        .select({ stateJson: tournamentState.stateJson, revision: tournamentState.revision })
-        .from(tournamentState)
-        .where(eq(tournamentState.tournamentId, id))
-        .limit(1);
-      if (stateRows.length > 0) {
-        const existing = JSON.parse(stateRows[0].stateJson) as Record<string, unknown>;
+      const started = await db.transaction(async (tx) => {
+        // Match registration's state → registry lock order. A participant
+        // committed before closure must survive a stale host roster snapshot.
+        const row = await lockTournament(tx, id, {
+          status: "registration", currentRound: 0, rounds: [], players: [],
+        });
+        if (!row) throw new Error("Tournament state unavailable");
+        const existing = JSON.parse(row.stateJson) as Record<string, unknown>;
         if (existing.format === "swiss_elim" && (existing.status === "completed" || existing.elimPhase === "elimination")) {
-          return res.status(409).json({ error: "published_history_conflict", message: "A published Large Event cannot be restarted." });
+          throw new TournamentCommitError("published_history_conflict", "A published Large Event cannot be restarted.");
         }
+        const registrations = await tx.select().from(tournamentPlayers).where(eq(tournamentPlayers.tournamentId, id));
+        const latestPlayers = mergeTournamentRoster(existing.players,
+          mergeTournamentRoster(players, parseRegisteredPlayers(registrations)));
         const otherRounds = Array.isArray(existing.rounds)
           ? (existing.rounds as Array<{ number: number }>).filter((r) => r.number !== round)
           : [];
@@ -1826,41 +1720,26 @@ export function createApp() {
           status: "in_progress",
           currentRound: round,
           rounds: [...otherRounds, { number: round, status: "in_progress", games }],
-          players,
+          players: latestPlayers,
         };
-        await db
+        await tx
           .update(tournamentState)
           .set({
             stateJson: JSON.stringify(patched),
             updatedAt: new Date(),
-            revision: (stateRows[0].revision ?? 0) + 1,
+            revision: (row.revision ?? 0) + 1,
           })
           .where(eq(tournamentState.tournamentId, id));
-      } else {
-        // Row doesn't exist yet (director started before the 1500ms debounce fired).
-        // Create it now so the polling fallback (/live-state) works immediately.
-        const freshState = {
-          status: "in_progress",
-          currentRound: round,
-          rounds: [{ number: round, status: "in_progress", games }],
-          players,
-        };
-        await db.insert(tournamentState).values({
-          tournamentId: id,
-          stateJson: JSON.stringify(freshState),
-          revision: 1,
-        });
-      }
-      // 2. Record startedAt for 24h auto-expiry (only set once, on first start)
-      await db
-        .update(userTournaments)
-        .set({ startedAt: new Date(), status: "in_progress" })
-        .where(eq(userTournaments.tournamentId, id));
+        await tx.update(userTournaments)
+          .set({ startedAt: new Date(), status: "in_progress" })
+          .where(eq(userTournaments.tournamentId, id));
+        return { round, games, players: latestPlayers };
+      });
       invalidateSnapshotCache(id);
-      // Observers receive an event only after both the state and registration
-      // policy are durable, avoiding a stale public/read-model race.
-      broadcastTournamentStarted(id, { round, games, players });
+      // Broadcast only after the roster and registration closure commit together.
+      broadcastTournamentStarted(id, started);
     } catch (e) {
+      if (e instanceof TournamentCommitError) return res.status(409).json({ error: e.code, message: e.message });
       logger.warn("[start] Failed to update tournament state/startedAt:", e);
       return res.status(500).json({ error: "Failed to start tournament" });
     }

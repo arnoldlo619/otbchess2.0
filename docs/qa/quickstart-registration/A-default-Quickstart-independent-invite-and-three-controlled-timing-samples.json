@@ -1,0 +1,425 @@
+{
+  "mode": "private in-memory fixture API only; not production auth/database/transaction proof",
+  "samples": [
+    {
+      "width": 390,
+      "height": 844,
+      "elapsedMs": 4123.183411000001,
+      "sample": 1
+    },
+    {
+      "width": 487,
+      "height": 844,
+      "elapsedMs": 4192.939979000001,
+      "sample": 2
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "elapsedMs": 4961.901816999998,
+      "sample": 3
+    }
+  ],
+  "captures": [
+    {
+      "method": "POST",
+      "pathname": "/api/send",
+      "body": {
+        "type": "event",
+        "payload": {
+          "website": "94dea69c-de9d-4860-b530-82d77560118f",
+          "screen": "390x844",
+          "language": "en-US",
+          "title": "ChessOTB.club | Chess Tournaments & Clubs Over the Board",
+          "hostname": "127.0.0.1",
+          "url": "http://127.0.0.1:3000/?action=create",
+          "referrer": ""
+        }
+      },
+      "session": "host-2",
+      "at": 25469.600572,
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "pathname": "/api/auth/me",
+      "body": null,
+      "session": "host-2",
+      "at": 25511.301735,
+      "status": 401
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/operational-metrics",
+      "body": {
+        "eventType": "web_vital",
+        "path": "/",
+        "metricName": "FCP",
+        "value": 4372,
+        "delta": 4372,
+        "rating": "poor",
+        "navigationType": "navigate"
+      },
+      "session": "host-2",
+      "at": 25536.83383,
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/operational-metrics",
+      "body": {
+        "eventType": "web_vital",
+        "path": "/",
+        "metricName": "TTFB",
+        "value": 7,
+        "delta": 7,
+        "rating": "good",
+        "navigationType": "navigate"
+      },
+      "session": "host-2",
+      "at": 25537.293351,
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "pathname": "/api/platform/stats",
+      "body": null,
+      "session": "host-2",
+      "at": 25821.425645,
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "pathname": "/api/auth/me",
+      "body": null,
+      "session": "host-2",
+      "at": 25821.620051,
+      "status": 401
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/operational-metrics",
+      "body": {
+        "eventType": "web_vital",
+        "path": "/",
+        "metricName": "LCP",
+        "value": 4400,
+        "delta": 4400,
+        "rating": "poor",
+        "navigationType": "navigate"
+      },
+      "session": "host-2",
+      "at": 25942.462717,
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/send",
+      "body": {
+        "type": "event",
+        "payload": {
+          "website": "94dea69c-de9d-4860-b530-82d77560118f",
+          "screen": "390x844",
+          "language": "en-US",
+          "title": "ChessOTB.club | Chess Tournaments & Clubs Over the Board",
+          "hostname": "127.0.0.1",
+          "url": "http://127.0.0.1:3000/",
+          "referrer": "http://127.0.0.1:3000/?action=create"
+        }
+      },
+      "session": "host-2",
+      "at": 26156.952869,
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/auth/guest",
+      "body": {
+        "displayName": "Private quick sample 3"
+      },
+      "session": "host-2",
+      "at": 26401.661392,
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/auth/user/tournaments",
+      "body": {
+        "tournamentId": "private-quick-sample-3-2026-ClgNvdunNy",
+        "name": "Private quick sample 3",
+        "venue": "",
+        "date": "2026-12-06",
+        "format": "swiss",
+        "rounds": 5,
+        "maxPlayers": 16,
+        "inviteCode": "EGGW_1SU",
+        "config": {
+          "id": "private-quick-sample-3-2026-ClgNvdunNy",
+          "entryMode": "quickstart",
+          "inviteCode": "EGGW_1SU",
+          "directorCode": "DIR-Z5J7C5",
+          "name": "Private quick sample 3",
+          "venue": "",
+          "date": "2026-12-06",
+          "description": "",
+          "format": "swiss",
+          "rounds": 5,
+          "maxPlayers": 16,
+          "timeBase": 10,
+          "timeIncrement": 5,
+          "timePreset": "10+5",
+          "ratingSystem": "chess.com",
+          "ratingType": "rapid",
+          "createdAt": "2026-12-06T13:21:25.258Z",
+          "ownerId": null,
+          "clubId": null,
+          "clubName": null,
+          "customSlug": null,
+          "coverImageUrl": null,
+          "paymentVenmo": "",
+          "paymentCashapp": "",
+          "paymentPaypal": "",
+          "paymentVenmoEnabled": true,
+          "paymentCashappEnabled": true,
+          "paymentPaypalEnabled": true,
+          "paymentVenmoQrUrl": "",
+          "paymentCashappQrUrl": "",
+          "paymentPaypalQrUrl": "",
+          "paymentInstructions": "",
+          "paymentMethodOrder": [
+            "venmo",
+            "cashapp",
+            "paypal"
+          ]
+        }
+      },
+      "session": "host-2",
+      "at": 26421.347614,
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/send",
+      "body": {
+        "type": "event",
+        "payload": {
+          "website": "94dea69c-de9d-4860-b530-82d77560118f",
+          "screen": "390x844",
+          "language": "en-US",
+          "title": "ChessOTB.club | Chess Tournaments & Clubs Over the Board",
+          "hostname": "127.0.0.1",
+          "url": "http://127.0.0.1:3000/join/EGGW_1SU",
+          "referrer": ""
+        }
+      },
+      "session": "clean-participant-2",
+      "at": 30479.791992,
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "pathname": "/api/auth/me",
+      "body": null,
+      "session": "clean-participant-2",
+      "at": 30523.595471,
+      "status": 401
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/operational-metrics",
+      "body": {
+        "eventType": "web_vital",
+        "path": "/join/:id",
+        "metricName": "FCP",
+        "value": 3940,
+        "delta": 3940,
+        "rating": "poor",
+        "navigationType": "navigate"
+      },
+      "session": "clean-participant-2",
+      "at": 30541.989139,
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/operational-metrics",
+      "body": {
+        "eventType": "web_vital",
+        "path": "/join/:id",
+        "metricName": "TTFB",
+        "value": 8.6,
+        "delta": 8.6,
+        "rating": "good",
+        "navigationType": "navigate"
+      },
+      "session": "clean-participant-2",
+      "at": 30544.13342,
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "pathname": "/api/auth/join/resolve/EGGW_1SU",
+      "body": null,
+      "session": "clean-participant-2",
+      "at": 30798.361717,
+      "status": 200
+    }
+  ],
+  "unexpectedWrites": [],
+  "events": [
+    {
+      "config": {
+        "id": "private-quickstart-fixture",
+        "name": "Private Quickstart QA",
+        "inviteCode": "AB-CD_E7",
+        "directorCode": "DIR-PRIVATE-QA",
+        "venue": "Private fixture hall",
+        "date": "2026-12-06",
+        "description": "Synthetic isolated browser audit",
+        "format": "swiss",
+        "rounds": 5,
+        "maxPlayers": 16,
+        "timeBase": 10,
+        "timeIncrement": 5,
+        "timePreset": "10+5",
+        "ratingSystem": "chess.com",
+        "ratingType": "rapid",
+        "createdAt": "2026-12-06T00:00:00.000Z"
+      },
+      "state": {
+        "tournamentId": "private-quickstart-fixture",
+        "tournamentName": "Private Quickstart QA",
+        "format": "swiss",
+        "totalRounds": 5,
+        "players": [],
+        "rounds": [],
+        "currentRound": 0,
+        "status": "registration",
+        "roundMinutes": 25,
+        "config": {
+          "id": "private-quickstart-fixture",
+          "name": "Private Quickstart QA",
+          "inviteCode": "AB-CD_E7",
+          "directorCode": "",
+          "venue": "Private fixture hall",
+          "date": "2026-12-06",
+          "description": "Synthetic isolated browser audit",
+          "format": "swiss",
+          "rounds": 5,
+          "maxPlayers": 16,
+          "timeBase": 10,
+          "timeIncrement": 5,
+          "timePreset": "10+5",
+          "ratingSystem": "chess.com",
+          "ratingType": "rapid",
+          "createdAt": "2026-12-06T00:00:00.000Z"
+        },
+        "timeBase": 10,
+        "timeIncrement": 5,
+        "timePreset": "10+5",
+        "ratingSystem": "chess.com",
+        "ratingType": "rapid",
+        "maxPlayers": 16
+      },
+      "revision": 1
+    },
+    {
+      "config": {
+        "id": "private-quick-sample-3-2026-ClgNvdunNy",
+        "entryMode": "quickstart",
+        "inviteCode": "EGGW_1SU",
+        "directorCode": "DIR-Z5J7C5",
+        "name": "Private quick sample 3",
+        "venue": "",
+        "date": "2026-12-06",
+        "description": "",
+        "format": "swiss",
+        "rounds": 5,
+        "maxPlayers": 16,
+        "timeBase": 10,
+        "timeIncrement": 5,
+        "timePreset": "10+5",
+        "ratingSystem": "chess.com",
+        "ratingType": "rapid",
+        "createdAt": "2026-12-06T13:21:25.258Z",
+        "ownerId": null,
+        "clubId": null,
+        "clubName": null,
+        "customSlug": null,
+        "coverImageUrl": null,
+        "paymentVenmo": "",
+        "paymentCashapp": "",
+        "paymentPaypal": "",
+        "paymentVenmoEnabled": true,
+        "paymentCashappEnabled": true,
+        "paymentPaypalEnabled": true,
+        "paymentVenmoQrUrl": "",
+        "paymentCashappQrUrl": "",
+        "paymentPaypalQrUrl": "",
+        "paymentInstructions": "",
+        "paymentMethodOrder": [
+          "venmo",
+          "cashapp",
+          "paypal"
+        ]
+      },
+      "state": {
+        "tournamentId": "private-quick-sample-3-2026-ClgNvdunNy",
+        "tournamentName": "Private quick sample 3",
+        "format": "swiss",
+        "totalRounds": 5,
+        "players": [],
+        "rounds": [],
+        "currentRound": 0,
+        "status": "registration",
+        "roundMinutes": 25,
+        "config": {
+          "id": "private-quick-sample-3-2026-ClgNvdunNy",
+          "entryMode": "quickstart",
+          "inviteCode": "EGGW_1SU",
+          "directorCode": "",
+          "name": "Private quick sample 3",
+          "venue": "",
+          "date": "2026-12-06",
+          "description": "",
+          "format": "swiss",
+          "rounds": 5,
+          "maxPlayers": 16,
+          "timeBase": 10,
+          "timeIncrement": 5,
+          "timePreset": "10+5",
+          "ratingSystem": "chess.com",
+          "ratingType": "rapid",
+          "createdAt": "2026-12-06T13:21:25.258Z",
+          "ownerId": null,
+          "clubId": null,
+          "clubName": null,
+          "customSlug": null,
+          "coverImageUrl": null,
+          "paymentVenmo": "",
+          "paymentCashapp": "",
+          "paymentPaypal": "",
+          "paymentVenmoEnabled": true,
+          "paymentCashappEnabled": true,
+          "paymentPaypalEnabled": true,
+          "paymentVenmoQrUrl": "",
+          "paymentCashappQrUrl": "",
+          "paymentPaypalQrUrl": "",
+          "paymentInstructions": "",
+          "paymentMethodOrder": [
+            "venmo",
+            "cashapp",
+            "paypal"
+          ]
+        },
+        "timeBase": 10,
+        "timeIncrement": 5,
+        "timePreset": "10+5",
+        "ratingSystem": "chess.com",
+        "ratingType": "rapid",
+        "maxPlayers": 16
+      },
+      "revision": 1
+    }
+  ]
+}

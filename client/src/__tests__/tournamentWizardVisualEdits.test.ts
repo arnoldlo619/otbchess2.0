@@ -9,7 +9,11 @@ const wizardSource = readFileSync(
 
 describe("Tournament Wizard visual edits", () => {
   it("uses the requested concise Quickstart setup copy", () => {
-    expect(wizardSource).toContain('body: "Name, date, format, start!"');
+    const quickstartHero = wizardSource.slice(wizardSource.indexOf("const QUICKSTART_HERO ="), wizardSource.indexOf("const ONBOARDING_STEPS ="));
+
+    expect(quickstartHero).toContain('title: "Quick\\nsetup"');
+    expect(quickstartHero).toContain('body: "Name your event, review the clock, and invite your players."');
+    expect(quickstartHero).not.toMatch(/under 30 seconds/i);
     expect(wizardSource).toContain("body: QUICKSTART_HERO.hero.body");
     expect(wizardSource).not.toContain(
       "Just give your tournament a name and location. We'll set up Swiss pairings, 5 rounds, and 10+5 time control",

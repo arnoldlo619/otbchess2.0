@@ -25,6 +25,10 @@ export function ApiErrorNotifier() {
         code: error.code,
       });
 
+      // Join renders actionable provider/registration errors inline. A bottom
+      // toast can cover Retry on narrow screens and pause dismissal on hover.
+      if (/^\/join(?:\/|$)/.test(window.location.pathname)) return;
+
       toast.error(error.code === "NETWORK_ERROR" ? "Connection interrupted" : "Request unavailable", {
         description: error.requestId
           ? `${error.message} Reference: ${error.requestId}`

@@ -32,18 +32,8 @@ describe("tournament player registration uniqueness hardening", () => {
     expect(snapshot).toContain('"tp_unique_tournament_username"');
   });
 
-  it("uses an atomic upsert instead of check-then-insert for player joins", () => {
-    const server = readRepoFile("server/index.ts");
-    const routeStart = server.indexOf('app.post("/api/tournament/:id/players"');
-    const routeEnd = server.indexOf(
-      'app.post("/api/tournament/:id/players/warm-cache"'
-    );
-    const routeSource = server.slice(routeStart, routeEnd);
-
-    expect(routeSource).toContain(".onDuplicateKeyUpdate({");
-    expect(routeSource).toContain("const registrationPlayer = { ...player, username }");
-    expect(routeSource).toContain("playerJson: JSON.stringify(registrationPlayer)");
-    expect(routeSource).toContain("Player username cannot be empty");
-    expect(routeSource).not.toContain("const existing = await db");
-  });
+  // Immutable retry recovery, provider identity and concurrent last-seat behavior
+  // are exercised through actual Express requests in quickstartRegistrationRoutes.test.ts.
+  // The old source assertion required overwriting playerJson on a duplicate and
+  // therefore contradicted preserving the original registration and result history.
 });

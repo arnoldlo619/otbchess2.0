@@ -1,0 +1,659 @@
+{
+  "mode": "private in-memory fixture API only; not production auth/database/transaction proof",
+  "captures": [
+    {
+      "method": "POST",
+      "pathname": "/api/send",
+      "body": {
+        "type": "event",
+        "payload": {
+          "website": "94dea69c-de9d-4860-b530-82d77560118f",
+          "screen": "390x844",
+          "language": "en-US",
+          "title": "ChessOTB.club | Chess Tournaments & Clubs Over the Board",
+          "hostname": "127.0.0.1",
+          "url": "http://127.0.0.1:3000/?action=create",
+          "referrer": ""
+        }
+      },
+      "session": "custom-host",
+      "at": 36455.45789,
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "pathname": "/api/auth/me",
+      "body": null,
+      "session": "custom-host",
+      "at": 36494.347858,
+      "status": 401
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/operational-metrics",
+      "body": {
+        "eventType": "web_vital",
+        "path": "/",
+        "metricName": "FCP",
+        "value": 4864,
+        "delta": 4864,
+        "rating": "poor",
+        "navigationType": "navigate"
+      },
+      "session": "custom-host",
+      "at": 36528.731415,
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/operational-metrics",
+      "body": {
+        "eventType": "web_vital",
+        "path": "/",
+        "metricName": "TTFB",
+        "value": 7,
+        "delta": 7,
+        "rating": "good",
+        "navigationType": "navigate"
+      },
+      "session": "custom-host",
+      "at": 36528.805456,
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "pathname": "/api/platform/stats",
+      "body": null,
+      "session": "custom-host",
+      "at": 36807.98205,
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "pathname": "/api/auth/me",
+      "body": null,
+      "session": "custom-host",
+      "at": 36808.217633,
+      "status": 401
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/operational-metrics",
+      "body": {
+        "eventType": "web_vital",
+        "path": "/",
+        "metricName": "LCP",
+        "value": 4892,
+        "delta": 4892,
+        "rating": "poor",
+        "navigationType": "navigate"
+      },
+      "session": "custom-host",
+      "at": 36925.440917,
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/send",
+      "body": {
+        "type": "event",
+        "payload": {
+          "website": "94dea69c-de9d-4860-b530-82d77560118f",
+          "screen": "390x844",
+          "language": "en-US",
+          "title": "ChessOTB.club | Chess Tournaments & Clubs Over the Board",
+          "hostname": "127.0.0.1",
+          "url": "http://127.0.0.1:3000/",
+          "referrer": "http://127.0.0.1:3000/?action=create"
+        }
+      },
+      "session": "custom-host",
+      "at": 37139.754623,
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/send",
+      "body": {
+        "type": "event",
+        "payload": {
+          "website": "94dea69c-de9d-4860-b530-82d77560118f",
+          "screen": "390x844",
+          "language": "en-US",
+          "title": "ChessOTB.club | Chess Tournaments & Clubs Over the Board",
+          "hostname": "127.0.0.1",
+          "url": "http://127.0.0.1:3000/",
+          "referrer": ""
+        }
+      },
+      "session": "custom-host",
+      "at": 39357.779788,
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "pathname": "/api/auth/me",
+      "body": null,
+      "session": "custom-host",
+      "at": 39380.027492,
+      "status": 401
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/operational-metrics",
+      "body": {
+        "eventType": "web_vital",
+        "path": "/",
+        "metricName": "FCP",
+        "value": 1848,
+        "delta": 1848,
+        "rating": "needs-improvement",
+        "navigationType": "reload"
+      },
+      "session": "custom-host",
+      "at": 39396.650362,
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/operational-metrics",
+      "body": {
+        "eventType": "web_vital",
+        "path": "/",
+        "metricName": "TTFB",
+        "value": 9.3,
+        "delta": 9.3,
+        "rating": "good",
+        "navigationType": "reload"
+      },
+      "session": "custom-host",
+      "at": 39398.73053,
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "pathname": "/api/platform/stats",
+      "body": null,
+      "session": "custom-host",
+      "at": 39731.364635,
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "pathname": "/api/auth/me",
+      "body": null,
+      "session": "custom-host",
+      "at": 39731.415792,
+      "status": 401
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/operational-metrics",
+      "body": {
+        "eventType": "web_vital",
+        "path": "/",
+        "metricName": "LCP",
+        "value": 1864,
+        "delta": 1864,
+        "rating": "good",
+        "navigationType": "reload"
+      },
+      "session": "custom-host",
+      "at": 39927.354934,
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/auth/guest",
+      "body": {
+        "displayName": "Private custom resumed"
+      },
+      "session": "custom-host",
+      "at": 40350.575988,
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/auth/user/tournaments",
+      "body": {
+        "tournamentId": "private-custom-resumed-2026-QiGVWPgADN",
+        "name": "Private custom resumed",
+        "venue": "Retained private venue",
+        "date": "2026-12-06",
+        "format": "swiss",
+        "rounds": 7,
+        "maxPlayers": 24,
+        "inviteCode": "HROJUTU8",
+        "config": {
+          "id": "private-custom-resumed-2026-QiGVWPgADN",
+          "entryMode": "quickstart",
+          "inviteCode": "HROJUTU8",
+          "directorCode": "DIR-BMW5TY",
+          "name": "Private custom resumed",
+          "venue": "Retained private venue",
+          "date": "2026-12-06",
+          "description": "",
+          "format": "swiss",
+          "rounds": 7,
+          "maxPlayers": 24,
+          "timeBase": 15,
+          "timeIncrement": 10,
+          "timePreset": "15+10",
+          "ratingSystem": "chess.com",
+          "ratingType": "rapid",
+          "createdAt": "2026-12-06T13:21:39.206Z",
+          "ownerId": null,
+          "clubId": null,
+          "clubName": null,
+          "customSlug": null,
+          "coverImageUrl": null,
+          "paymentVenmo": "",
+          "paymentCashapp": "",
+          "paymentPaypal": "",
+          "paymentVenmoEnabled": true,
+          "paymentCashappEnabled": true,
+          "paymentPaypalEnabled": true,
+          "paymentVenmoQrUrl": "",
+          "paymentCashappQrUrl": "",
+          "paymentPaypalQrUrl": "",
+          "paymentInstructions": "",
+          "paymentMethodOrder": [
+            "venmo",
+            "cashapp",
+            "paypal"
+          ]
+        }
+      },
+      "session": "custom-host",
+      "at": 40369.665872,
+      "status": 0
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/client-errors",
+      "body": {
+        "eventType": "api_error",
+        "message": "We couldn’t reach ChessOTB. Check your connection and try again.",
+        "name": "ApiError",
+        "stack": "ApiError: We couldn’t reach ChessOTB. Check your connection and try again.\n    at toApiError (http://127.0.0.1:3000/src/lib/apiFetch.ts:40:12)\n    at authFetch (http://127.0.0.1:3000/src/lib/apiFetch.ts:83:22)\n    at async http://127.0.0.1:3000/src/components/TournamentWizard.tsx:8350:20",
+        "path": "/api/auth/user/tournaments",
+        "status": 0,
+        "code": "NETWORK_ERROR"
+      },
+      "session": "custom-host",
+      "at": 40389.722143,
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/send",
+      "body": {
+        "type": "event",
+        "payload": {
+          "website": "94dea69c-de9d-4860-b530-82d77560118f",
+          "screen": "390x844",
+          "language": "en-US",
+          "title": "ChessOTB.club | Chess Tournaments & Clubs Over the Board",
+          "hostname": "127.0.0.1",
+          "url": "http://127.0.0.1:3000/",
+          "referrer": ""
+        }
+      },
+      "session": "custom-host",
+      "at": 41435.463221,
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "pathname": "/api/auth/me",
+      "body": null,
+      "session": "custom-host",
+      "at": 41457.140577,
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/operational-metrics",
+      "body": {
+        "eventType": "web_vital",
+        "path": "/",
+        "metricName": "FCP",
+        "value": 1020,
+        "delta": 1020,
+        "rating": "good",
+        "navigationType": "reload"
+      },
+      "session": "custom-host",
+      "at": 41482.70196,
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/operational-metrics",
+      "body": {
+        "eventType": "web_vital",
+        "path": "/",
+        "metricName": "TTFB",
+        "value": 10.9,
+        "delta": 10.9,
+        "rating": "good",
+        "navigationType": "reload"
+      },
+      "session": "custom-host",
+      "at": 41482.775891,
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "pathname": "/api/platform/stats",
+      "body": null,
+      "session": "custom-host",
+      "at": 41807.723889,
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "pathname": "/api/auth/me",
+      "body": null,
+      "session": "custom-host",
+      "at": 41808.021426,
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/auth/user/tournaments",
+      "body": {
+        "tournamentId": "private-custom-resumed-2026-QiGVWPgADN",
+        "name": "Private custom resumed",
+        "venue": "Retained private venue",
+        "date": "2026-12-06",
+        "format": "swiss",
+        "rounds": 7,
+        "maxPlayers": 24,
+        "inviteCode": "HROJUTU8",
+        "config": {
+          "id": "private-custom-resumed-2026-QiGVWPgADN",
+          "entryMode": "quickstart",
+          "inviteCode": "HROJUTU8",
+          "directorCode": "DIR-BMW5TY",
+          "name": "Private custom resumed",
+          "venue": "Retained private venue",
+          "date": "2026-12-06",
+          "description": "",
+          "format": "swiss",
+          "rounds": 7,
+          "maxPlayers": 24,
+          "timeBase": 15,
+          "timeIncrement": 10,
+          "timePreset": "15+10",
+          "ratingSystem": "chess.com",
+          "ratingType": "rapid",
+          "createdAt": "2026-12-06T13:21:39.206Z",
+          "ownerId": null,
+          "clubId": null,
+          "clubName": null,
+          "customSlug": null,
+          "coverImageUrl": null,
+          "paymentVenmo": "",
+          "paymentCashapp": "",
+          "paymentPaypal": "",
+          "paymentVenmoEnabled": true,
+          "paymentCashappEnabled": true,
+          "paymentPaypalEnabled": true,
+          "paymentVenmoQrUrl": "",
+          "paymentCashappQrUrl": "",
+          "paymentPaypalQrUrl": "",
+          "paymentInstructions": "",
+          "paymentMethodOrder": [
+            "venmo",
+            "cashapp",
+            "paypal"
+          ]
+        }
+      },
+      "session": "custom-host",
+      "at": 41890.204105,
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/operational-metrics",
+      "body": {
+        "eventType": "web_vital",
+        "path": "/",
+        "metricName": "LCP",
+        "value": 1036,
+        "delta": 1036,
+        "rating": "good",
+        "navigationType": "reload"
+      },
+      "session": "custom-host",
+      "at": 41892.042317,
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/send",
+      "body": {
+        "type": "event",
+        "payload": {
+          "website": "94dea69c-de9d-4860-b530-82d77560118f",
+          "screen": "390x844",
+          "language": "en-US",
+          "title": "ChessOTB.club | Chess Tournaments & Clubs Over the Board",
+          "hostname": "127.0.0.1",
+          "url": "http://127.0.0.1:3000/join/HROJUTU8",
+          "referrer": ""
+        }
+      },
+      "session": "custom-clean-participant",
+      "at": 45064.715873,
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "pathname": "/api/auth/me",
+      "body": null,
+      "session": "custom-clean-participant",
+      "at": 45108.15292,
+      "status": 401
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/operational-metrics",
+      "body": {
+        "eventType": "web_vital",
+        "path": "/join/:id",
+        "metricName": "FCP",
+        "value": 3072,
+        "delta": 3072,
+        "rating": "poor",
+        "navigationType": "navigate"
+      },
+      "session": "custom-clean-participant",
+      "at": 45128.226705,
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "pathname": "/api/operational-metrics",
+      "body": {
+        "eventType": "web_vital",
+        "path": "/join/:id",
+        "metricName": "TTFB",
+        "value": 8.6,
+        "delta": 8.6,
+        "rating": "good",
+        "navigationType": "navigate"
+      },
+      "session": "custom-clean-participant",
+      "at": 45128.299924,
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "pathname": "/api/auth/join/resolve/HROJUTU8",
+      "body": null,
+      "session": "custom-clean-participant",
+      "at": 45380.888461,
+      "status": 200
+    }
+  ],
+  "unexpectedWrites": [],
+  "events": [
+    {
+      "config": {
+        "id": "private-quickstart-fixture",
+        "name": "Private Quickstart QA",
+        "inviteCode": "AB-CD_E7",
+        "directorCode": "DIR-PRIVATE-QA",
+        "venue": "Private fixture hall",
+        "date": "2026-12-06",
+        "description": "Synthetic isolated browser audit",
+        "format": "swiss",
+        "rounds": 5,
+        "maxPlayers": 16,
+        "timeBase": 10,
+        "timeIncrement": 5,
+        "timePreset": "10+5",
+        "ratingSystem": "chess.com",
+        "ratingType": "rapid",
+        "createdAt": "2026-12-06T00:00:00.000Z"
+      },
+      "state": {
+        "tournamentId": "private-quickstart-fixture",
+        "tournamentName": "Private Quickstart QA",
+        "format": "swiss",
+        "totalRounds": 5,
+        "players": [],
+        "rounds": [],
+        "currentRound": 0,
+        "status": "registration",
+        "roundMinutes": 25,
+        "config": {
+          "id": "private-quickstart-fixture",
+          "name": "Private Quickstart QA",
+          "inviteCode": "AB-CD_E7",
+          "directorCode": "",
+          "venue": "Private fixture hall",
+          "date": "2026-12-06",
+          "description": "Synthetic isolated browser audit",
+          "format": "swiss",
+          "rounds": 5,
+          "maxPlayers": 16,
+          "timeBase": 10,
+          "timeIncrement": 5,
+          "timePreset": "10+5",
+          "ratingSystem": "chess.com",
+          "ratingType": "rapid",
+          "createdAt": "2026-12-06T00:00:00.000Z"
+        },
+        "timeBase": 10,
+        "timeIncrement": 5,
+        "timePreset": "10+5",
+        "ratingSystem": "chess.com",
+        "ratingType": "rapid",
+        "maxPlayers": 16
+      },
+      "revision": 1
+    },
+    {
+      "config": {
+        "id": "private-custom-resumed-2026-QiGVWPgADN",
+        "entryMode": "quickstart",
+        "inviteCode": "HROJUTU8",
+        "directorCode": "DIR-BMW5TY",
+        "name": "Private custom resumed",
+        "venue": "Retained private venue",
+        "date": "2026-12-06",
+        "description": "",
+        "format": "swiss",
+        "rounds": 7,
+        "maxPlayers": 24,
+        "timeBase": 15,
+        "timeIncrement": 10,
+        "timePreset": "15+10",
+        "ratingSystem": "chess.com",
+        "ratingType": "rapid",
+        "createdAt": "2026-12-06T13:21:39.206Z",
+        "ownerId": null,
+        "clubId": null,
+        "clubName": null,
+        "customSlug": null,
+        "coverImageUrl": null,
+        "paymentVenmo": "",
+        "paymentCashapp": "",
+        "paymentPaypal": "",
+        "paymentVenmoEnabled": true,
+        "paymentCashappEnabled": true,
+        "paymentPaypalEnabled": true,
+        "paymentVenmoQrUrl": "",
+        "paymentCashappQrUrl": "",
+        "paymentPaypalQrUrl": "",
+        "paymentInstructions": "",
+        "paymentMethodOrder": [
+          "venmo",
+          "cashapp",
+          "paypal"
+        ]
+      },
+      "state": {
+        "tournamentId": "private-custom-resumed-2026-QiGVWPgADN",
+        "tournamentName": "Private custom resumed",
+        "format": "swiss",
+        "totalRounds": 7,
+        "players": [],
+        "rounds": [],
+        "currentRound": 0,
+        "status": "registration",
+        "roundMinutes": 25,
+        "config": {
+          "id": "private-custom-resumed-2026-QiGVWPgADN",
+          "entryMode": "quickstart",
+          "inviteCode": "HROJUTU8",
+          "directorCode": "",
+          "name": "Private custom resumed",
+          "venue": "Retained private venue",
+          "date": "2026-12-06",
+          "description": "",
+          "format": "swiss",
+          "rounds": 7,
+          "maxPlayers": 24,
+          "timeBase": 15,
+          "timeIncrement": 10,
+          "timePreset": "15+10",
+          "ratingSystem": "chess.com",
+          "ratingType": "rapid",
+          "createdAt": "2026-12-06T13:21:39.206Z",
+          "ownerId": null,
+          "clubId": null,
+          "clubName": null,
+          "customSlug": null,
+          "coverImageUrl": null,
+          "paymentVenmo": "",
+          "paymentCashapp": "",
+          "paymentPaypal": "",
+          "paymentVenmoEnabled": true,
+          "paymentCashappEnabled": true,
+          "paymentPaypalEnabled": true,
+          "paymentVenmoQrUrl": "",
+          "paymentCashappQrUrl": "",
+          "paymentPaypalQrUrl": "",
+          "paymentInstructions": "",
+          "paymentMethodOrder": [
+            "venmo",
+            "cashapp",
+            "paypal"
+          ]
+        },
+        "timeBase": 15,
+        "timeIncrement": 10,
+        "timePreset": "15+10",
+        "ratingSystem": "chess.com",
+        "ratingType": "rapid",
+        "maxPlayers": 24
+      },
+      "revision": 1
+    }
+  ]
+}

@@ -9,11 +9,12 @@
  *  - ActiveTournamentBanner: session dismiss tracking
  */
 import { describe, it, expect } from "vitest";
+import { parseTournamentInvite } from "@shared/tournamentInvite";
 
 // ─── isValidCode — tournament code format validation ─────────────────────────
 
 function isValidCode(code: string): boolean {
-  return /^[A-Za-z0-9_-]{4,20}$/.test(code.trim());
+  return parseTournamentInvite(code) !== null;
 }
 
 describe("isValidCode", () => {
@@ -29,12 +30,12 @@ describe("isValidCode", () => {
     expect(isValidCode("A".repeat(20))).toBe(true);
   });
 
-  it("rejects codes shorter than 4 chars", () => {
-    expect(isValidCode("AB1")).toBe(false);
+  it("preserves supported legacy short codes", () => {
+    expect(isValidCode("AB1")).toBe(true);
   });
 
-  it("rejects codes longer than 20 chars", () => {
-    expect(isValidCode("A".repeat(21))).toBe(false);
+  it("rejects codes longer than the full 80 character invite segment", () => {
+    expect(isValidCode("A".repeat(81))).toBe(false);
   });
 
   it("rejects codes with spaces", () => {
@@ -177,7 +178,9 @@ describe("session dismiss tracking", () => {
 // ─── Server resolve fallback — URL construction ─────────────────────────────
 
 function buildResolveUrl(code: string): string {
-  return `/api/auth/join/resolve/${encodeURIComponent(code.trim().toUpperCase())}`;
+  const parsed = parseTournamentInvite(code);
+  if (!parsed) throw new Error("Invalid invite");
+  return `/api/auth/join/resolve/${encodeURIComponent(parsed)}`;
 }
 
 describe("buildResolveUrl", () => {
@@ -185,8 +188,8 @@ describe("buildResolveUrl", () => {
     expect(buildResolveUrl("ABCD1234")).toBe("/api/auth/join/resolve/ABCD1234");
   });
 
-  it("uppercases the code", () => {
-    expect(buildResolveUrl("abcd1234")).toBe("/api/auth/join/resolve/ABCD1234");
+  it("preserves the code case", () => {
+    expect(buildResolveUrl("abcd1234")).toBe("/api/auth/join/resolve/abcd1234");
   });
 
   it("trims whitespace", () => {

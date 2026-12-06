@@ -31,13 +31,20 @@ describe("Tournament Wizard format-card appearance", () => {
   });
 
   it("takes a selected format straight into its setup flow without rendering the Format Preview interstitial", () => {
+    const selection = wizardSource.slice(wizardSource.indexOf("const handleSelectMode ="), wizardSource.indexOf("const scheduleStepCount ="));
+
     expect(wizardSource).toContain("<ModeSelect isDark={isDark} onSelect={handleSelectMode} onClose={onClose} />");
     expect(wizardSource).not.toContain("function FormatPreview");
     expect(wizardSource).not.toContain("FORMAT PREVIEW");
     expect(wizardSource).not.toContain("Change format");
     expect(wizardSource).not.toContain("previewMode");
-    expect(wizardSource).toContain('setMode("quickstart")');
-    expect(wizardSource).toContain("setMode(m)");
+    expect(selection).toContain("entryMode: m");
+    expect(selection).toContain('if (m === "quickstart") return { ...shared, format: "swiss", rounds: 5, maxPlayers: 16 }');
+    expect(selection).toContain('if (m === "large_event") return { ...shared, format: "swiss_elim", rounds: 3, swissRounds: 3, maxPlayers: 100 }');
+    expect(selection).toContain('if (m === "quads") return { ...shared, format: "quads", rounds: 3, maxPlayers: 16 }');
+    expect(selection).toContain("setMode(m)");
+    expect(selection).toContain("setStep(0)");
+    expect(selection).not.toContain('setMode("quickstart")');
   });
 
   it("keeps the direct-selection screen usable across mobile and desktop breakpoints", () => {

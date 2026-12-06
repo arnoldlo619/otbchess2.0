@@ -1,0 +1,27 @@
+{
+  "method": "Node monotonic performance.now before actual mode click to event heading visible in newly created independent participant context; automated typing, local Vite and 15ms fixture APIs; includes second-context startup",
+  "browser": "installed Chromium /usr/bin/chromium",
+  "realDevice": false,
+  "firstTimeHumans": false,
+  "sampleSize": 3,
+  "samples": [
+    {
+      "width": 390,
+      "height": 844,
+      "elapsedMs": 4123.183411000001,
+      "sample": 1
+    },
+    {
+      "width": 487,
+      "height": 844,
+      "elapsedMs": 4192.939979000001,
+      "sample": 2
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "elapsedMs": 4961.901816999998,
+      "sample": 3
+    }
+  ]
+}

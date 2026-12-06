@@ -1,20 +1,18 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { TournamentConfig } from "../client/src/lib/tournamentRegistry";
 
 const mocks = vi.hoisted(() => ({
   theme: "light",
   user: null as { id: string; isGuest: boolean; displayName: string } | null,
   navigate: vi.fn(),
-  authFetch: vi.fn(async (url: string, options?: RequestInit) => {
-    void url;
-    void options;
-    return { ok: true, json: async () => ({}) };
-  }),
+  authFetch: vi.fn(),
+  loginAsGuest: vi.fn(),
 }));
 
 vi.mock("../client/src/contexts/ThemeContext", () => ({ useTheme: () => ({ theme: mocks.theme }) }));
-vi.mock("../client/src/context/AuthContext", () => ({ useAuthContext: () => ({ user: mocks.user }) }));
+vi.mock("../client/src/context/AuthContext", () => ({ useAuthContext: () => ({ user: mocks.user, loading: false, loginAsGuest: mocks.loginAsGuest }) }));
 vi.mock("wouter", () => ({ useLocation: () => ["/", mocks.navigate] }));
 vi.mock("../client/src/lib/apiFetch", () => ({ authFetch: mocks.authFetch }));
 vi.mock("../client/src/lib/clubsApi", () => ({ apiListMyClubs: async () => [] }));
@@ -39,21 +37,69 @@ const draftKey = tournamentWizardDraftKey();
 const draft = () => readDraft<DraftFixture>(draftKey)!;
 const next = () => fireEvent.click(screen.getAllByRole("button", { name: "Continue" })[0]);
 const back = () => fireEvent.click(screen.getAllByRole("button", { name: "Back", exact: true })[0]);
-const create = () => fireEvent.click(screen.getAllByRole("button", { name: "Create Tournament" })[0]);
+async function create() {
+  await act(async () => {
+    fireEvent.click(screen.getAllByRole("button", { name: "Create tournament", exact: true })[0]);
+    await Promise.resolve();
+  });
+  expect(draft().data.creationStatus).toBe("ready");
+  expect(screen.getByTestId("tournament-invite-code").textContent).toBe(listTournaments()[0].inviteCode);
+}
 const change = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+
+function canonicalResult(config: TournamentConfig) {
+  const canonical = { ...config, directorCode: "" };
+  return { ok: true, json: async () => ({
+    ok: true,
+    tournamentId: canonical.id,
+    inviteCode: canonical.inviteCode,
+    config: canonical,
+    revision: 4,
+    state: {
+      tournamentId: canonical.id,
+      tournamentName: canonical.name,
+      totalRounds: canonical.rounds,
+      format: canonical.format,
+      config: canonical,
+      players: [],
+      rounds: [],
+      currentRound: 0,
+      status: "registration",
+      roundMinutes: 25,
+      timeBase: canonical.timeBase,
+      timeIncrement: canonical.timeIncrement,
+      maxPlayers: canonical.maxPlayers,
+      ...(canonical.format === "swiss_elim" ? { swissRounds: canonical.swissRounds, elimCutoff: canonical.elimCutoff, elimPhase: "swiss" } : {}),
+    },
+  }) };
+}
 
 async function startSettings(mode = "Large Event") {
   render(<TournamentWizard open onClose={vi.fn()} />);
   fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${mode}\\.`) }));
   await act(async () => { vi.advanceTimersByTime(220); });
   change("Tournament name", "December Audit Open");
+  if (mode === "Quickstart") {
+    expect(screen.getByText("Swiss · 5 rounds · 16 players")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Continue", exact: true })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Edit settings", exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: "Date & venue", exact: true }));
+    change("Tournament location", "Audit Chess Hall");
+    fireEvent.click(screen.getByRole("button", { name: "Competition", exact: true }));
+    return;
+  }
   next(); // date is prefilled by the selected format
   next();
   change("Tournament location", "Audit Chess Hall");
   next();
 }
 
-function finishReview() {
+function finishReview(mode = "Large Event") {
+  if (mode === "Quickstart") {
+    fireEvent.click(screen.getByRole("button", { name: "Clock", exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: /10\+5\s*Rapid/ }));
+    return;
+  }
   next();
   fireEvent.click(screen.getByRole("button", { name: /10\+5\s*Rapid/ }));
   next();
@@ -71,7 +117,10 @@ beforeEach(() => {
   sessionStorage.clear();
   mocks.theme = "light";
   mocks.user = null;
-  mocks.authFetch.mockClear();
+  mocks.authFetch.mockReset();
+  mocks.authFetch.mockImplementation(async (_url: string, options: RequestInit) => canonicalResult(JSON.parse(String(options.body)).config));
+  mocks.loginAsGuest.mockReset();
+  mocks.loginAsGuest.mockResolvedValue({ id: "456", isGuest: true, displayName: "December Audit Open" });
   mocks.navigate.mockClear();
   vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false })));
   vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
@@ -110,10 +159,12 @@ describe("December Large Event setup audit", () => {
     expect(screen.getByText("Audit Chess Hall")).toBeTruthy();
     expect(screen.getByText("5 Swiss rounds → Top 8 advance → 3 knockout rounds")).toBeTruthy();
     expect(screen.getByText(/The final cut depends on eligible attendance/)).toBeTruthy();
-    create();
+    await create();
+    expect(mocks.loginAsGuest).toHaveBeenCalledTimes(1);
+    expect(mocks.loginAsGuest).toHaveBeenCalledWith("December Audit Open");
 
     const saved = listTournaments()[0] as ReturnType<typeof listTournaments>[number] & { swissPhaseRounds?: number };
-    expect(saved).toMatchObject({ name: "December Audit Open", venue: "Audit Chess Hall", format: "swiss_elim", rounds: 5, swissPhaseRounds: 5, swissRounds: 5, elimCutoff: 8 });
+    expect(saved).toMatchObject({ entryMode: "large_event", name: "December Audit Open", venue: "Audit Chess Hall", format: "swiss_elim", rounds: 5, swissPhaseRounds: 5, swissRounds: 5, elimCutoff: 8, maxPlayers: 100 });
     expect(getTournamentConfig(saved.id)).toMatchObject({ rounds: 5, swissRounds: 5, elimCutoff: 8 });
     expect(screen.getByText("5 Swiss rounds → Top 8 advance → 3 knockout rounds")).toBeTruthy();
 
@@ -133,7 +184,7 @@ describe("December Large Event setup audit", () => {
     expect((screen.getByLabelText("Tournament Rounds") as HTMLSelectElement).value).toBe("5");
     expect(draft().data.swissRounds).toBe(5);
     finishReview();
-    create();
+    await create();
     expect(listTournaments()[0]).toMatchObject({ rounds: 5, swissRounds: 5 });
   });
 
@@ -163,7 +214,7 @@ describe("December Large Event setup audit", () => {
     change("Maximum Players", "8");
     expect(selectedOption("Planned qualifying cut").textContent).toBe("Top 8 advance");
     finishReview();
-    create();
+    await create();
     expect(listTournaments()[0]).toMatchObject({ rounds: 5, swissRounds: 5, elimCutoff: 8 });
   });
 
@@ -210,10 +261,10 @@ describe("December Large Event setup audit", () => {
     await startSettings(mode);
     expect(screen.queryByLabelText("Planned qualifying cut")).toBeNull();
     if (mode === "Quads") expect((screen.getByLabelText("Tournament Rounds") as HTMLSelectElement).disabled).toBe(true);
-    finishReview();
-    create();
+    finishReview(mode);
+    await create();
     const saved = listTournaments()[0];
-    expect(saved).toMatchObject({ format: mode === "Quads" ? "quads" : "swiss", rounds: mode === "Quads" ? 3 : 5 });
+    expect(saved).toMatchObject({ entryMode: mode === "Quads" ? "quads" : "quickstart", format: mode === "Quads" ? "quads" : "swiss", rounds: mode === "Quads" ? 3 : 5, maxPlayers: 16, timeBase: 10, timeIncrement: 5 });
     expect(saved).not.toHaveProperty("swissPhaseRounds");
     expect(saved).not.toHaveProperty("swissRounds");
     expect(saved).not.toHaveProperty("elimCutoff");
@@ -226,8 +277,9 @@ describe("December Large Event setup audit", () => {
     change("Tournament Format", format);
     expect(screen.queryByLabelText("Planned qualifying cut")).toBeNull();
     finishReview();
-    create();
+    await create();
     const saved = listTournaments()[0];
+    expect(saved.entryMode).toBe("large_event");
     expect(saved.format).toBe(format);
     expect(saved.rounds).toBe(format === "roundrobin" ? 99 : format === "doubleswiss" ? 7 : 5);
     expect(saved).not.toHaveProperty("swissPhaseRounds");
@@ -241,10 +293,12 @@ describe("December Large Event setup audit", () => {
     change("Tournament Rounds", "5");
     change("Planned qualifying cut", "8");
     finishReview();
-    create();
+    await create();
+    expect(mocks.loginAsGuest).not.toHaveBeenCalled();
     const call = mocks.authFetch.mock.calls.find(([url]) => url === "/api/auth/user/tournaments");
     expect(call).toBeTruthy();
     const payload = JSON.parse(String((call?.[1] as RequestInit).body));
     expect(payload).toMatchObject({ rounds: 5, swissPhaseRounds: 5, swissRounds: 5, elimCutoff: 8 });
+    expect(payload.config).toMatchObject({ entryMode: "large_event", rounds: 5, swissPhaseRounds: 5, swissRounds: 5, elimCutoff: 8, maxPlayers: 100 });
   });
 });

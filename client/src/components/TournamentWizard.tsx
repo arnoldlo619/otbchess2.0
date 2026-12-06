@@ -1,12 +1,12 @@
 /*
  * OTB Chess — Tournament Creation Wizard (Full-Screen Redesign)
  *
- * Two-path onboarding:
- *   - Mode Select: choose "Quickstart" or "Schedule Tournament"
- *   - Quickstart: single screen — name, location, auto-filled today's date
- *                 smart defaults applied (Swiss, 5 rounds, 16 players, 10+5, chess.com)
- *                 skips directly to Share step
- *   - Schedule Tournament: full 4-step wizard (existing flow, renamed)
+ * Entry paths are persisted separately from the editable tournament format:
+ *   - Quickstart: one setup screen and optional settings, then confirmed sharing
+ *                 defaults: Swiss, 5 rounds, 16 players, 10+5, chess.com
+ *   - Large Event / Quads: seven focused questions, then confirmed sharing
+ *   - Schedule Tournament: full 4-step wizard
+ * Creation freezes the identity and payload before authentication or network I/O.
  *
  * Design philosophy:
  *   - Full viewport canvas — no modal chrome, no scroll
@@ -31,10 +31,10 @@ import { toast } from "sonner";
 import { nanoid } from "nanoid";
 import { useLocation } from "wouter";
 import {recommendedRounds, roundsHint} from "@/lib/recommendedRounds";
-import { registerTournament, makeSlug, generateDirectorCode, grantDirectorSession } from "@/lib/tournamentRegistry";
+import { registerTournament, makeSlug, generateDirectorCode, grantDirectorSession, type TournamentConfig } from "@/lib/tournamentRegistry";
+import type { DirectorState } from "@/lib/directorState";
 import { getQuadSectionPlan } from "@/lib/quads";
 import { suggestElimCutoff } from "@/lib/swiss";
-import { encodeMetaParam } from "@/lib/base64";
 import {
   X,
   ChevronRight,
@@ -80,17 +80,27 @@ import { ImageCropDialog, readImageFile } from "@/components/ImageCropDialog";
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 type WizardMode = "select" | "quickstart" | "schedule" | "large_event" | "brackets" | "quads";
+type WizardEntryMode = Exclude<WizardMode, "select">;
+type CreationConfig = TournamentConfig & { entryMode?: WizardEntryMode };
 export function tournamentWizardDraftKey(initialClubId?: string | null): string {
   return `otb-tournament-wizard-draft-v1:${initialClubId ?? "standalone"}`;
 }
 
 interface TournamentWizardDraft {
   mode: WizardMode;
+  entryMode?: WizardEntryMode;
   step: number;
   data: WizardData;
 }
 
 interface WizardData {
+  /** Entry choice is independent from the editable tournament format. */
+  entryMode?: WizardEntryMode;
+  tournamentId?: string;
+  /** Frozen before the first request; retries must never create a different event. */
+  creationConfig?: CreationConfig;
+  creationStatus?: "syncing" | "error" | "ready";
+  creationError?: string;
   name: string;
   venue: string;
   date: string;
@@ -100,6 +110,7 @@ interface WizardData {
   rounds: number;
   /** Legacy draft mirror only. The selected rounds field is authoritative. */
   swissRounds?: number;
+  swissPhaseRounds?: number;
   /** For swiss_elim: number of players to advance to elimination bracket. */
   elimCutoff?: number;
   maxPlayers: number;
@@ -246,8 +257,8 @@ const QUICKSTART_HERO = {
   icon: Bolt,
   hero: {
     eyebrow: "Quickstart",
-    title: "Start in\nseconds",
-    body: "Name, date, format, start!",
+    title: "Quick\nsetup",
+    body: "Name your event, review the clock, and invite your players.",
   },
 };
 
@@ -550,7 +561,7 @@ function HeroPanel({
   mode: "quickstart" | "schedule" | "large_event" | "brackets" | "quads";
   format?: string;
   onClose?: () => void;
-  onboardingStep?: (typeof ONBOARDING_STEPS)[number];
+  onboardingStep?: { label: string; hero: { eyebrow: string; title: string; body: string } };
   onboardingTotal?: number;
 }) {
   // For quickstart mode, use format-aware copy from FORMAT_REGISTRY
@@ -1002,7 +1013,7 @@ function ModeSelect({
           <TournamentFormatCard
             mode="quickstart"
             title="Quickstart"
-            description="Start in under 30 seconds"
+            description="Quick setup"
             badge="Recommended"
             number="01"
             imageSrc="/manus-storage/quickstart_fabb5e03.png"
@@ -3935,123 +3946,75 @@ function SpectatorShareSection({ data, isDark }: { data: WizardData; isDark: boo
 
 // ─── Step 4 / Quickstart final: Share ────────────────────────────────────────
 
-function StepShare({ data, isDark, tournamentId }: { data: WizardData; isDark: boolean; tournamentId?: string }) {
+function QuickstartSetup({ data, onChange, isDark, ownedClubs, loadingClubs }: {
+  data: WizardData;
+  onChange: (patch: Partial<WizardData>) => void;
+  isDark: boolean;
+  ownedClubs: Club[];
+  loadingClubs: boolean;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [settingsStep, setSettingsStep] = useState(3);
+  const openSettings = (step: number) => { setSettingsStep(step); setEditing(true); };
+  const selectedColor = isDark ? "#A8DAB5" : T.green;
+  return (
+    <div className="mx-auto w-full max-w-3xl space-y-6">
+      <div>
+        <Label isDark={isDark} hint="required">Tournament name</Label>
+        <TextInput value={data.name} onChange={(name) => onChange({ name })} ariaLabel="Tournament name" placeholder="e.g. Friday Night Chess" icon={Trophy} isDark={isDark} autoFocus large />
+      </div>
+      <div className="flex items-center justify-between gap-3 rounded-2xl border p-5" style={{ background: isDark ? T.dCard : "#F3F8F3", borderColor: isDark ? T.dBorder : T.lBorder }}>
+        <div>
+          <p className="text-sm font-semibold" style={{ color: isDark ? T.dSub : T.lSub }}>Time control</p>
+          <p className="mt-1 text-2xl font-bold" style={{ color: isDark ? T.dText : T.lText }}>{data.timeBase}+{data.timeIncrement}</p>
+          <p className="mt-1 text-sm" style={{ color: isDark ? T.dMuted : T.lMuted }}>{data.timeBase} minutes + {data.timeIncrement} seconds per move</p>
+        </div>
+        <button type="button" onClick={() => openSettings(4)} className="min-h-11 rounded-xl px-3 font-semibold focus-visible:outline focus-visible:outline-2" style={{ color: selectedColor }}>Edit clock</button>
+      </div>
+      <button type="button" onClick={() => openSettings(3)} aria-label="Edit tournament format, rounds and capacity" className="flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl border p-4 text-left text-base font-semibold focus-visible:outline focus-visible:outline-2" style={{ color: isDark ? T.dText : T.lText, borderColor: isDark ? T.dBorder : T.lBorder }}>
+        <span>{getTournamentFormatLabel(data.format)} · {data.rounds} rounds · {data.maxPlayers} players</span>
+        <ChevronRight aria-hidden="true" className="h-5 w-5 shrink-0" />
+      </button>
+      <button type="button" aria-expanded={editing} aria-controls="quickstart-settings" onClick={() => setEditing((value) => !value)} className="flex min-h-11 items-center gap-2 rounded-xl px-2 text-base font-semibold focus-visible:outline focus-visible:outline-2" style={{ color: selectedColor }}>
+        <ChevronDown aria-hidden="true" className={`h-5 w-5 ${editing ? "rotate-180" : ""}`} />{editing ? "Hide settings" : "Edit settings"}
+      </button>
+      {editing && (
+        <section id="quickstart-settings" aria-label="Quickstart settings" className="space-y-5">
+          <div className="flex flex-wrap gap-2" aria-label="Settings categories">
+            {[{ step: 1, label: "Date & venue" }, { step: 3, label: "Competition" }, { step: 4, label: "Clock" }, { step: 5, label: "Ratings" }, { step: 0, label: "Name & cover" }].map((setting) => (
+              <button key={setting.step} type="button" aria-pressed={settingsStep === setting.step} onClick={() => setSettingsStep(setting.step)} className="flex min-h-11 items-center gap-2 rounded-xl border px-3 text-sm font-semibold" style={{ color: settingsStep === setting.step ? selectedColor : isDark ? T.dSub : T.lSub, borderColor: settingsStep === setting.step ? selectedColor : isDark ? T.dBorder : T.lBorder }}>
+                {settingsStep === setting.step && <Check aria-hidden="true" className="h-4 w-4" />}{setting.label}
+              </button>
+            ))}
+          </div>
+          <SegmentedOnboardingStep step={settingsStep} data={data} onChange={onChange} isDark={isDark} ownedClubs={ownedClubs} loadingClubs={loadingClubs} />
+          {settingsStep === 1 && <>
+            <SegmentedOnboardingStep step={2} data={data} onChange={onChange} isDark={isDark} ownedClubs={ownedClubs} loadingClubs={loadingClubs} />
+            <Label isDark={isDark} hint="optional">Description</Label>
+            <TextArea value={data.description} onChange={(description) => onChange({ description })} placeholder="Prizes, dress code, parking info…" isDark={isDark} />
+          </>}
+        </section>
+      )}
+      <LargeEventPlan data={data} isDark={isDark} />
+    </div>
+  );
+}
+
+function StepShare({ data, isDark, onRetry }: { data: WizardData; isDark: boolean; onRetry: () => void }) {
   const [copied, setCopied] = useState(false);
-  const [customSlugInput, setCustomSlugInput] = useState(data.customSlug || "");
-  const [slugSaved, setSlugSaved] = useState(false);
-  const [slugSaving, setSlugSaving] = useState(false);
-  // Real-time availability state
-  type SlugStatus = "idle" | "checking" | "available" | "taken" | "invalid";
-  const [slugStatus, setSlugStatus] = useState<SlugStatus>("idle");
-  const [slugConflict, setSlugConflict] = useState<string | null>(null);
-  const slugDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  // Build the invite URL — prefer custom slug when set, else inviteCode
-  const activeSlug = customSlugInput.trim() || data.inviteCode;
-  const embeddedMeta = {
-    id: makeSlug(data.name, data.date),
-    name: data.name,
-    venue: data.venue || undefined,
-    date: data.date || undefined,
-    format: data.format,
-    rounds: data.rounds,
-    ...(data.format === "swiss_elim" ? {
-      swissPhaseRounds: data.rounds,
-      swissRounds: data.rounds,
-      elimCutoff: projectedEliminationCutoff(data),
-    } : {}),
-    maxPlayers: data.maxPlayers,
-    timePreset: data.timePreset,
-    inviteCode: data.inviteCode,
-  };
-  // Unicode-safe base64 encoding — handles em dashes, CJK, emoji, chess symbols, etc.
-  const tParam = encodeMetaParam(embeddedMeta);
-  const inviteUrl = `${window.location.origin}/join/${encodeURIComponent(activeSlug)}?t=${tParam}`;
-
-  const copyLink = () => {
-    navigator.clipboard.writeText(inviteUrl);
-    setCopied(true);
-    toast.success("Invite link copied!");
-    setTimeout(() => setCopied(false), 2000);
-  };
-
-  // Sanitise slug: lowercase letters, numbers, hyphens only (no underscores, no uppercase)
-  const sanitiseSlug = (v: string) =>
-    v.toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 60);
-
-  // Validate slug format (must start and end with alphanumeric, no consecutive hyphens)
-  const isValidSlugFormat = (s: string): boolean => {
-    if (s.length < 2) return false;
-    return /^[a-z0-9][a-z0-9-]*[a-z0-9]$/.test(s);
-  };
-
-  const checkSlugAvailability = (slug: string) => {
-    if (!slug || slug.length < 2) { setSlugStatus("idle"); setSlugConflict(null); return; }
-    if (!isValidSlugFormat(slug)) {
-      setSlugStatus("invalid");
-      setSlugConflict("Must start and end with a letter or number, no consecutive hyphens");
-      return;
-    }
-    // Skip check if it's the same as the already-saved value
-    if (slug === data.customSlug && slugSaved) { setSlugStatus("available"); setSlugConflict(null); return; }
-    setSlugStatus("checking");
-    setSlugConflict(null);
-    const excludeParam = tournamentId ? `?exclude=${encodeURIComponent(tournamentId)}` : "";
-    authFetch(`/api/auth/join/check-slug/${encodeURIComponent(slug)}${excludeParam}`)
-      .then((r) => r.json())
-      .then((result: { available: boolean; conflict: string | null }) => {
-        setSlugStatus(result.available ? "available" : "taken");
-        setSlugConflict(result.conflict);
-      })
-      .catch(() => {
-        // Network error — don't block the user, just reset to idle
-        setSlugStatus("idle");
-        setSlugConflict(null);
-      });
-  };
-
-  const handleSlugChange = (v: string) => {
-    const clean = sanitiseSlug(v);
-    setCustomSlugInput(clean);
-    setSlugSaved(false);
-    setSlugStatus("idle");
-    setSlugConflict(null);
-    // Propagate to wizard data so registerTournamentNow picks it up
-    data.customSlug = clean;
-    // Debounce the availability check
-    if (slugDebounceRef.current) clearTimeout(slugDebounceRef.current);
-    if (clean.length >= 2) {
-      slugDebounceRef.current = setTimeout(() => checkSlugAvailability(clean), 400);
+  const ready = data.creationStatus === "ready";
+  const inviteUrl = `${window.location.origin}/join/${encodeURIComponent(data.inviteCode)}`;
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(inviteUrl);
+      setCopied(true);
+      toast.success("Invite link copied!");
+    } catch {
+      toast.error("Could not copy the link. Select and copy the invite link below.");
     }
   };
-
-  const saveSlug = async () => {
-    const clean = customSlugInput.trim();
-    if (!clean || slugStatus === "taken" || slugStatus === "checking" || slugStatus === "invalid") return;
-    data.customSlug = clean;
-    setSlugSaving(true);
-    // Persist to server if we have a tournament ID (user is signed in)
-    if (tournamentId) {
-      try {
-        await authFetch(`/api/auth/user/tournaments/${encodeURIComponent(tournamentId)}/custom-slug`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          credentials: "include",
-          body: JSON.stringify({ customSlug: clean }),
-        });
-      } catch {
-        // Non-critical — localStorage already has the slug
-      }
-    }
-    setSlugSaving(false);
-    setSlugSaved(true);
-    setSlugStatus("available"); // mark as confirmed available after save
-    toast.success("Custom URL saved!");
-    setTimeout(() => setSlugSaved(false), 2000);
-  };
-
   const formatLabel = getTournamentFormatLabel(data.format);
-  const timeLabel = data.timePreset === "custom" ? `${data.timeBase}+${data.timeIncrement}` : data.timePreset;
+  const timeLabel = `${data.timeBase}+${data.timeIncrement}`;
 
   return (
     <div className="space-y-7">
@@ -4062,7 +4025,7 @@ function StepShare({ data, isDark, tournamentId }: { data: WizardData; isDark: b
           className="text-sm font-bold tracking-[0.18em] uppercase"
           style={{ color: T.green }}
         >
-          Welcome!
+          {ready ? "Tournament created" : "Preparing your invite"}
         </p>
         <h2
           className="text-3xl font-black leading-tight tracking-tight sm:text-4xl"
@@ -4100,8 +4063,31 @@ function StepShare({ data, isDark, tournamentId }: { data: WizardData; isDark: b
 
       <LargeEventPlan data={data} isDark={isDark} />
 
+      {!ready ? (
+        <div role={data.creationStatus === "error" ? "alert" : "status"} className="space-y-4 rounded-2xl border p-5" style={{ color: isDark ? T.dText : T.lText, borderColor: isDark ? T.dBorder : T.lBorder }}>
+          {data.creationStatus === "syncing" ? <p className="flex items-center gap-2"><Loader2 aria-hidden="true" className="h-5 w-5 animate-spin" />Syncing your tournament and invite…</p> : <>
+            <p className="font-semibold">Sharing is not ready yet</p>
+            <p>{data.creationError || "We could not confirm creation. Check your connection and retry."}</p>
+            <p className="text-sm">Your event ID, invite and reviewed settings are saved. Retry checks the same tournament, not a new one.</p>
+            <button type="button" onClick={onRetry} className="min-h-11 rounded-xl px-5 py-3 font-semibold text-white" style={{ background: T.green }}>Retry</button>
+          </>}
+        </div>
+      ) : (
+        <section aria-label="Tournament invite" className="flex flex-col items-center gap-4 rounded-2xl border p-5" style={{ color: isDark ? T.dText : T.lText, borderColor: isDark ? T.dBorder : T.lBorder }}>
+          <div className="rounded-2xl bg-white p-4">
+            <QRCodeSVG value={inviteUrl} size={192} level="M" marginSize={4} title={`Scan to join ${data.name}`} />
+          </div>
+          <p className="text-sm">Scan to join {data.name}</p>
+          <p className="text-sm font-semibold">Invite code</p>
+          <code className="break-all text-2xl font-bold tracking-wider" data-testid="tournament-invite-code">{data.inviteCode}</code>
+          <a href={inviteUrl} target="_blank" rel="noopener noreferrer" className="max-w-full break-all text-center text-sm underline">{inviteUrl}</a>
+          <button type="button" onClick={() => void copyLink()} className="flex min-h-11 items-center gap-2 rounded-xl border px-5 py-3 font-semibold" style={{ borderColor: isDark ? T.dBorder : T.lBorder }}>{copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}{copied ? "Copied!" : "Copy link"}</button>
+          <p className="text-sm text-center">Select <strong>Go to Tournament</strong> below to open your director dashboard.</p>
+        </section>
+      )}
+
       {/* ── How it works — 3-step flow ──────────────────────────────────── */}
-      <div className="space-y-2">
+      {ready && <div className="space-y-2">
         <p
           className="mb-3 text-sm font-bold tracking-[0.14em] uppercase"
           style={{ color: isDark ? T.dMuted : T.lMuted }}
@@ -4129,8 +4115,8 @@ function StepShare({ data, isDark, tournamentId }: { data: WizardData; isDark: b
                   <path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" />
                 </svg>
               ),
-              title: "Enter Username",
-              body: "chess.com username — ELO fetched automatically",
+              title: "Register",
+              body: "Players enter details allowed by your rating policy",
             },
             {
               step: "3",
@@ -4169,34 +4155,7 @@ function StepShare({ data, isDark, tournamentId }: { data: WizardData; isDark: b
             </div>
           ))}
         </div>
-      </div>
-
-      {/* ── QR code hint ─────────────────────────────────────────────────── */}
-      <div
-        className="flex items-start gap-3 rounded-2xl p-4"
-        style={{
-          background: isDark ? "rgba(77,105,64,0.10)" : "#FBFADA",
-          border: `1.5px solid ${isDark ? "rgba(77,105,64,0.22)" : "#D4E6D8"}`,
-        }}
-      >
-        <div
-          className="mt-0.5 flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl"
-          style={{ background: isDark ? "rgba(77,105,64,0.25)" : "#FFFFFF", color: T.green }}
-        >
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <rect x="3" y="3" width="18" height="18" rx="2" />
-            <path d="M7 7h3v3H7zM14 7h3v3h-3zM7 14h3v3H7zM14 14h3v3h-3z" />
-          </svg>
-        </div>
-        <div>
-          <p className="text-base font-semibold sm:text-lg" style={{ color: isDark ? T.dText : T.lText }}>
-            QR code ready on the next screen
-          </p>
-          <p className="mt-1 text-sm leading-relaxed" style={{ color: isDark ? T.dMuted : T.lMuted }}>
-            Once you tap <strong>Go to Tournament</strong>, a full-screen QR code will appear so players can scan and join instantly.
-          </p>
-        </div>
-      </div>
+      </div>}
 
     </div>
   );
@@ -4638,7 +4597,10 @@ interface TournamentWizardProps {
 export function TournamentWizard({ open, onClose, initialClubId, initialClubName }: TournamentWizardProps) {
   const { theme } = useTheme();
   const isDark = theme === "dark";
-  const { user } = useAuthContext();
+  const { user, loginAsGuest, loading: authLoading } = useAuthContext();
+  const guestUserRef = useRef<typeof user>(null);
+  const creationPendingRef = useRef(false);
+  const [creating, setCreating] = useState(false);
   const [mode, setMode] = useState<WizardMode>("select");
   const [step, setStep] = useState(0);
   const [direction, setDirection] = useState<1 | -1>(1);
@@ -4687,17 +4649,34 @@ export function TournamentWizard({ open, onClose, initialClubId, initialClubName
   useEffect(() => {
     if (open) {
       const draft = readDraft<TournamentWizardDraft>(draftKey);
-      const restoredMode = draft?.mode === "schedule" ? "quickstart" : draft?.mode ?? "select";
-      setMode(restoredMode);
-      setStep(draft?.mode === "schedule" ? 0 : draft?.step ?? 0);
-      setDirection(1);
-      setData(draft?.data ? sanitizeTournamentDraftData(draft.data) : {
+      // Older builds aliased Large Event and Quads to "quickstart". Infer only
+      // when there is no explicit entry choice; format edits must not change it.
+      const entryMode = draft?.entryMode ?? draft?.data?.entryMode ?? (draft?.mode === "quickstart"
+        ? draft.data.format === "swiss_elim" ? "large_event" : draft.data.format === "quads" ? "quads" : "quickstart"
+        : draft?.mode !== "select" ? draft?.mode : undefined);
+      const restoredMode = draft?.mode === "select" ? "select" : entryMode ?? "select";
+      const restoredData = draft?.data ? sanitizeTournamentDraftData({
+        ...DEFAULT_DATA,
+        ...draft.data,
+        entryMode,
+        date: draft.data.date || todayIso(),
+        inviteCode: draft.data.inviteCode || nanoid(8).toUpperCase(),
+        directorCode: draft.data.directorCode || generateDirectorCode(),
+      }) : {
         ...DEFAULT_DATA,
         inviteCode: nanoid(8).toUpperCase(),
         directorCode: generateDirectorCode(),
         clubId: initialClubId ?? null,
         clubName: initialClubName ?? null,
-      });
+      };
+      if (restoredData.creationStatus === "syncing") {
+        restoredData.creationStatus = "error";
+        restoredData.creationError = "Creation was interrupted. Retry to confirm the same tournament and invite.";
+      }
+      setMode(restoredMode);
+      setStep(restoredData.creationConfig ? (entryMode === "quickstart" ? 1 : entryMode === "brackets" ? 2 : entryMode === "schedule" ? 3 : 7) : restoredMode === "quickstart" ? 0 : draft?.step ?? 0);
+      setDirection(1);
+      setData(restoredData);
       draftReadyRef.current = true;
       // Prevent background scroll on iOS/Android while wizard is open.
       // iOS Safari requires position:fixed + capturing the current scrollY to
@@ -4726,81 +4705,54 @@ export function TournamentWizard({ open, onClose, initialClubId, initialClubName
     if (!open || !draftReadyRef.current) return;
     writeDraft<TournamentWizardDraft>(draftKey, {
       mode,
+      entryMode: data.entryMode,
       step,
       data: sanitizeTournamentDraftData(data),
     });
   }, [open, draftKey, mode, step, data]);
 
-  // Standard setup paths share one segmented onboarding flow. Keep a legacy
-  // schedule draft's entered values, but restart it at the focused Name step.
+  // Switching modes is explicit; editing the format alone never changes entryMode.
   const handleSelectMode = (m: "quickstart" | "schedule" | "large_event" | "brackets" | "quads") => {
-    if (m === "quickstart" || m === "schedule") {
-      setData((d) => ({ ...d, date: todayIso() }));
-      setMode("quickstart");
-      setStep(0);
-      setDirection(1);
+    if (data.creationConfig) {
+      const original = data.entryMode ?? "quickstart";
+      setMode(original);
+      setStep(original === "quickstart" ? 1 : original === "brackets" ? 2 : original === "schedule" ? 3 : 7);
       return;
     }
-    if (m === "large_event") {
-      // Three qualification rounds; attendance projects a top-64 cut at capacity.
-      setData((d) => ({
-        ...d,
-        date: todayIso(),
-        format: "swiss_elim" as const,
-        rounds: 3,
-        swissRounds: 3,
-        maxPlayers: 100,
-        elimCutoff: undefined,
-      }));
-      // Use quickstart flow with pre-filled large event defaults
-      setMode("quickstart");
-      setStep(0);
-      setDirection(1);
-      return;
-    }
-    if (m === "quads") {
-      // Pre-configure Quads defaults: format quads, 3 rounds (fixed)
-      setData((d) => ({
-        ...d,
-        date: todayIso(),
-        format: "quads" as const,
-        rounds: 3,
-      }));
-      // Use quickstart flow with pre-filled Quads defaults
-      setMode("quickstart");
-      setStep(0);
-      setDirection(1);
-      return;
-    }
-    if (m === "brackets") {
-      setData((d) => ({ ...d, date: todayIso() }));
-      setMode("brackets");
-      setStep(0);
-      setDirection(1);
-      return;
-    }
+    setData((d) => {
+      if (d.entryMode === m) return { ...d, date: d.date || todayIso() };
+      const shared = { ...d, entryMode: m, date: d.date || todayIso(), isBracketParent: m === "brackets", swissRounds: undefined, swissPhaseRounds: undefined, elimCutoff: undefined };
+      if (m === "large_event") return { ...shared, format: "swiss_elim", rounds: 3, swissRounds: 3, maxPlayers: 100 };
+      if (m === "quads") return { ...shared, format: "quads", rounds: 3, maxPlayers: 16 };
+      if (m === "quickstart") return { ...shared, format: "swiss", rounds: 5, maxPlayers: 16 };
+      return shared;
+    });
     setMode(m);
     setStep(0);
     setDirection(1);
   };
 
-  // ── Schedule path: 4 steps (0..3) ──────────────────────────────────────────
-  // ── Quickstart path: 7 focused onboarding questions, then share ───────────
-
   const scheduleStepCount = SCHEDULE_STEPS.length; // 4
-  const quickstartStepCount = ONBOARDING_STEPS.length + 1; // focused questions + share
+  const quickstartStepCount = 2; // one setup screen + server-confirmed share
+  const isSegmentedMode = mode === "large_event" || mode === "quads";
+  const segmentedStepCount = ONBOARDING_STEPS.length + 1;
   const bracketsStepCount = 3; // details + bracket editor + share
 
-  const totalSteps = mode === "brackets" ? bracketsStepCount : mode === "quickstart" ? quickstartStepCount : scheduleStepCount;
+  const totalSteps = mode === "brackets" ? bracketsStepCount : mode === "quickstart" ? quickstartStepCount : isSegmentedMode ? segmentedStepCount : scheduleStepCount;
+  const isShareStep = mode !== "select" && step === totalSteps - 1;
+  const isCreateStep = mode !== "select" && step === totalSteps - 2;
+  const validClock = Number.isFinite(data.timeBase) && data.timeBase > 0 && Number.isFinite(data.timeIncrement) && data.timeIncrement >= 0;
 
   const canAdvance =
-    mode === "select"
+    creating || authLoading || mode === "select" || (isShareStep && data.creationStatus !== "ready")
       ? false
+      : isCreateStep
+      ? data.name.trim().length > 0 && data.date.trim().length > 0 && validClock && data.rounds > 0 && data.maxPlayers > 0
       : mode === "brackets"
       ? step === 0
         ? data.name.trim().length > 0
         : true
-      : mode === "quickstart"
+      : isSegmentedMode
       ? step === 0
         ? data.name.trim().length > 0
         : step === 1
@@ -4808,12 +4760,11 @@ export function TournamentWizard({ open, onClose, initialClubId, initialClubName
         : step === 4
         ? data.timePreset.trim().length > 0
         : true
-      // schedule / quads / large_event modes: step-specific validation
+      // Legacy Schedule retains its full settings path.
       : step === 0
       ? data.name.trim().length > 0
       : step === 1
-      // Format step: for Quads, must have rounds=3 (auto-set); for all, time control required
-      ? data.timePreset.trim().length > 0
+      ? true
       : true;
 
   const persistLinkedClubEvent = useCallback(async (tournamentId: string): Promise<string | undefined> => {
@@ -4839,16 +4790,19 @@ export function TournamentWizard({ open, onClose, initialClubId, initialClubName
     return event.id;
   }, [data.clubId, data.date, data.name, data.venue, ownedClubs, user?.displayName, user?.id]);
 
-  // registerTournamentNow: persists the tournament config to localStorage immediately.
-  // Called when the share step is shown so the QR code is valid before the director
-  // clicks "Go to Tournament".
-  const registerTournamentNow = useCallback(() => {
-    const slug = makeSlug(data.name, data.date);
-    registerTournament({
-      id: slug,
+  // Freeze the identity AND reviewed payload before authentication or creation.
+  // A failed/lost response may already have committed, so retries are immutable.
+  const registerTournamentNow = useCallback(async () => {
+    if (creationPendingRef.current || authLoading || data.creationStatus === "ready") return;
+    creationPendingRef.current = true;
+    setCreating(true);
+    const id = data.tournamentId || `${makeSlug(data.name, data.date)}-${nanoid(10)}`;
+    const config: CreationConfig = data.creationConfig ?? {
+      id,
+      entryMode: data.entryMode ?? (mode === "select" ? "quickstart" : mode),
       inviteCode: data.inviteCode,
       directorCode: data.directorCode,
-      name: data.name,
+      name: data.name.trim(),
       venue: data.venue,
       date: data.date,
       description: data.description,
@@ -4863,7 +4817,7 @@ export function TournamentWizard({ open, onClose, initialClubId, initialClubName
       maxPlayers: data.maxPlayers,
       timeBase: data.timeBase,
       timeIncrement: data.timeIncrement,
-      timePreset: data.timePreset,
+      timePreset: data.timePreset || `${data.timeBase}+${data.timeIncrement}`,
       ratingSystem: data.ratingSystem,
       ratingType: data.ratingType,
       ...(data.format === "quads" ? { quadRatingSource: data.ratingType } : {}),
@@ -4874,71 +4828,155 @@ export function TournamentWizard({ open, onClose, initialClubId, initialClubName
       customSlug: data.customSlug.trim() || null,
       coverImageUrl: data.coverImageUrl || null,
       ...(data.isBracketParent ? { isBracketParent: true } : {}),
-    });
-    grantDirectorSession(slug);
-    // If signed in, persist to server so My Tournaments history is cross-device
-    if (user?.id) {
-      authFetch(`/api/auth/user/tournaments`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({
-          tournamentId: slug,
-          name: data.name,
-          venue: data.venue,
-          date: data.date,
-          format: data.format,
-          rounds: data.rounds,
-          ...(data.format === "swiss_elim" ? {
-            swissPhaseRounds: data.rounds,
-            swissRounds: data.rounds,
-            elimCutoff: projectedEliminationCutoff(data),
-          } : {}),
-          maxPlayers: data.maxPlayers,
-          inviteCode: data.inviteCode,
-        }),
-      }).catch(() => { /* non-critical — localStorage is the source of truth */ });
+      paymentVenmo: data.paymentVenmo,
+      paymentCashapp: data.paymentCashapp,
+      paymentPaypal: data.paymentPaypal,
+      paymentVenmoEnabled: data.paymentVenmoEnabled,
+      paymentCashappEnabled: data.paymentCashappEnabled,
+      paymentPaypalEnabled: data.paymentPaypalEnabled,
+      paymentVenmoQrUrl: data.paymentVenmoQrUrl,
+      paymentCashappQrUrl: data.paymentCashappQrUrl,
+      paymentPaypalQrUrl: data.paymentPaypalQrUrl,
+      paymentInstructions: data.paymentInstructions,
+      paymentMethodOrder: data.paymentMethodOrder,
+    };
+    const shareStep = totalSteps - 1;
+    const pending: WizardData = { ...data, tournamentId: config.id, creationConfig: config, creationStatus: "syncing", creationError: undefined };
+    const saveAttempt = (next: WizardData) => writeDraft<TournamentWizardDraft>(draftKey, { mode, entryMode: next.entryMode, step: shareStep, data: sanitizeTournamentDraftData(next) });
+    setData(pending);
+    setStep(shareStep);
+    setDirection(1);
+    try {
+      if (!saveAttempt(pending)) throw new Error("Your browser could not save this creation attempt. Free some storage or allow site storage, then retry. No tournament request was sent.");
+      // loginAsGuest stores the token before it resolves. Do not authenticate
+      // merely by opening the wizard, changing a mode, or restoring a draft.
+      if (!user && !guestUserRef.current) guestUserRef.current = await loginAsGuest(data.name);
+      const controller = new AbortController();
+      const timeout = window.setTimeout(() => controller.abort(), 30000);
+      let response: Response;
+      let result: { ok?: boolean; tournamentId?: string; inviteCode?: string; config?: CreationConfig; state?: DirectorState; revision?: number; error?: string; message?: string };
+      try {
+        response = await authFetch(`/api/auth/user/tournaments`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          signal: controller.signal,
+          body: JSON.stringify({
+            tournamentId: config.id,
+            name: config.name,
+            venue: config.venue,
+            date: config.date,
+            format: config.format,
+            rounds: config.rounds,
+            ...(config.format === "swiss_elim" ? {
+              swissPhaseRounds: config.swissPhaseRounds,
+              swissRounds: config.swissRounds,
+              elimCutoff: config.elimCutoff,
+            } : {}),
+            maxPlayers: config.maxPlayers,
+            inviteCode: config.inviteCode,
+            config,
+          }),
+        });
+        result = await response.json() as typeof result;
+      } finally {
+        window.clearTimeout(timeout);
+      }
+      if (!response.ok || !result.ok) throw new Error(result.message || result.error || "Could not confirm creation. Check your connection and retry.");
+      const confirmedConfig = result.config;
+      if (!confirmedConfig || result.tournamentId !== config.id || confirmedConfig.id !== config.id || !confirmedConfig.inviteCode || confirmedConfig.inviteCode !== result.inviteCode || result.state?.tournamentId !== config.id || typeof result.revision !== "number") {
+        throw new Error("The server has not confirmed the tournament and invite yet. Retry to recover the same event.");
+      }
+      // The server intentionally redacts the private director code from public
+      // state. Keep this device's original code, never regenerate it on retry.
+      const canonical: CreationConfig = { ...confirmedConfig, entryMode: confirmedConfig.entryMode ?? config.entryMode, directorCode: confirmedConfig.directorCode || config.directorCode };
+      registerTournament(canonical);
+      grantDirectorSession(canonical.id);
+      // Adopt the returned snapshot without fabricating an empty roster. A retry
+      // may recover an event that already has participants or tournament history.
+      try {
+        localStorage.setItem(`otb-director-state-v3-${canonical.id}`, JSON.stringify({ schemaVersion: 3, savedAt: new Date().toISOString(), state: result.state, revision: result.revision }));
+      } catch { /* canonical server state remains available to the director */ }
+      const ready: WizardData = {
+        ...pending,
+        tournamentId: canonical.id,
+        creationConfig: canonical,
+        creationStatus: "ready",
+        creationError: undefined,
+        name: canonical.name,
+        venue: canonical.venue,
+        date: canonical.date,
+        description: canonical.description,
+        format: canonical.format,
+        rounds: canonical.rounds,
+        swissRounds: canonical.swissRounds,
+        swissPhaseRounds: canonical.swissPhaseRounds,
+        elimCutoff: canonical.elimCutoff,
+        maxPlayers: canonical.maxPlayers,
+        timeBase: canonical.timeBase,
+        timeIncrement: canonical.timeIncrement,
+        timePreset: canonical.timePreset,
+        ratingSystem: canonical.ratingSystem,
+        ratingType: canonical.ratingType ?? "rapid",
+        inviteCode: canonical.inviteCode,
+        directorCode: canonical.directorCode,
+        clubId: canonical.clubId ?? null,
+        clubName: canonical.clubName ?? null,
+      };
+      saveAttempt(ready);
+      setData(ready);
+      fireConfetti(130);
+    } catch (error) {
+      const message = error instanceof DOMException && error.name === "AbortError" ? "The request took too long. Retry to confirm the same tournament and invite." : error instanceof Error ? error.message : "Could not confirm creation. Check your connection and retry.";
+      const failed: WizardData = { ...pending, creationStatus: "error", creationError: message };
+      saveAttempt(failed);
+      setData(failed);
+    } finally {
+      creationPendingRef.current = false;
+      setCreating(false);
     }
-  }, [data, user?.id]);
+  }, [authLoading, data, draftKey, fireConfetti, loginAsGuest, mode, totalSteps, user]);
 
   const commitTournament = useCallback(async () => {
-    const slug = makeSlug(data.name, data.date);
-    // registerTournamentNow may have already been called; registerTournament is idempotent.
-    registerTournamentNow();
-    const clubEventId = await persistLinkedClubEvent(slug);
-    clearDraft(draftKey);
-    // Pass the linked Club Event id back so club entry points do not create a duplicate local event.
-    onClose(slug, data.name, clubEventId);
-    navigate(`/tournament/${slug}/manage`);
-  }, [data, draftKey, navigate, onClose, persistLinkedClubEvent, registerTournamentNow]);
-
-  const handleNext = useCallback(() => {
-    if (mode === "select") return;
-
-    if (step < totalSteps - 1) {
-      setDirection(1);
-      const next = step + 1;
-      setStep(next);
-      // When reaching the share step, register the tournament immediately so the
-      // QR code is valid even before the director clicks "Go to Tournament".
-      const reachingShareStep =
-        (mode === "quickstart" && next === quickstartStepCount - 1) ||
-        (mode === "schedule" && next === SCHEDULE_STEPS.length - 1) ||
-        (mode === "brackets" && next === 2);
-      if (reachingShareStep) {
-        registerTournamentNow();
-        setTimeout(() => fireConfetti(130), 300);
+    if (data.creationStatus !== "ready" || !data.tournamentId || creationPendingRef.current) return;
+    creationPendingRef.current = true;
+    setCreating(true);
+    try {
+      let clubEventId: string | undefined;
+      try {
+        clubEventId = await persistLinkedClubEvent(data.tournamentId);
+      } catch {
+        toast.error("Tournament created, but its Club Event could not be synced. You can retry from the club dashboard.");
       }
-    } else {
-      commitTournament();
+      clearDraft(draftKey);
+      // Pass the linked Club Event id back so club entry points do not create a duplicate local event.
+      onClose(data.tournamentId, data.name, clubEventId);
+      navigate(`/tournament/${data.tournamentId}/manage`);
+    } finally {
+      creationPendingRef.current = false;
+      setCreating(false);
     }
-  }, [mode, step, totalSteps, quickstartStepCount, fireConfetti, commitTournament, registerTournamentNow]);
+  }, [data, draftKey, navigate, onClose, persistLinkedClubEvent]);
+
+  const handleNext = useCallback((explicitCreate = false) => {
+    if (!canAdvance || mode === "select" || creationPendingRef.current) return;
+    if (isCreateStep) {
+      if (explicitCreate) void registerTournamentNow();
+    } else if (step < totalSteps - 1) {
+      setDirection(1);
+      setStep(step + 1);
+    } else {
+      void commitTournament();
+    }
+  }, [canAdvance, mode, isCreateStep, step, totalSteps, commitTournament, registerTournamentNow]);
 
   const handleBack = useCallback(() => {
+    if (creationPendingRef.current) return;
     if (mode === "select") {
       onClose();
       return;
     }
+    if (data.creationConfig) { setMode("select"); return; }
     if (step > 0) {
       setDirection(-1);
       setStep((s) => s - 1);
@@ -4946,18 +4984,18 @@ export function TournamentWizard({ open, onClose, initialClubId, initialClubName
       // Back from first step of either path → return to mode select
       setMode("select");
     }
-  }, [mode, step, onClose]);
+  }, [mode, step, onClose, data.creationConfig]);
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if (!open) return;
-      if (e.key === "Enter" && canAdvance && !(e.target instanceof HTMLTextAreaElement)) {
+      if (e.key === "Enter" && canAdvance && !isCreateStep && !(e.target instanceof HTMLTextAreaElement) && !(e.target instanceof HTMLButtonElement) && !(e.target instanceof HTMLSelectElement)) {
         handleNext();
       }
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [open, canAdvance, handleNext, mode, onClose]);
+  }, [open, canAdvance, isCreateStep, handleNext, mode, onClose]);
 
   useSwipeGesture(scrollContainerRef, {
     onSwipeLeft: () => { if (canAdvance) handleNext(); },
@@ -4967,8 +5005,10 @@ export function TournamentWizard({ open, onClose, initialClubId, initialClubName
   });
 
   const patch = (p: Partial<WizardData>) => setData((d) => {
+    if (d.creationConfig) return d;
     const next = { ...d, ...p };
     if (next.format === "swiss_elim") next.swissRounds = next.rounds;
+    else { delete next.swissRounds; delete next.swissPhaseRounds; delete next.elimCutoff; }
     return next;
   });
 
@@ -4992,32 +5032,33 @@ export function TournamentWizard({ open, onClose, initialClubId, initialClubName
   }
 
   // ── Determine which step component to render ──────────────────────────────
-  const isShareStep =
-    (mode === "quickstart" && step === quickstartStepCount - 1) ||
-    (mode === "schedule" && step === SCHEDULE_STEPS.length - 1) ||
-    (mode === "brackets" && step === 2);
-
   const heroStep = mode === "schedule" ? step : Math.min(step, ONBOARDING_STEPS.length - 1);
-  const isOnboardingPreview = mode === "quickstart" && step === ONBOARDING_STEPS.length - 1;
-  const isQuickstartShare = mode === "quickstart" && step === quickstartStepCount - 1;
 
   const stepLabel =
     mode === "brackets"
       ? ["Details", "Brackets", "Share"][step]
       : mode === "quickstart"
-      ? isQuickstartShare
-        ? "Share"
-        : ONBOARDING_STEPS[step]?.label ?? "Tournament setup"
+      ? isShareStep ? "Share" : "Quick setup"
+      : isSegmentedMode
+      ? isShareStep ? "Share" : ONBOARDING_STEPS[step]?.label ?? "Tournament setup"
       : SCHEDULE_STEPS[step].label;
 
   const stepTitle =
     mode === "brackets"
       ? ["Name your event", "Define brackets", ""][step]
       : mode === "quickstart"
-      ? isQuickstartShare
-        ? ""
-        : ONBOARDING_STEPS[step]?.hero.title.replace("\n", " ") ?? "Tournament setup"
+      ? isShareStep ? "" : "Quick setup"
+      : isSegmentedMode
+      ? isShareStep ? "" : ONBOARDING_STEPS[step]?.hero.title.replace("\n", " ") ?? "Tournament setup"
       : SCHEDULE_STEPS[step].hero.title.replace("\n", " ");
+  const shareHero = data.creationStatus === "ready" ? SCHEDULE_STEPS[3] : {
+    label: "Share",
+    hero: {
+      eyebrow: data.creationStatus === "syncing" ? "Syncing tournament" : "Confirmation needed",
+      title: data.creationStatus === "syncing" ? "Preparing your\ninvite" : "Let's confirm\nyour event",
+      body: "Your event identity and reviewed settings are saved. Sharing becomes available after the server confirms creation.",
+    },
+  };
 
   return createPortal(
     <div
@@ -5037,8 +5078,8 @@ export function TournamentWizard({ open, onClose, initialClubId, initialClubName
           mode={mode}
           format={data.format}
           onClose={() => onClose()}
-          onboardingStep={mode === "quickstart" && !isQuickstartShare ? ONBOARDING_STEPS[heroStep] : undefined}
-          onboardingTotal={mode === "quickstart" && !isQuickstartShare ? ONBOARDING_STEPS.length : undefined}
+          onboardingStep={isSegmentedMode && !isShareStep ? ONBOARDING_STEPS[heroStep] : isShareStep ? shareHero : mode === "quickstart" ? QUICKSTART_HERO : undefined}
+          onboardingTotal={isSegmentedMode ? ONBOARDING_STEPS.length : undefined}
         />
       </div>
 
@@ -5122,7 +5163,8 @@ export function TournamentWizard({ open, onClose, initialClubId, initialClubName
             </h2>
 
             {/* Quickstart path */}
-            {mode === "quickstart" && step < ONBOARDING_STEPS.length && (
+            {mode === "quickstart" && !isShareStep && <QuickstartSetup data={data} onChange={patch} isDark={isDark} ownedClubs={ownedClubs} loadingClubs={loadingClubs} />}
+            {isSegmentedMode && !isShareStep && (
               <SegmentedOnboardingStep
                 step={step}
                 data={data}
@@ -5132,18 +5174,16 @@ export function TournamentWizard({ open, onClose, initialClubId, initialClubName
                 loadingClubs={loadingClubs}
               />
             )}
-            {mode === "quickstart" && isQuickstartShare && <StepShare data={data} isDark={isDark} tournamentId={makeSlug(data.name, data.date)} />}
+            {isShareStep && <StepShare data={data} isDark={isDark} onRetry={() => void registerTournamentNow()} />}
 
             {/* Schedule path */}
             {mode === "schedule" && step === 0 && <StepDetails data={data} onChange={patch} isDark={isDark} ownedClubs={ownedClubs} loadingClubs={loadingClubs} />}
             {mode === "schedule" && step === 1 && <StepFormat data={data} onChange={patch} isDark={isDark} />}
             {mode === "schedule" && step === 2 && <StepTime data={data} onChange={patch} isDark={isDark} />}
-            {mode === "schedule" && step === 3 && <StepShare data={data} isDark={isDark} tournamentId={makeSlug(data.name, data.date)} />}
 
             {/* Brackets path */}
             {mode === "brackets" && step === 0 && <BracketsStepDetails data={data} onChange={patch} isDark={isDark} />}
             {mode === "brackets" && step === 1 && <BracketsStepEditor data={data} onChange={patch} isDark={isDark} />}
-            {mode === "brackets" && step === 2 && <StepShare data={data} isDark={isDark} tournamentId={makeSlug(data.name, data.date)} />}
           </div>
         </div>
 
@@ -5163,7 +5203,7 @@ export function TournamentWizard({ open, onClose, initialClubId, initialClubName
           {/* Primary CTA — 56px height for easy tap */}
           <button
             type="button"
-            onClick={handleNext}
+            onClick={() => handleNext(true)}
             disabled={!canAdvance}
             className="w-full flex items-center justify-center gap-2 text-base font-bold rounded-2xl transition-all duration-200 active:scale-[0.98]"
             style={{
@@ -5176,10 +5216,12 @@ export function TournamentWizard({ open, onClose, initialClubId, initialClubName
               touchAction: "manipulation",
             }}
           >
-            {isShareStep ? (
+            {creating ? (
+              <><Loader2 aria-hidden="true" className="h-5 w-5 animate-spin" />Syncing…</>
+            ) : isShareStep ? (
               <><ArrowRight className="w-5 h-5" /> Go to Tournament</>
-            ) : isOnboardingPreview ? (
-              <><CheckCircle2 className="w-5 h-5" /> Create Tournament</>
+            ) : isCreateStep ? (
+              <><CheckCircle2 className="w-5 h-5" /> Create tournament</>
             ) : (
               <>Continue <ChevronRight className="w-5 h-5" /></>
             )}
@@ -5229,11 +5271,12 @@ export function TournamentWizard({ open, onClose, initialClubId, initialClubName
 
           <button
             type="button"
-            onClick={handleNext}
+            onClick={() => handleNext(true)}
             disabled={!canAdvance}
             className="flex items-center gap-2 text-sm font-semibold rounded-xl transition-all duration-200"
             style={{
               padding: "10px 22px",
+              minHeight: 44,
               background: canAdvance ? T.green : isDark ? "rgba(255,255,255,0.08)" : "#FBFADA",
               color: canAdvance ? "#FFFFFF" : isDark ? "rgba(255,255,255,0.25)" : T.lMuted,
               cursor: canAdvance ? "pointer" : "not-allowed",
@@ -5242,10 +5285,12 @@ export function TournamentWizard({ open, onClose, initialClubId, initialClubName
             onMouseEnter={(e) => { if (!canAdvance) return; (e.currentTarget as HTMLButtonElement).style.background = T.greenDark; (e.currentTarget as HTMLButtonElement).style.transform = "translateY(-1px)"; (e.currentTarget as HTMLButtonElement).style.boxShadow = "0 6px 20px rgba(77,105,64,0.40)"; }}
             onMouseLeave={(e) => { if (!canAdvance) return; (e.currentTarget as HTMLButtonElement).style.background = T.green; (e.currentTarget as HTMLButtonElement).style.transform = "translateY(0)"; (e.currentTarget as HTMLButtonElement).style.boxShadow = "0 4px 14px rgba(77,105,64,0.30)"; }}
           >
-            {isShareStep ? (
+            {creating ? (
+              <><Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />Syncing…</>
+            ) : isShareStep ? (
               <><ArrowRight className="w-4 h-4" /> Go to Tournament</>
-            ) : isOnboardingPreview ? (
-              <><CheckCircle2 className="w-4 h-4" /> Create Tournament</>
+            ) : isCreateStep ? (
+              <><CheckCircle2 className="w-4 h-4" /> Create tournament</>
             ) : (
               <>Continue <ChevronRight className="w-4 h-4" /></>
             )}

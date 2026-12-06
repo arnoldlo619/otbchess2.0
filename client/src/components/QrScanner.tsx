@@ -3,28 +3,22 @@
  * Uses jsQR to decode frames from the device camera via getUserMedia.
  * Designed for mobile-first use: requests the rear camera by default.
  *
- * Scan result handling:
- *   - If the QR data is a full URL (http/https), call onScanUrl(url) so the
- *     caller can navigate to it directly, preserving any ?t= embedded metadata.
- *   - If the QR data looks like a bare invite code (alphanumeric, ≤12 chars),
- *     call onScan(code) as before.
- *   - onScanUrl is optional; if not provided, falls back to extracting the
- *     invite code from the URL path and calling onScan.
+ * Every payload uses the shared invite parser and canonical resolution path.
+ * Invalid/foreign payloads never trigger navigation or lossy code extraction.
  */
 import { useEffect, useRef, useState } from "react";
 import jsQR from "jsqr";
 import { X, Camera, AlertCircle } from "lucide-react";
 import { useAccessibleOverlay } from "../hooks/useAccessibleOverlay";
+import { parseTournamentInvite } from "@shared/tournamentInvite";
 
 interface QrScannerProps {
   onScan: (code: string) => void;
-  /** Called when the QR contains a full URL — navigate to it directly. */
-  onScanUrl?: (url: string) => void;
   onClose: () => void;
   isDark: boolean;
 }
 
-export function QrScanner({ onScan, onScanUrl, onClose, isDark }: QrScannerProps) {
+export function QrScanner({ onScan, onClose, isDark }: QrScannerProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -32,6 +26,7 @@ export function QrScanner({ onScan, onScanUrl, onClose, isDark }: QrScannerProps
   const overlayRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const [error, setError] = useState<string>("");
+  const [payloadError, setPayloadError] = useState("");
   const [scanning, setScanning] = useState(false);
   useAccessibleOverlay({
     open: true,
@@ -90,48 +85,20 @@ export function QrScanner({ onScan, onScanUrl, onClose, isDark }: QrScannerProps
         inversionAttempts: "dontInvert",
       });
       if (code?.data) {
-        const raw = code.data.trim();
-        streamRef.current?.getTracks().forEach((t) => t.stop());
-
-        // ── Case 1: Full URL (http:// or https://) ──────────────────────────
-        // Navigate directly to preserve ?t= embedded metadata and all query params.
-        if (/^https?:\/\//i.test(raw)) {
-          if (onScanUrl) {
-            onScanUrl(raw);
-          } else {
-            // Extract invite code from /join/<code> path as fallback
-            const joinMatch = raw.match(/\/join\/([A-Za-z0-9]{3,16})/i);
-            if (joinMatch) {
-              onScan(joinMatch[1].toUpperCase());
-            } else {
-              // Last resort: strip non-alphanumeric and use as code
-              const stripped = raw.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12);
-              if (stripped) onScan(stripped);
-            }
-          }
+        const invite = parseTournamentInvite(code.data, window.location.origin);
+        if (invite) {
+          streamRef.current?.getTracks().forEach((t) => t.stop());
+          onScan(invite);
           return;
         }
-
-        // ── Case 2: Relative path like /join/ABC12345 ───────────────────────
-        const joinMatch = raw.match(/\/join\/([A-Za-z0-9]{3,16})/i);
-        if (joinMatch) {
-          onScan(joinMatch[1].toUpperCase());
-          return;
-        }
-
-        // ── Case 3: Bare invite code (alphanumeric, 3–16 chars) ─────────────
-        const bareCode = raw.toUpperCase().replace(/[^A-Z0-9]/g, "");
-        if (bareCode.length >= 3 && bareCode.length <= 16) {
-          onScan(bareCode);
-          return;
-        }
+        setPayloadError("This is not a ChessOTB tournament invite. Scan the host's QR or enter the code manually.");
       }
       rafRef.current = requestAnimationFrame(tick);
     }
 
     rafRef.current = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafRef.current);
-  }, [scanning, onScan, onScanUrl]);
+  }, [scanning, onScan]);
 
   const bg = isDark ? "bg-[oklch(0.18_0.05_145)]" : "bg-white";
   const textMain = isDark ? "text-white" : "text-[#12372A]";
@@ -213,12 +180,13 @@ export function QrScanner({ onScan, onScanUrl, onClose, isDark }: QrScannerProps
       {/* Footer hint */}
       {!error && (
         <div className="px-6 pb-safe-bottom pb-8 text-center">
+          {payloadError && <p role="alert" className="mb-3 text-base text-white">{payloadError}</p>}
           <p className="text-white/60 text-sm">
             Point your camera at the host&apos;s QR code
           </p>
           <button
             onClick={onClose}
-            className="mt-3 text-white/40 text-xs underline underline-offset-2"
+            className="mt-3 min-h-11 text-white/80 text-base underline underline-offset-2"
           >
             Enter code manually instead
           </button>

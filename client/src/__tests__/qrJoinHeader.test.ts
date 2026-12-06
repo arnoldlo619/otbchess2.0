@@ -1,11 +1,15 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { describe, expect, it } from "vitest";
 
 const joinSource = readFileSync(resolve(process.cwd(), "client/src/pages/Join.tsx"), "utf8");
 
-describe("QR tournament join header", () => {
-  it("does not render the redundant tournament information chip above the QR join heading", () => {
-    expect(joinSource).toContain('!isQrMode && step !== "code" && step !== "success"');
-    expect(joinSource).toContain('{tournamentDisplay.name || "Join Tournament"}');
+describe("Unified tournament join header", () => {
+  it("renders a single canonical event identity shared by direct, manual and QR entry", () => {
+    expect(joinSource).not.toContain("isQrMode");
+    expect(joinSource.match(/aria-label="Tournament details"/g)).toHaveLength(1);
+    expect(joinSource).toContain("{tournamentDisplay.name}");
+    expect(joinSource).toContain("{tournamentDisplay.timeControl}");
+    expect(joinSource).toContain("{tournamentDisplay.date}");
   });
 });
