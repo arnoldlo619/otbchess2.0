@@ -15,6 +15,8 @@
  */
 import type { Player, Game, Round } from "./tournamentData";
 import { computeStandings } from "./swiss";
+import { getLargeEventOfficialResults, getOfficialTournamentStandings } from "./largeEvent";
+import type { DirectorState } from "./directorState";
 import { calculateQuadStandings, type QuadSettings } from "./quads";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -197,11 +199,15 @@ function assignBadge(
 
 export function computeAllPerformances(
   players: Player[],
-  rounds: Round[]
+  rounds: Round[],
+  state?: DirectorState,
 ): PlayerPerformance[] {
   if (players.length === 0) return [];
 
-  const standings = computeStandings(players, rounds);
+  const standings = state?.format === "swiss_elim"
+    ? getOfficialTournamentStandings({ ...state, players, rounds })
+    : computeStandings(players, rounds);
+  const official = state?.format === "swiss_elim" ? state.officialResults ?? getLargeEventOfficialResults({ ...state, players, rounds }) : undefined;
   const playerMap = new Map(players.map((p) => [p.id, p]));
   const totalRounds = rounds.filter((r) => r.status === "completed").length;
 
@@ -268,7 +274,7 @@ export function computeAllPerformances(
 
     // Badge
     const { badge, label: badgeLabel } = assignBadge(
-      row.rank,
+      official ? (official.status === "resolved" ? official.placements.find(placement => placement.playerId === p.id)?.place ?? 0 : 0) : row.rank,
       points,
       totalRounds,
       wins,

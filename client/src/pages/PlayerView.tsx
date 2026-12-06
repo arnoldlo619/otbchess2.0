@@ -1,3 +1,5 @@
+import type { DirectorState } from "@/lib/directorState";
+import { getLargeEventPlayerStatus, SWISS_QUALIFICATION_ORDER } from "@/lib/largeEvent";
 /**
  * PlayerView — /tournament/:id/play?username=xxx
  *
@@ -55,7 +57,7 @@ import { getStandings } from "@/lib/tournamentData";
 import { TournamentCompleteScreen } from "./TournamentCompleteScreen";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
-interface LivePayload {
+interface LivePayload extends Partial<Omit<DirectorState, "rounds">> {
   round: number;
   games: Game[];
   players: Player[];
@@ -69,6 +71,7 @@ interface StandingsPayload {
 interface TournamentEndedPayload {
   players: Player[];
   tournamentName: string;
+  state?: DirectorState;
 }
 type PlayerScreen =
   | "lobby"
@@ -727,10 +730,10 @@ function PlayerTimerBanner({ snap, isDark }: { snap: TimerSnap; isDark: boolean 
 
 function MyBoardScreen({
   tournamentId, tournamentName, username, round, totalRounds,
-  game, myColor, opponent, players, allRounds, isDark, rejoinUrl, connected, timerSnapshot,
+  game, stageLabel, myColor, opponent, players, allRounds, isDark, rejoinUrl, connected, timerSnapshot,
 }: {
   tournamentId: string; tournamentName: string; username: string;
-  round: number; totalRounds: number; game: Game; myColor: "white" | "black";
+  round: number; totalRounds: number; game: Game; stageLabel?: string; myColor: "white" | "black";
   opponent: Player | undefined; players: Player[]; allRounds: Round[]; isDark: boolean;
   rejoinUrl: string; connected: boolean; timerSnapshot: TimerSnap;
 }) {
@@ -1034,6 +1037,7 @@ function MyBoardScreen({
                 className="text-[10px] font-black uppercase tracking-[0.18em] mb-3"
                 style={{ color: isDark ? "oklch(0.50 0.10 145)" : "oklch(0.44 0.10 145)" }}
               >Your Opponent</p>
+              {stageLabel && <p className={`mb-3 text-sm font-bold ${textMain}`}>{stageLabel}</p>}
               {opponent ? (
                 <div>
                   {/* Top row: avatar + name + rating */}
@@ -1171,7 +1175,7 @@ function MyBoardScreen({
                   </div>
                   <div>
                     <p className={`text-base font-bold ${textMain}`}>Bye</p>
-                    <p className={`text-sm ${textMuted}`}>You receive a half-point bye this round</p>
+                    <p className={`text-sm ${textMuted}`}>You receive a bye this round; see the recorded score</p>
                   </div>
                 </div>
               )}
@@ -1234,7 +1238,7 @@ function MyBoardScreen({
                       className="text-sm font-semibold"
                       style={{ color: isDark ? "oklch(0.72 0.14 145)" : "oklch(0.32 0.10 145)" }}
                     >
-                      You have a bye this round — ½ point awarded automatically.
+                      You have a bye this round. Advancement or points are recorded automatically.
                     </p>
                   </div>
                 </div>
@@ -1486,6 +1490,7 @@ export default function PlayerView() {
   const { theme } = useTheme();
   const isDark = theme === "dark";
 
+  const [publishedState, setPublishedState] = useState<DirectorState | null>(null);
   const [screen, setScreen] = useState<PlayerScreen>("lobby");
   const [livePayload, setLivePayload] = useState<LivePayload | null>(null);
   const [allRounds, setAllRounds] = useState<Round[]>([]);
@@ -1505,7 +1510,7 @@ export default function PlayerView() {
   } | null>(null);
 
   const tournamentName =
-    resolveTournament(tournamentId ?? "")?.name ?? "Tournament";
+    publishedState?.tournamentName ?? resolveTournament(tournamentId ?? "")?.name ?? "Tournament";
   const rejoinUrl =
     tournamentId && username
       ? `${window.location.origin}/tournament/${tournamentId}/play?username=${encodeURIComponent(username)}`
@@ -1521,26 +1526,24 @@ export default function PlayerView() {
   }, [tournamentId]);
 
   // ── Shared live-state applier — used by both initial fetch and polling fallback ──
-  const applyLiveState = useCallback((data: {
-    status: string; currentRound: number; totalRounds: number;
-    players: Player[]; games: Game[]; rounds?: Round[];
-    tournamentName?: string;
-  }) => {
-    const { status, currentRound, totalRounds: tr, players, games, rounds: fetchedRounds } = data;
-    if (fetchedRounds?.length) setAllRounds(fetchedRounds);
-    if (tr) setTotalRounds(tr);
-    if (players?.length) setLivePlayers(players);
-    if (status === "completed" && players?.length > 0) {
-      setEndedPayload({ players, tournamentName: data.tournamentName ?? "Tournament" });
+  const applyLiveState = useCallback((data: Partial<Omit<DirectorState, "status">> & { status?: string; games?: Game[] }) => {
+    const rounds = data.rounds ?? [];
+    const snapshot = { tournamentId: tournamentId ?? "", tournamentName: "Tournament", totalRounds: 0, currentRound: 0, format: "swiss", roundMinutes: 25, status: "registration", players: [], ...data, rounds } as DirectorState;
+    setPublishedState(snapshot);
+    setAllRounds(rounds);
+    setTotalRounds(snapshot.totalRounds);
+    setLivePlayers(snapshot.players);
+    setLiveRound(snapshot.currentRound);
+    if (snapshot.status === "completed" && snapshot.players.length > 0) {
+      setEndedPayload({ players: snapshot.players, tournamentName: snapshot.tournamentName, state: snapshot });
       setScreen("tournament_complete");
       return;
     }
-    if ((status === "in_progress" || status === "paused") && currentRound > 0 && games?.length > 0) {
-      setLivePayload({ round: currentRound, games, players, allRounds: fetchedRounds ?? [] });
-      setLiveRound(currentRound);
+    if ((snapshot.status === "in_progress" || snapshot.status === "paused") && snapshot.currentRound > 0) {
+      setLivePayload({ ...snapshot, round: snapshot.currentRound, games: data.games ?? rounds.find(round => round.number === snapshot.currentRound)?.games ?? [], players: snapshot.players, allRounds: rounds });
       setScreen("my_board");
     }
-  }, []);
+  }, [tournamentId]);
 
   // Catch-up on mount: fetch live-state so reconnecting players see current state immediately
   useEffect(() => {
@@ -1551,22 +1554,21 @@ export default function PlayerView() {
       .catch(() => { /* stay on lobby */ });
   }, [tournamentId, applyLiveState]);
 
-  // Polling fallback — runs only while on the lobby screen.
-  // Catches tournament_started events missed due to SSE disconnection or mobile backgrounding.
-  // Polls every 5s; stops as soon as the screen transitions away from lobby.
-  const screenRef = useRef("lobby");
-  useEffect(() => { screenRef.current = screen; }, [screen]);
-  useEffect(() => {
+  // Restore full publication/tiebreak metadata on foreground, network recovery, and polling fallback.
+  const refreshPublishedState = useCallback(async () => {
     if (!tournamentId || tournamentId === "otb-demo-2026") return;
-    const poll = setInterval(() => {
-      if (screenRef.current !== "lobby") { clearInterval(poll); return; }
-      fetch(`/api/tournament/${encodeURIComponent(tournamentId)}/live-state`)
-        .then((r) => (r.ok ? r.json() : null))
-        .then((data) => { if (data) applyLiveState(data); })
-        .catch(() => {});
-    }, 5_000);
-    return () => clearInterval(poll);
+    try {
+      const response = await fetch(`/api/tournament/${encodeURIComponent(tournamentId)}/live-state`, { cache: "no-store" });
+      if (response.ok) applyLiveState(await response.json());
+    } catch { /* keep the last confirmed snapshot and connection badge */ }
   }, [tournamentId, applyLiveState]);
+  useEffect(() => {
+    const resume = () => { if (document.visibilityState === "visible") void refreshPublishedState(); };
+    const poll = setInterval(resume, 5_000);
+    document.addEventListener("visibilitychange", resume);
+    window.addEventListener("online", resume);
+    return () => { clearInterval(poll); document.removeEventListener("visibilitychange", resume); window.removeEventListener("online", resume); };
+  }, [refreshPublishedState]);
 
   // Persistent SSE connection with auto-reconnect — lives for the full player session
   useEffect(() => {
@@ -1605,42 +1607,9 @@ export default function PlayerView() {
       setPlayerCount((c) => (c !== null ? c + 1 : 1));
     });
 
-    es.addEventListener("tournament_started", (e: MessageEvent) => {
-      try {
-        const payload = JSON.parse(e.data) as LivePayload;
-        setLivePayload(payload);
-        setLivePlayers(payload.players);
-        setLiveRound(payload.round);
-        setScreen("my_board");
-      } catch { /* ignore */ }
-    });
-
-    // Fires when director generates the next round — works from ALL screens
-    es.addEventListener("round_started", (e: MessageEvent) => {
-      try {
-        const payload = JSON.parse(e.data) as LivePayload;
-        setNewRoundFlashLabel(`Round ${payload.round} starting…`);
-        setScreen("new_round_flash");
-        setTimeout(() => {
-          setLivePayload(payload);
-          setLivePlayers(payload.players);
-          setLiveRound(payload.round);
-          setScreen("my_board");
-        }, 1800);
-      } catch { /* ignore */ }
-    });
-
-    // Fires whenever director enters a result (~1.5s after state save)
-    es.addEventListener("standings_updated", (e: MessageEvent) => {
-      try {
-        const data = JSON.parse(e.data) as StandingsPayload;
-        if (data.players?.length) {
-          setLivePlayers(data.players);
-          // Keep livePayload.players in sync so the board tab shows updated data
-          setLivePayload((prev) => prev ? { ...prev, players: data.players } : prev);
-        }
-      } catch { /* ignore */ }
-    });
+    es.addEventListener("tournament_started", () => { void refreshPublishedState(); });
+    es.addEventListener("round_started", () => { void refreshPublishedState(); });
+    es.addEventListener("standings_updated", () => { void refreshPublishedState(); });
 
     es.addEventListener("timer_update", (e: MessageEvent) => {
       try {
@@ -1649,15 +1618,7 @@ export default function PlayerView() {
       } catch { /* ignore */ }
     });
 
-    es.addEventListener("tournament_ended", (e: MessageEvent) => {
-      try {
-        const payload = JSON.parse(e.data) as TournamentEndedPayload;
-        setEndedPayload(payload);
-        setScreen("tournament_complete");
-        // Redirect to the shared final standings page after a brief transition
-        setTimeout(() => navigate(`/tournament/${tournamentId}/results`), 1500);
-      } catch { /* ignore */ }
-    });
+    es.addEventListener("tournament_ended", () => { void refreshPublishedState(); });
 
       return es;
     }
@@ -1668,7 +1629,7 @@ export default function PlayerView() {
       if (retryTimer) clearTimeout(retryTimer);
       es?.close();
     };
-  }, [tournamentId, navigate, applyLiveState]);
+  }, [tournamentId, navigate, applyLiveState, refreshPublishedState]);
 
   // ── Guard ─────────────────────────────────────────────────────────────────
   if (!tournamentId || !username) {
@@ -1682,6 +1643,13 @@ export default function PlayerView() {
     );
   }
 
+  const me = publishedState?.players.find(player => player.username?.toLowerCase() === username.toLowerCase());
+  const swissComplete = publishedState && publishedState.currentRound >= (publishedState.swissRounds ?? publishedState.totalRounds) && publishedState.rounds.filter(round => round.number <= (publishedState.swissRounds ?? publishedState.totalRounds)).every(round => round.games.every(game => game.result !== "*"));
+  const next = publishedState?.format === "swiss_elim" && me && (swissComplete || me.withdrawn || publishedState.elimPhase === "elimination") ? getLargeEventPlayerStatus(publishedState, me) : null;
+  if (next && screen !== "tournament_complete" && !["assigned", "third_place"].includes(next.kind)) {
+    return <main className={`min-h-screen p-6 ${isDark ? "bg-[#0d1f12] text-white" : "bg-white text-[#12372A]"}`}><ConnectionBadge connected={connected} isDark={isDark} /><h1 className="mt-6 text-xl font-bold">{next.title}</h1><p className="mt-3 leading-relaxed">{next.description}</p>{next.kind !== "outside_cut" && <p className="mt-3 text-sm">Swiss finish #{next.swissRank}{next.cutoff ? ` · Top ${next.cutoff} advance` : ""}</p>}{next.game && <p className="mt-3 text-sm">{publishedState?.players.find(player => player.id === next.game!.whiteId)?.name ?? next.game.whiteId} vs {publishedState?.players.find(player => player.id === next.game!.blackId)?.name ?? next.game.blackId}{next.game.result === "½-½" ? " · Recorded draw ½–½" : ""}</p>}<Link className="mt-5 inline-flex min-h-11 items-center rounded-xl bg-[#436850] px-4 font-semibold text-white" href={`/tournament/${tournamentId}`}>View bracket</Link><button onClick={() => { void refreshPublishedState(); }} className="ml-3 mt-5 min-h-11 rounded-xl border px-4">Refresh state</button><p className="mt-5 text-sm">Qualification ranking: {SWISS_QUALIFICATION_ORDER}</p></main>;
+  }
+
   // ── Screens ───────────────────────────────────────────────────────────────
   if (screen === "tournament_complete" && endedPayload) {
     return (
@@ -1691,6 +1659,7 @@ export default function PlayerView() {
         username={username}
         playerDisplayName={playerDisplayName}
         players={endedPayload.players}
+        state={endedPayload.state}
         isDark={isDark}
         clubId={resolveTournament(tournamentId ?? "")?.clubId}
         clubName={resolveTournament(tournamentId ?? "")?.clubName}
@@ -1769,6 +1738,9 @@ export default function PlayerView() {
         </div>
       );
     }
+    if (!boardInfo.opponent && boardInfo.game.whiteId !== "BYE" && boardInfo.game.blackId !== "BYE") {
+      return <main className={`min-h-screen p-6 ${isDark ? "bg-[#0d1f12] text-white" : "bg-white text-[#12372A]"}`}><h1 className="text-xl font-bold">Awaiting assignment</h1><p className="mt-3">The next opponent is not assigned yet. This is not a bye.</p><Link href={`/tournament/${tournamentId}`} className="mt-4 inline-block underline">View bracket</Link></main>;
+    }
     return (
       <MyBoardScreen
         tournamentId={tournamentId}
@@ -1777,6 +1749,7 @@ export default function PlayerView() {
         round={livePayload.round}
         totalRounds={totalRounds}
         game={boardInfo.game}
+        stageLabel={next?.title}
         myColor={boardInfo.myColor}
         opponent={boardInfo.opponent}
         players={livePlayers.length > 0 ? livePlayers : livePayload.players}

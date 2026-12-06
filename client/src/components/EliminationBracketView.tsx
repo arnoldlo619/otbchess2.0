@@ -1,3 +1,5 @@
+import { getBracketDisplayRounds } from "@/lib/bracketDisplay";
+import { TiebreakResolutionControl, type ResolveTiebreak } from "@/components/TiebreakResolutionControl";
 /**
  * OTB Chess — Elimination Bracket View (Director)
  *
@@ -13,7 +15,7 @@
 
 import React, { useMemo, useRef, useEffect, useState } from "react";
 import { Trophy, Crown, Zap, CheckCircle2 } from "lucide-react";
-import { elimRoundLabel } from "@/lib/swiss";
+import { elimRoundLabel, getAdvancingPlayerId, isEliminationGameResolved } from "@/lib/swiss";
 import type { Round, Player, Game, Result } from "@/lib/tournamentData";
 import { MobileBracketCarousel } from "./MobileBracketCarousel";
 
@@ -29,6 +31,7 @@ interface EliminationBracketViewProps {
   isDark: boolean;
   myPlayerId?: string;
   onEnterResult: (gameId: string, result: Result) => void;
+  onResolveTiebreak?: ResolveTiebreak;
   onAdvanceRound: () => void;
   onCompleteTournament: () => void;
   elimStartRound: number;
@@ -47,12 +50,9 @@ function getSeed(playerId: string, elimPlayers: Player[]): number | null {
   return idx >= 0 ? idx + 1 : null;
 }
 
-function resultWinner(game: Game): "white" | "black" | "bye" | null {
-  if (game.whiteId === "BYE") return "black";
-  if (game.blackId === "BYE") return "white";
-  if (game.result === "1-0") return "white";
-  if (game.result === "0-1") return "black";
-  return null;
+function resultWinner(game: Game): "white" | "black" | null {
+  const id = getAdvancingPlayerId(game);
+  return id === game.whiteId ? "white" : id === game.blackId ? "black" : null;
 }
 
 function seedBadgeClass(seed: number | null, isDark: boolean): string {
@@ -79,9 +79,10 @@ interface MatchCardProps {
   isCurrentRound: boolean;
   myPlayerId?: string;
   onEnterResult?: (gameId: string, result: Result) => void;
+  onResolveTiebreak?: ResolveTiebreak;
 }
 
-function MatchCard({ game, players, elimPlayers, isDark, isCurrentRound, myPlayerId, onEnterResult }: MatchCardProps) {
+function MatchCard({ game, players, elimPlayers, isDark, isCurrentRound, myPlayerId, onEnterResult, onResolveTiebreak }: MatchCardProps) {
   const isBye = game.whiteId === "BYE" || game.blackId === "BYE";
   const isPending = game.result === "*";
   const winner = resultWinner(game);
@@ -260,6 +261,7 @@ function MatchCard({ game, players, elimPlayers, isDark, isCurrentRound, myPlaye
         isByeRow={game.blackId === "BYE"}
         side="black"
       />
+      <TiebreakResolutionControl game={game} players={players} isDark={isDark} onResolve={isCurrentRound ? onResolveTiebreak : undefined} />
       {/* Result entry buttons */}
       {isCurrentRound && isPending && onEnterResult && !isBye && (
         <div className={`flex gap-1 px-2 pb-2 pt-1 border-t ${divider}`}>
@@ -422,6 +424,7 @@ function RoundColumn({
   isDark,
   myPlayerId,
   onEnterResult,
+  onResolveTiebreak,
   verticalOffset,
 }: {
   round: Round;
@@ -434,10 +437,11 @@ function RoundColumn({
   isDark: boolean;
   myPlayerId?: string;
   onEnterResult?: (gameId: string, result: Result) => void;
+  onResolveTiebreak?: ResolveTiebreak;
   verticalOffset: number;
 }) {
   const isActive = round.number === currentRound;
-  const allDone = round.games.every((g) => g.result !== "*");
+  const allDone = round.games.every((g) => isEliminationGameResolved(g));
 
   return (
     <div className="flex flex-col flex-shrink-0" style={{ width: COL_W }}>
@@ -492,6 +496,7 @@ function RoundColumn({
             isCurrentRound={isActive}
             myPlayerId={myPlayerId}
             onEnterResult={onEnterResult}
+            onResolveTiebreak={onResolveTiebreak}
           />
         ))}
       </div>
@@ -564,7 +569,7 @@ function ChampionCard({
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 export function EliminationBracketView({
-  rounds,
+  rounds: inputRounds,
   players,
   elimPlayers,
   currentRound,
@@ -572,11 +577,13 @@ export function EliminationBracketView({
   isDark,
   myPlayerId,
   onEnterResult,
+  onResolveTiebreak,
   onAdvanceRound,
   onCompleteTournament,
   elimStartRound,
   totalElimRounds,
 }: EliminationBracketViewProps) {
+  const rounds = getBracketDisplayRounds(inputRounds);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -628,9 +635,9 @@ export function EliminationBracketView({
   const mainGamesInFinalRound = finalRound?.games.filter((g) => !g.isThirdPlace).length ?? 0;
   const isLastRound = currentRound === expectedFinalRoundNum && mainGamesInFinalRound === 1;
   // isTournamentOver: championship game has result AND 3rd-place game (if present) has result
-  const championshipDone = finalGame !== undefined && finalGame.result !== "*";
-  const thirdPlaceDone = thirdPlaceGame === undefined || thirdPlaceGame.result !== "*";
-  const isTournamentOver = isLastRound && championshipDone && thirdPlaceDone;
+  const championshipDone = finalGame !== undefined && isEliminationGameResolved(finalGame);
+  const thirdPlaceDone = thirdPlaceGame === undefined || isEliminationGameResolved(thirdPlaceGame);
+  const isTournamentOver = isLastRound && championshipDone && thirdPlaceDone && rounds.every(round => round.games.every(isEliminationGameResolved));
 
   const T = {
     advanceBtn: isDark
@@ -664,8 +671,10 @@ export function EliminationBracketView({
         allResultsIn={allResultsIn}
         isDark={isDark}
         elimStartRound={elimStartRound}
+        totalElimRounds={totalElimRounds}
         myPlayerId={myPlayerId}
         onEnterResult={onEnterResult}
+            onResolveTiebreak={onResolveTiebreak}
         onAdvanceRound={onAdvanceRound}
         onCompleteTournament={onCompleteTournament}
       />
@@ -716,6 +725,7 @@ export function EliminationBracketView({
                     isDark={isDark}
                     myPlayerId={myPlayerId}
                     onEnterResult={onEnterResult}
+            onResolveTiebreak={onResolveTiebreak}
                     verticalOffset={colOffset(mainGames.length)}
                   />
                 </div>
@@ -774,7 +784,7 @@ export function EliminationBracketView({
                 Live
               </span>
             )}
-            {thirdPlaceGame.result !== "*" && (
+            {isEliminationGameResolved(thirdPlaceGame) && (
               <span className={`flex items-center gap-1 text-[9px] font-bold px-1.5 py-0.5 rounded-full ${
                 isDark ? "bg-emerald-500/15 text-emerald-400" : "bg-emerald-50 text-emerald-600"
               }`}>
@@ -792,6 +802,7 @@ export function EliminationBracketView({
               isCurrentRound={currentRound === finalRound?.number}
               myPlayerId={myPlayerId}
               onEnterResult={onEnterResult}
+            onResolveTiebreak={onResolveTiebreak}
             />
           </div>
           <p className={`text-[10px] mt-2 ${isDark ? "text-white/30" : "text-[#436850]"}`}>

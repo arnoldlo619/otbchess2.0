@@ -21,6 +21,8 @@ import {Trophy, ArrowLeft, Share2, Instagram, LayoutGrid} from "lucide-react";
 import { InstagramCarouselModal } from "@/components/InstagramCarouselModal";
 import { useTheme } from "@/contexts/ThemeContext";
 import { computeStandings, type StandingRow } from "@/lib/swiss";
+import { getLargeEventOfficialResults, getOfficialTournamentStandings, getSwissQualificationStandings, type LargeEventOfficialResults } from "@/lib/largeEvent";
+import type { DirectorState } from "@/lib/directorState";
 import type { Player, Round } from "@/lib/tournamentData";
 import { calculateQuadStandings, type QuadSection, type QuadSettings, type QuadStanding } from "@/lib/quads";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
@@ -55,179 +57,6 @@ function rankColor(rank: number, isDark: boolean): string {
   if (rank === 2) return isDark ? "text-[#436850]/70" : "text-[#436850]";
   if (rank === 3) return "text-orange-400";
   return isDark ? "text-white/40" : "text-[#436850]";
-}
-
-// ─── Elim bracket placement ──────────────────────────────────────────────────
-
-/**
- * Derive final placement from elimination bracket rounds.
- * Returns a Map<playerId, rank> for all players who participated in the bracket.
- *
- * Logic:
- *   - Walk rounds from the last (final) backwards.
- *   - The final round has 1 game: winner = 1st, loser = 2nd.
- *   - The semi-final round losers = 3rd/4th (tie-broken by Swiss standings).
- *   - Quarter-final losers = 5th–8th, etc.
- *   - Within each "tier" of losers, sub-sort by their Swiss standings rank.
- */
-function computeElimPlacements(
-  elimRounds: Round[],
-  swissStandings: StandingRow[],
-): Map<string, number> {
-  const placements = new Map<string, number>();
-  if (elimRounds.length === 0) return placements;
-
-  // Build a Swiss rank lookup: playerId → rank (1-indexed)
-  const swissRankMap = new Map<string, number>();
-  swissStandings.forEach((row) => {
-    swissRankMap.set(row.player.id, row.rank);
-  });
-
-  // Sort elim rounds by round number descending (final first)
-  const sorted = [...elimRounds].sort((a, b) => b.number - a.number);
-
-  let currentRank = 1;
-
-  for (let i = 0; i < sorted.length; i++) {
-    const round = sorted[i];
-
-    if (i === 0) {
-      // Final round: may contain the championship game AND a 3rd-place consolation game
-      const championshipGame = round.games.find(
-        (g) => !g.isThirdPlace && g.result !== "*" && g.whiteId !== "BYE" && g.blackId !== "BYE"
-      );
-      const thirdPlaceGame = round.games.find(
-        (g) => g.isThirdPlace && g.result !== "*" && g.whiteId !== "BYE" && g.blackId !== "BYE"
-      );
-
-      if (championshipGame) {
-        const winnerId = championshipGame.result === "1-0" ? championshipGame.whiteId : championshipGame.blackId;
-        const loserId = championshipGame.result === "1-0" ? championshipGame.blackId : championshipGame.whiteId;
-        placements.set(winnerId, 1); // Champion
-        placements.set(loserId, 2); // Finalist
-        currentRank = 3;
-      }
-
-      if (thirdPlaceGame) {
-        // 3rd-place match result definitively determines 3rd and 4th
-        const thirdId = thirdPlaceGame.result === "1-0" ? thirdPlaceGame.whiteId : thirdPlaceGame.blackId;
-        const fourthId = thirdPlaceGame.result === "1-0" ? thirdPlaceGame.blackId : thirdPlaceGame.whiteId;
-        placements.set(thirdId, 3);
-        placements.set(fourthId, 4);
-        currentRank = 5;
-      }
-    } else {
-      // Earlier rounds — losers share a tier (skip 3rd-place game if somehow present)
-      const completedGames = round.games.filter(
-        (g) => !g.isThirdPlace && g.result !== "*" && g.whiteId !== "BYE" && g.blackId !== "BYE"
-      );
-      const losers: string[] = [];
-      for (const game of completedGames) {
-        const loserId = game.result === "1-0" ? game.blackId : game.whiteId;
-        // Only add if not already placed
-        if (!placements.has(loserId)) {
-          losers.push(loserId);
-        }
-      }
-
-      // Sub-sort losers by their Swiss standings rank (lower rank = better)
-      losers.sort((a, b) => (swissRankMap.get(a) ?? 999) - (swissRankMap.get(b) ?? 999));
-
-      for (const loserId of losers) {
-        placements.set(loserId, currentRank);
-        currentRank++;
-      }
-    }
-  }
-
-  return placements;
-}
-
-/**
- * Build the final rows for a swiss_elim tournament.
- * Top section: players ranked by their elim bracket placement.
- * Bottom section: players eliminated in Swiss, ranked by Swiss tiebreaks.
- */
-function buildSwissElimRows(
-  allPlayers: Player[],
-  allRounds: Round[],
-  swissRounds: number,
-): StandingRow[] {
-  // Compute Swiss-only standings (for tiebreaking and for non-bracket players)
-  const swissRoundsOnly = allRounds.filter((r) => r.number <= swissRounds);
-  const swissStandings = computeStandings(allPlayers, swissRoundsOnly);
-
-  // Get elim rounds
-  const elimRounds = allRounds.filter(
-    (r) => r.number > swissRounds && r.status === "completed"
-  );
-
-  // Compute elim placements
-  const elimPlacements = computeElimPlacements(elimRounds, swissStandings);
-
-  // Build a player lookup
-  const playerMap = new Map<string, Player>();
-  allPlayers.forEach((p) => playerMap.set(p.id, p));
-
-  // Build a Swiss standings lookup for tiebreak data
-  const swissRowMap = new Map<string, StandingRow>();
-  swissStandings.forEach((row) => swissRowMap.set(row.player.id, row));
-
-  // Compute full-tournament standings (all rounds) for W/D/L counts
-  const fullStandings = computeStandings(allPlayers, allRounds.filter((r) => r.status === "completed"));
-  const fullRowMap = new Map<string, StandingRow>();
-  fullStandings.forEach((row) => fullRowMap.set(row.player.id, row));
-
-  // Section 1: Bracket players, sorted by elim placement
-  const bracketEntries = Array.from(elimPlacements.entries())
-    .sort((a, b) => a[1] - b[1]);
-
-  // Section 2: Non-bracket players, sorted by Swiss standings
-  const bracketPlayerIds = new Set(elimPlacements.keys());
-  // Also include players who were IN the bracket but didn't have a completed game
-  // (e.g. first-round bye in bracket — unlikely but safe)
-  const nonBracketRows = swissStandings.filter(
-    (row) => !bracketPlayerIds.has(row.player.id)
-  );
-
-  // Build final rows
-  const result: StandingRow[] = [];
-  let rank = 1;
-
-  for (const [playerId] of bracketEntries) {
-    const swissRow = swissRowMap.get(playerId);
-    const fullRow = fullRowMap.get(playerId);
-    const player = playerMap.get(playerId);
-    if (!player) continue;
-
-    result.push({
-      player,
-      rank,
-      // Use full tournament points for display
-      points: fullRow?.points ?? swissRow?.points ?? 0,
-      buchholz: swissRow?.buchholz ?? 0,
-      buchholzCut1: swissRow?.buchholzCut1 ?? 0,
-      sonnebornBerger: swissRow?.sonnebornBerger ?? 0,
-      wins: fullRow?.wins ?? swissRow?.wins ?? 0,
-      draws: fullRow?.draws ?? swissRow?.draws ?? 0,
-      losses: fullRow?.losses ?? swissRow?.losses ?? 0,
-      matchW: 0,
-      matchD: 0,
-      matchL: 0,
-    });
-    rank++;
-  }
-
-  // Non-bracket players continue the ranking
-  for (const swissRow of nonBracketRows) {
-    result.push({
-      ...swissRow,
-      rank,
-    });
-    rank++;
-  }
-
-  return result;
 }
 
 // ─── Tiebreak cell ────────────────────────────────────────────────────────────
@@ -495,6 +324,8 @@ export default function FinalStandings() {
 
   const [meta, setMeta] = useState<TournamentMeta | null>(null);
   const [rows, setRows] = useState<StandingRow[]>([]);
+  const [qualificationRows, setQualificationRows] = useState<StandingRow[]>([]);
+  const [officialStatus, setOfficialStatus] = useState<LargeEventOfficialResults | null>(null);
   const [quadFinalSections, setQuadFinalSections] = useState<QuadFinalSection[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -528,6 +359,10 @@ export default function FinalStandings() {
         elimCutoff?: number;
         quadSections?: QuadSection[];
         quadSettings?: QuadSettings;
+        elimPhase?: DirectorState["elimPhase"];
+        elimPlayers?: Player[];
+        bracketPublication?: DirectorState["bracketPublication"];
+        officialResults?: DirectorState["officialResults"];
       };
 
       const players: Player[] = Array.isArray(data.players) ? data.players : [];
@@ -535,7 +370,7 @@ export default function FinalStandings() {
       const completedRounds = rounds.filter((r) => r.status === "completed");
 
       // For swiss_elim, use bracket-based placement ranking
-      const isSwissElim = data.format === "swiss_elim" && (data.swissRounds ?? 0) > 0;
+      const isSwissElim = data.format === "swiss_elim";
       let standings: StandingRow[];
 
       if (data.format === "quads" && Array.isArray(data.quadSections) && data.quadSections.length > 0) {
@@ -560,7 +395,11 @@ export default function FinalStandings() {
         standings = [];
       } else if (isSwissElim) {
         setQuadFinalSections([]);
-        standings = buildSwissElimRows(players, rounds, data.swissRounds!);
+        const resultState = { ...data, tournamentId: id, tournamentName: data.tournamentName ?? "Tournament", players, rounds, format: "swiss_elim", totalRounds: data.totalRounds ?? rounds.length, currentRound: Math.max(0, ...rounds.map(round => round.number)), status: data.status ?? "completed", roundMinutes: 25 } as DirectorState;
+        const official: LargeEventOfficialResults = !data.swissRounds ? { status: "review_required", placements: [], reason: "Legacy Swiss qualification boundaries are ambiguous. Director review is required." } : data.officialResults ?? getLargeEventOfficialResults(resultState);
+        setOfficialStatus(official);
+        setQualificationRows(getSwissQualificationStandings(resultState));
+        standings = official.status === "resolved" ? getOfficialTournamentStandings(resultState) : [];
       } else {
         setQuadFinalSections([]);
         standings = computeStandings(players, completedRounds);
@@ -630,12 +469,16 @@ export default function FinalStandings() {
     );
   }
 
+  if (!loading && meta?.format === "swiss_elim" && officialStatus?.status !== "resolved") {
+    return <main className={`min-h-screen p-6 ${bg}`}><h1 className={`text-xl font-bold ${textMain}`}>Official results pending</h1><p role="status" className={`mt-3 ${textMuted}`}>{officialStatus?.reason ?? "Director review is required before publishing official results."}</p><Link className="mt-4 inline-block text-[#436850] underline" href={`/tournament/${id}`}>View bracket and qualification history</Link></main>;
+  }
+
   if (!loading && meta?.format === "quads") {
     return <QuadsFinalResults id={id} meta={meta} sections={quadFinalSections} isDark={isDark} />;
   }
 
   // ── Podium top-3 ────────────────────────────────────────────────────────────
-  const top3 = rows.slice(0, 3);
+  const top3 = isSwissElim ? rows.filter(row => officialStatus?.placements.some(placement => placement.playerId === row.player.id && placement.place <= 3)) : rows.slice(0, 3);
 
   // ── Determine bracket cutoff for visual divider in table ────────────────────
   const bracketSize = meta?.elimCutoff ?? 0;
@@ -988,7 +831,8 @@ export default function FinalStandings() {
               </div>
             </div>
 
-            {/* ── Footer CTAs ───────────────────────────────────────────────── */}
+            {isSwissElim && qualificationRows.length > 0 && <section className="mx-auto w-full max-w-5xl px-4 py-6"><details className={`rounded-xl border p-4 ${border}`}><summary className={`cursor-pointer font-bold ${textMain}`}>Swiss qualification history</summary><p className={`mt-2 text-sm ${textMuted}`}>Points → Buchholz → Buchholz Cut 1 → Sonneborn–Berger → effective rating</p>{qualificationRows.map(row => <p key={row.player.id} className={`mt-2 text-sm ${textMain}`}>#{row.rank} {row.player.name} · {row.points} pts{row.player.withdrawn ? " · Withdrawn" : ""}</p>)}</details></section>}
+      {/* ── Footer CTAs ───────────────────────────────────────────────── */}
             <div className="flex flex-col sm:flex-row gap-3 pb-8">
               <Link
                 href={`/tournament/${id}`}

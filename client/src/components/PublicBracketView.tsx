@@ -1,3 +1,5 @@
+import { getBracketDisplayRounds } from "@/lib/bracketDisplay";
+import { TiebreakResolutionControl } from "@/components/TiebreakResolutionControl";
 /**
  * PublicBracketView — Read-only spectator-facing elimination bracket tree
  *
@@ -14,7 +16,7 @@
 import { useMemo } from "react";
 import { Trophy, Crown, Clock } from "lucide-react";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
-import { elimRoundLabel } from "@/lib/swiss";
+import { elimRoundLabel, getAdvancingPlayerId, isEliminationGameResolved } from "@/lib/swiss";
 import type { Player, Round, Game } from "@/lib/tournamentData";
 import { MobileBracketCarousel } from "./MobileBracketCarousel";
 
@@ -26,6 +28,7 @@ interface PublicBracketViewProps {
   elimPlayers?: Player[];
   currentRound: number;
   elimStartRound?: number;
+  totalElimRounds?: number;
   isAwaitingCutoff?: boolean;
   format?: string;
   isDark: boolean;
@@ -43,11 +46,8 @@ function getSeedIndex(id: string, elimPlayers: Player[]): number {
 }
 
 function resultWinner(game: Game): "white" | "black" | null {
-  if (game.whiteId === "BYE") return "black";
-  if (game.blackId === "BYE") return "white";
-  if (game.result === "1-0") return "white";
-  if (game.result === "0-1") return "black";
-  return null;
+  const id = getAdvancingPlayerId(game);
+  return id === game.whiteId ? "white" : id === game.blackId ? "black" : null;
 }
 
 function seedBadgeClass(seed: number | null, isDark: boolean): string {
@@ -212,6 +212,7 @@ function MatchCard({
         isByeRow={game.blackId === "BYE"}
         isDark={isDark}
       />
+      <TiebreakResolutionControl game={game} players={players} isDark={isDark} />
     </div>
   );
 }
@@ -411,13 +412,14 @@ export function PublicBracketView({
   elimPlayers = [],
   currentRound,
   elimStartRound = 1,
+  totalElimRounds,
   isAwaitingCutoff = false,
   format,
   isDark,
   myPlayerId,
 }: PublicBracketViewProps) {
   const elimRounds = useMemo(
-    () => rounds.filter((r) => r.number >= elimStartRound),
+    () => getBracketDisplayRounds(rounds.filter((r) => r.number >= elimStartRound)),
     [rounds, elimStartRound]
   );
 
@@ -447,7 +449,7 @@ export function PublicBracketView({
             Swiss Phase Complete
           </p>
           <p className={`text-sm mt-1 ${isDark ? "text-white/40" : "text-[#436850]"}`}>
-            The director is generating the elimination bracket.
+            Awaiting bracket. The director is reviewing the qualifying field before publication.
           </p>
         </div>
         <div className="flex items-center gap-1.5">
@@ -499,8 +501,10 @@ export function PublicBracketView({
   }
 
   const finalRound = elimRounds[elimRounds.length - 1];
-  const finalGame = finalRound?.games[0];
+  const expectedRounds = totalElimRounds ?? Math.ceil(Math.log2(Math.max(2, seededPlayers.length)));
+  const finalGame = finalRound?.number === elimStartRound + expectedRounds - 1 ? finalRound.games.find(game => !game.isThirdPlace) : undefined;
 
+  const allKnockoutResolved = elimRounds.every(round => round.games.every(isEliminationGameResolved));
   return (
     <div className="flex flex-col gap-4">
       {/* ── Mobile carousel (hidden on md+) ── */}
@@ -513,6 +517,7 @@ export function PublicBracketView({
           allResultsIn={false}
           isDark={isDark}
           elimStartRound={elimStartRound}
+          totalElimRounds={totalElimRounds}
           myPlayerId={myPlayerId}
         />
       </div>
@@ -549,7 +554,7 @@ export function PublicBracketView({
               <div key={round.number} className="flex items-start">
                 <RoundColumn
                   roundNumber={round.number}
-                  games={round.games}
+                  games={round.games.filter(game => !game.isThirdPlace)}
                   players={players}
                   elimPlayers={seededPlayers}
                   currentRound={currentRound}
@@ -560,8 +565,8 @@ export function PublicBracketView({
                 {!isLast && nextRound && (
                   <div style={{ marginTop: 28 }}>
                     <BracketConnector
-                      matchCount={round.games.length}
-                      nextCount={nextRound.games.length}
+                      matchCount={round.games.filter(game => !game.isThirdPlace).length}
+                      nextCount={nextRound.games.filter(game => !game.isThirdPlace).length}
                       isDark={isDark}
                     />
                   </div>
@@ -584,7 +589,7 @@ export function PublicBracketView({
           {/* Champion card */}
           <div style={{ marginTop: 28 + colOffset(1) }}>
             <ChampionCard
-              game={finalGame}
+              game={allKnockoutResolved ? finalGame : undefined}
               players={players}
               elimPlayers={seededPlayers}
               isDark={isDark}
@@ -593,9 +598,10 @@ export function PublicBracketView({
         </div>
       </div>
 
+      {finalRound?.games.filter(game => game.isThirdPlace).map(game => <section key={game.id} aria-label="Third-place game"><h4 className={`mb-2 text-sm font-bold ${isDark ? "text-white" : "text-[#12372A]"}`}>Third-place game</h4><MatchCard game={game} players={players} elimPlayers={seededPlayers} isCurrentRound={finalRound.number === currentRound} isDark={isDark} /></section>)}
       {/* Champion banner — shown when the final is complete */}
       {(() => {
-        if (!finalGame) return null;
+        if (!finalGame || !allKnockoutResolved) return null;
         const champion = resultWinner(finalGame);
         if (!champion) return null;
         const championId = champion === "white" ? finalGame.whiteId : finalGame.blackId;

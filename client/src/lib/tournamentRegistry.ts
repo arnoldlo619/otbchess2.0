@@ -16,6 +16,8 @@ export interface TournamentConfig {
   description: string;
   format: "swiss" | "doubleswiss" | "roundrobin" | "elimination" | "swiss_elim" | "quads";
   rounds: number;
+  /** Authoritative Large Event qualification count in reviewed configurations. */
+  swissPhaseRounds?: number;
   /** For swiss_elim: number of Swiss rounds before elimination cutoff. */
   swissRounds?: number;
   /** For swiss_elim: number of players to advance to elimination bracket. */
@@ -92,6 +94,10 @@ const DIRECTOR_SESSION_KEY = "otb-director-sessions-v1";
  * source was intentionally stored by a future advanced workflow.
  */
 export function normalizeTournamentConfig(config: TournamentConfig): TournamentConfig {
+  if (config.format === "swiss_elim" && Number.isInteger(config.swissPhaseRounds) && (config.swissPhaseRounds ?? 0) > 0) {
+    return { ...config, rounds: config.swissPhaseRounds!, swissRounds: config.swissPhaseRounds };
+  }
+  // Legacy conflicting counts are retained for explicit director review, not guessed.
   if (config.format !== "quads") return config;
   const ratingType = config.ratingType === "blitz" ? "blitz" : "rapid";
   return {

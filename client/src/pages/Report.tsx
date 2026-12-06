@@ -18,6 +18,7 @@ import { toast } from "sonner";
 import { useTheme } from "@/contexts/ThemeContext";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { loadTournamentState } from "@/lib/directorState";
+import { getOfficialTournamentStandings } from "@/lib/largeEvent";
 import { getTournamentConfig } from "@/lib/tournamentRegistry";
 import { SpinBorderButton } from "@/components/ui/spin-border-button";
 import { computeAllPerformances, computeQuadSectionPerformances, type PlayerPerformance, type QuadSectionPerformances } from "@/lib/performanceStats";
@@ -838,7 +839,7 @@ export default function ReportPage() {
       .catch(() => {});
   }, [isBracketParent, bracketGroupId]);
 
-    const performances = computeAllPerformances(players, rounds);
+  const performances = computeAllPerformances(players, rounds, isDemo ? undefined : rawState ?? undefined);
 
   // ── Quads section-filtering ─────────────────────────────────────────────────
   const urlSearch = useSearch();
@@ -1546,6 +1547,7 @@ export default function ReportPage() {
         {activeTab === "crosstable" && (
           <div role="tabpanel" id="tabpanel-crosstable" aria-labelledby="tab-crosstable">
           <CrossTable
+            standings={!isDemo && rawState?.format === "swiss_elim" ? getOfficialTournamentStandings(rawState) : undefined}
             players={isQuads && activeSection !== "all"
               ? players.filter(p => quadSections.find(s => s.id === activeSection)?.playerIds.includes(p.id))
               : players

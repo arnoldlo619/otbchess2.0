@@ -10,6 +10,7 @@
  *   - Round progress tracker
  */
 
+import { flushSync } from "react-dom";
 import { lazy, Suspense, useState, useCallback, useEffect, useRef, useMemo } from "react";
 import { fireTournamentConfetti } from "@/lib/confetti";
 import { QRModal } from "@/components/QRModal";
@@ -20,12 +21,13 @@ import { useParams, useLocation } from "wouter";
 import { MinimalTournamentNav } from "@/components/MinimalTournamentNav";
 import { toast } from "sonner";
 import { useTheme } from "@/contexts/ThemeContext";
-import { getPreviousRoundCorrectionEligibility, useDirectorState } from "@/lib/directorState";
+import { getPreviousRoundCorrectionEligibility, useDirectorState, type DirectorState } from "@/lib/directorState";
 import { calculateQuadStandings, DEFAULT_QUAD_SETTINGS, getQuadSectionPlan, getSectionWinners, type QuadSection } from "@/lib/quads";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
 import { PlayerHoverCard } from "@/components/PlayerProfileCard";
 import { getStandings, FLAG_EMOJI, type Result } from "@/lib/tournamentData";
-import { suggestElimCutoff, computeStandings } from "@/lib/swiss";
+import { getLargeEventOfficialResults, getLargeEventReviewReason, getOfficialTournamentStandings, getSwissQualificationStandings } from "@/lib/largeEvent";
+import { TiebreakResolutionControl } from "@/components/TiebreakResolutionControl";
 import { getTournamentConfig, hasDirectorSession, updateTournamentConfig } from "@/lib/tournamentRegistry";
 import { encodeMetaParam } from "@/lib/base64";
 import { useAuthContext } from "@/context/AuthContext";
@@ -38,7 +40,6 @@ import { getPlayerCountError, getTournamentFormatLabel } from "@/lib/formatRegis
 import { getTournamentStatusDisplay } from "@/lib/tournamentUtils";
 import { useClubAvatar } from "@/hooks/useClubAvatar";
 import { recordTournamentCompleted } from "@/lib/clubFeedRegistry";
-import { CutoffOverrideModal } from "@/components/CutoffOverrideModal";
 import { TiebreakTooltip } from "@/components/TiebreakTooltip";
 import {type StylePairingPlayer} from "@/lib/styleAwarePairings";
 import { PairingSwapModal } from "@/components/PairingSwapModal";
@@ -2308,9 +2309,9 @@ export default function Director() {
     enterResult,
     correctPreviousRound,
     generateNextRound,
-    generateNextRoundWithCutoff,
+    publishBracket,
+    resolveTiebreak,
     advanceToElimination: _advanceToElimination,
-    resetElimination,
     togglePause,
     resetTournament,
     swapQuadPlayers,
@@ -2318,12 +2319,14 @@ export default function Director() {
     completeTournament,
     updateSettings,
     flushStateToServer,
+    adoptServerState,
+    commitTournamentCompletion,
     isSwissElimCutoff: _isSwissElimCutoff,
     isSwissElimSwissPhaseComplete,
     isElimBracketComplete,
     loadMockQuadsState,
   } = useDirectorState(tournamentId, resultActor);
-  const [, setFinalizationStatus] = useState<"idle" | "pending" | "success" | "error">("idle");
+  const [finalizationStatus, setFinalizationStatus] = useState<"idle" | "pending" | "success" | "error">("idle");
   const devQuadsScenarioLoadedRef = useRef(false);
   const quadStartPlan = state.format === "quads" ? getQuadSectionPlan(state.players.length) : null;
 
@@ -2364,14 +2367,30 @@ export default function Director() {
     }
     setFinalizationStatus("pending");
     try {
-      await apiFetch(`/api/tournament/${encodeURIComponent(tournamentId)}/end`, {
+      const current = stateRef.current;
+      if (current.format === "swiss_elim") {
+        const official = current.officialResults ?? getLargeEventOfficialResults(current);
+        if (official.status !== "resolved") {
+          setFinalizationStatus("error");
+          toast.error(official.reason ?? "Resolve all knockout games before publishing official results.");
+          return false;
+        }
+        const confirmed = await commitTournamentCompletion(current);
+        setFinalizationStatus(confirmed ? "success" : "error");
+        return confirmed;
+      }
+      const version = await apiFetch<{ revision?: number }>(`/api/tournament/${encodeURIComponent(tournamentId)}/state`);
+      const committed = await apiFetch<{ state: DirectorState; revision?: number }>(`/api/tournament/${encodeURIComponent(tournamentId)}/end`, {
         method: "POST",
         body: JSON.stringify({
-          players: state.players,
-          tournamentName: state.tournamentName,
-          state,
+          players: current.players,
+          tournamentName: current.tournamentName,
+          state: current,
+          baseRevision: version.revision,
         }),
       });
+      adoptServerState(committed.state, committed.revision);
+      stateRef.current = committed.state;
       setFinalizationStatus("success");
       return true;
     } catch (error) {
@@ -2379,7 +2398,7 @@ export default function Director() {
       setFinalizationStatus("error");
       return false;
     }
-  }, [state, tournamentId]);
+  }, [state, tournamentId, adoptServerState, commitTournamentCompletion]);
 
   const [resetConfirm, setResetConfirm] = useState(false);
   // Club event lookup — fetched when tournament has a clubId
@@ -2421,7 +2440,7 @@ export default function Director() {
   const [showPreviousRoundCorrection, setShowPreviousRoundCorrection] = useState(false);
   const [_showOverflow, _setShowOverflow] = useState(false);
 
-  const applyPreviousRoundCorrection = useCallback((correctedResults: Record<string, Result>) => {
+  const applyPreviousRoundCorrection = useCallback(async (correctedResults: Record<string, Result>) => {
     const outcome = correctPreviousRound(correctedResults);
     if (!outcome.applied) {
       toast.error(outcome.reason);
@@ -2431,7 +2450,8 @@ export default function Director() {
     setShowPreviousRoundCorrection(false);
     stateRef.current = outcome.state;
     if (tournamentId !== "otb-demo-2026") {
-      void flushStateToServer(outcome.state);
+      const saved = await flushStateToServer(outcome.state);
+      if (outcome.state.format === "swiss_elim" && !saved) { toast.error("Correction is saved locally. Reconnect and confirm it before publishing refreshed pairings."); return; }
     }
 
     if (outcome.pairingRegenerated) {
@@ -2541,6 +2561,7 @@ export default function Director() {
     }
   })();
   // Use live standings from Swiss engine (includes live Buchholz tiebreaks)
+  const officialStandings = getOfficialTournamentStandings(state);
   const standings = liveStandings.map((s) => s.player);
   const completedGames = currentRoundData?.games.filter((g) => g.result !== "*").length ?? 0;
   const totalGames = currentRoundData?.games.length ?? 0;
@@ -2565,8 +2586,6 @@ export default function Director() {
   const [playerSearch, setPlayerSearch] = useState("");
   const [sortKey, setSortKey] = useState<"rank" | "elo" | "name" | "points">("rank");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
-  const [showCutoffOverride, setShowCutoffOverride] = useState(false);
-  const [showBracketGenerateModal, setShowBracketGenerateModal] = useState(false);
   const [showSwissSummaryModal, setShowSwissSummaryModal] = useState(false);
   const [showAddPlayer, setShowAddPlayer] = useState(false);
   const [showCarousel, setShowCarousel] = useState(false);
@@ -2843,10 +2862,37 @@ export default function Director() {
     }
   }, [tournamentId, state.tournamentName]);
 
+  const roundPublicationPending = useRef(false);
+  const generateAndPublishNextRound = useCallback(async () => {
+    if (roundPublicationPending.current) return;
+    roundPublicationPending.current = true;
+    try {
+      const before = stateRef.current.currentRound;
+      flushSync(() => { generateNextRound(); });
+      const next = stateRef.current;
+      const round = next.rounds.find(candidate => candidate.number === next.currentRound);
+      if (next.currentRound <= before || !round) { toast.error("The next round is not ready. Resolve dependent games or review qualification first."); return; }
+      if (next.format === "swiss_elim" && tournamentId !== "otb-demo-2026") {
+        const saved = await flushStateToServer(next);
+        if (!saved) { toast.error("Next pairings are saved locally, but are not confirmed by the server. Reconnect and retry saving before announcing them."); return; }
+      }
+      if (tournamentId !== "otb-demo-2026") {
+        const response = await authFetch(`/api/tournament/${encodeURIComponent(tournamentId)}/round`, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ round: round.number, games: round.games, players: next.players, elimPhase: next.elimPhase, elimPlayers: next.elimPlayers }),
+        });
+        if (!response.ok) { toast.error("Pairings could not be announced. The server must confirm the round first."); return; }
+      }
+      toast.success(`Round ${round.number} pairings published!`);
+      void broadcastRoundStart(round.number);
+    } catch { toast.error("Next-round publication failed. Reconnect and retry saving."); }
+    finally { roundPublicationPending.current = false; }
+  }, [generateNextRound, tournamentId, flushStateToServer, broadcastRoundStart]);
+
   const broadcastTournamentComplete = useCallback(async (championName: string) => {
     const tournamentName = state.tournamentName ?? "OTB Chess Tournament";
     // Build a standings array for personalised per-player notifications
-    const standingsPayload = liveStandings.map((row, idx) => ({
+    const standingsPayload = officialStandings.map((row, idx) => ({
       username: row.player.username,
       rank: idx + 1,
       points: row.points,
@@ -2862,7 +2908,7 @@ export default function Director() {
     } catch {
       // Silent fail — push is a best-effort enhancement
     }
-  }, [tournamentId, state.tournamentName, liveStandings]);
+  }, [tournamentId, state.tournamentName, officialStandings]);
 
   const broadcastBracketLive = useCallback(async (cutoff: number) => {
     const tournamentName = state.tournamentName ?? "OTB Chess Tournament";
@@ -3031,20 +3077,21 @@ export default function Director() {
     if (
       isElimBracketComplete &&
       allResultsIn &&
+      (state.format !== "swiss_elim" || getLargeEventOfficialResults(state).status === "resolved") &&
       state.status !== "completed" &&
       state.status !== "registration" &&
       tournamentId !== "otb-demo-2026" &&
       !autoCompletedRef.current
     ) {
       autoCompletedRef.current = true;
-      completeTournament();
-      const winner = liveStandings[0];
+      if (state.format !== "swiss_elim") completeTournament();
+      const winner = officialStandings[0];
       const winnerName = winner?.player.name ?? "Unknown";
       // Push notification to all subscribers
-      broadcastTournamentComplete(winnerName);
+      if (state.format !== "swiss_elim") broadcastTournamentComplete(winnerName);
       // Auto-post feed card to club if applicable
-      if (tournamentConfig?.clubId) {
-        const podium = liveStandings.slice(0, 3).map((s, i) => ({
+      if (state.format !== "swiss_elim" && tournamentConfig?.clubId) {
+        const podium = officialStandings.slice(0, 3).map((s, i) => ({
           rank: i + 1,
           playerName: s.player.name,
           score: s.points,
@@ -3100,14 +3147,14 @@ export default function Director() {
       !autoCompletedSwissRef.current
     ) {
       autoCompletedSwissRef.current = true;
-      completeTournament();
-      const winner = liveStandings[0];
+      if (state.format !== "swiss_elim") completeTournament();
+      const winner = officialStandings[0];
       const winnerName = winner?.player.name ?? "Unknown";
       // Push notification to all subscribers
-      broadcastTournamentComplete(winnerName);
+      if (state.format !== "swiss_elim") broadcastTournamentComplete(winnerName);
       // Auto-post feed card to club if applicable
-      if (tournamentConfig?.clubId) {
-        const podium = liveStandings.slice(0, 3).map((s, i) => ({
+      if (state.format !== "swiss_elim" && tournamentConfig?.clubId) {
+        const podium = officialStandings.slice(0, 3).map((s, i) => ({
           rank: i + 1,
           playerName: s.player.name,
           score: s.points,
@@ -3418,21 +3465,7 @@ export default function Director() {
             </div>
             <button
               onClick={() => {
-                const nextRound = state.currentRound + 1;
-                const generated = generateNextRound();
-                toast.success(`Round ${nextRound} pairings generated!`);
-                broadcastRoundStart(nextRound);
-                if (generated) {
-                  authFetch(`/api/tournament/${encodeURIComponent(tournamentId)}/round`, {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({
-                      round: generated.roundNum,
-                      games: generated.games,
-                      players: generated.players,
-                    }),
-                  }).catch(() => {});
-                }
+                void generateAndPublishNextRound();
               }}
               style={{ minHeight: "44px", touchAction: "manipulation" }}
               className={`group flex-shrink-0 flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-bold transition-all active:scale-95 ${
@@ -3448,7 +3481,7 @@ export default function Director() {
           </div>
         </div>
       )}
-      {/* ── Sticky "Swiss Phase Complete" Banner — Generate Elimination Bracket ──────── */}
+      {/* ── Sticky "Swiss Phase Complete" Banner — Review & Publish Bracket ──────── */}
       {!isRegistration && allResultsIn && isSwissElimSwissPhaseComplete && (
         <div
           className={`sticky top-[56px] z-30 border-b transition-all duration-300 ${
@@ -3470,7 +3503,7 @@ export default function Director() {
               <p className={`text-sm font-semibold truncate ${
                 isDark ? "text-amber-300" : "text-amber-700"
               }`}>
-                Swiss phase complete &mdash; Ready to generate the elimination bracket
+                Swiss phase complete &mdash; Review the eligible field before publishing
               </p>
             </div>
             <button
@@ -3483,12 +3516,28 @@ export default function Director() {
               }`}
             >
               <Swords className="w-3.5 h-3.5" />
-              Generate Elimination Bracket
+              Review & Publish Bracket
               <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 ease-out group-hover:translate-x-0.5" />
             </button>
           </div>
         </div>
       )}
+      {state.format === "swiss_elim" && state.elimPhase === "elimination" && currentRoundData?.games.some(game => game.result === "½-½") && (
+        <div className="mx-auto w-full max-w-5xl space-y-3 px-4 py-3 sm:px-8">
+          {currentRoundData.games.filter(game => game.result === "½-½").map(game => (
+            <div key={game.id} className={`overflow-hidden rounded-xl border ${isDark ? "border-white/10" : "border-[#ADBC9F]"}`}>
+              <p className={`px-3 pt-3 text-sm font-semibold ${isDark ? "text-white" : "text-[#12372A]"}`}>Board {game.board}{game.isThirdPlace ? " · Third-place game" : ""}</p>
+              <TiebreakResolutionControl game={game} players={state.players} isDark={isDark} onResolve={(gameId, playerId, reason) => {
+                const outcome = resolveTiebreak(gameId, playerId, reason);
+                if (outcome.applied) stateRef.current = outcome.state;
+                return outcome;
+              }} />
+            </div>
+          ))}
+        </div>
+      )}
+      {state.format === "swiss_elim" && finalizationStatus === "error" && <section role="alert" className={`mx-auto my-3 w-[calc(100%-2rem)] max-w-5xl rounded-xl border border-amber-500/40 p-4 ${isDark ? "bg-amber-500/10 text-amber-100" : "bg-amber-50 text-amber-900"}`}><h2 className="font-bold">Official results not confirmed</h2><p className="mt-2 text-base">Your recorded games are retained. Reconnect or resolve the pending review, then retry finalization.</p><button className="mt-3 min-h-11 rounded-xl bg-[#436850] px-4 font-semibold text-white" onClick={() => { void publishFinalTournamentState().then(confirmed => { if (confirmed) { toast.success("Official results published."); navigate(`/tournament/${tournamentId}/results`); } }); }}>Retry finalization</button></section>}
+      {state.format === "swiss_elim" && getLargeEventReviewReason(state) && <section role="alert" className={`mx-auto my-3 w-[calc(100%-2rem)] max-w-5xl rounded-xl border border-amber-500/40 p-4 ${isDark ? "bg-amber-500/10 text-amber-100" : "bg-amber-50 text-amber-900"}`}><h2 className="font-bold">Director review required</h2><p className="mt-2 text-base leading-relaxed">{getLargeEventReviewReason(state)}</p>{state.elimPhase !== "elimination" && <button className="mt-3 min-h-11 rounded-xl bg-[#436850] px-4 font-semibold text-white" onClick={() => setActiveTab("settings")}>Review Swiss rounds in Settings</button>}</section>}
       {/* ── Body ───────────────────────────────────────────────────────────────────────── */}
       {/* Swipe flash overlay — brief edge glow on gesture recognition (mobile only) */}
       {swipeFlash && (
@@ -4433,7 +4482,7 @@ export default function Director() {
                         games={state.rounds.flatMap((r) => r.games)}
                         currentRound={state.currentRound}
                         totalRounds={state.totalRounds}
-                        onEnterResult={(gameId, result) => {
+                    onEnterResult={(gameId, result) => {
                           const game = state.rounds.flatMap((round) => round.games).find((candidate) => candidate.id === gameId);
                           if (!game) return;
                           recordWithUndo(
@@ -4584,21 +4633,7 @@ export default function Director() {
                               <button
                                 onClick={() => {
                                   setShowNextRoundConfirm(false);
-                                  const nextRound = state.currentRound + 1;
-                                  const generated = generateNextRound();
-                                  toast.success(`Round ${nextRound} pairings generated!`);
-                                  broadcastRoundStart(nextRound);
-                                  if (generated) {
-                                    authFetch(`/api/tournament/${encodeURIComponent(tournamentId)}/round`, {
-                                      method: "POST",
-                                      headers: { "Content-Type": "application/json" },
-                                      body: JSON.stringify({
-                                        round: generated.roundNum,
-                                        games: generated.games,
-                                        players: generated.players,
-                                      }),
-                                    }).catch(() => {});
-                                  }
+                                  void generateAndPublishNextRound();
                                 }}
                                 className="flex-1 py-2.5 rounded-lg text-xs font-bold text-white transition-all active:scale-95"
                                 style={{ background: "#436850" }}
@@ -4612,7 +4647,7 @@ export default function Director() {
                     </div>
                   )}
 
-                  {/* Swiss phase complete — Generate Elimination Bracket CTA (inline in pairings area) */}
+                  {/* Swiss phase complete — Review & Publish Bracket CTA (inline in pairings area) */}
                   {allResultsIn && isSwissElimSwissPhaseComplete && (
                     <div
                       className={`rounded-xl border overflow-hidden ${
@@ -4640,7 +4675,7 @@ export default function Director() {
                           style={{ background: "#f59e0b", boxShadow: "0 4px 16px rgba(245,158,11,0.35)" }}
                         >
                           <Swords className="w-4 h-4" />
-                          Generate Elimination Bracket
+                          Review & Publish Bracket
                           <ArrowRight className="w-4 h-4 transition-transform duration-200 ease-out group-hover:translate-x-1" />
                         </button>
                       </div>
@@ -4650,7 +4685,20 @@ export default function Director() {
                   {/* Tournament complete celebration banner */}
                   {allResultsIn && !canGenerateNext && state.currentRound >= state.totalRounds && (() => {
                     const isQuadsFormat = state.format === "quads" && state.quadSections && state.quadSections.length > 0;
-                    const finalStandings = isQuadsFormat ? [] : getStandings(state.players);
+                    const official = state.format === "swiss_elim"
+                      ? state.officialResults ?? getLargeEventOfficialResults(state)
+                      : undefined;
+                    if (official && official.status !== "resolved") return null;
+                    const finalStandings = isQuadsFormat ? [] : official
+                      ? officialStandings.map(row => ({
+                          ...row.player,
+                          points: row.points,
+                          wins: row.wins,
+                          draws: row.draws,
+                          losses: row.losses,
+                          buchholz: row.buchholz,
+                        }))
+                      : getStandings(state.players);
                     const completedGames = state.rounds.flatMap((round) => round.games);
                     // Quads champions must be read from their own configured section
                     // projection, never from stale player.points or a global table.
@@ -4674,7 +4722,7 @@ export default function Director() {
                       { rank: 3, idx: 2, medalDark: "bg-orange-400/15 text-orange-300", medalLight: "bg-orange-50 text-orange-500 border border-orange-200", scoreSize: "text-2xl" },
                     ];
                     return (
-                      <div ref={tournamentCompleteRef} className={`rounded-2xl border overflow-hidden animate-in fade-in slide-in-from-bottom-2 ${
+                      <div ref={tournamentCompleteRef} data-testid="tournament-completion-banner" className={`rounded-2xl border overflow-hidden animate-in fade-in slide-in-from-bottom-2 ${
                         isDark
                           ? "bg-[#436850]/18 border-[#4CAF50]/35"
                           : "bg-gradient-to-br from-[#436850]/08 to-[#436850]/04 border-[#436850]/25 shadow-sm"
@@ -4746,7 +4794,11 @@ export default function Director() {
                         ) : (
                         <div className={`divide-y ${ isDark ? "divide-white/06" : "divide-[#436850]/08"}`}>
                           {podiumConfig.map(({ rank, idx, medalDark, medalLight, scoreSize }) => {
-                            const standing = finalStandings[idx];
+                            // Legacy brackets without consolation have no recorded bronze.
+                            const placement = official?.placements.find(row => row.place === rank);
+                            const standing = official
+                              ? finalStandings.find(row => row.id === placement?.playerId)
+                              : finalStandings[idx];
                             if (!standing) return null;
                             const player = state.players.find(p => p.id === standing.id);
                             if (!player) return null;
@@ -6308,19 +6360,7 @@ export default function Director() {
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
-                      {/* Change cutoff link — only for swiss_elim */}
-                      {state.format === "swiss_elim" && (
-                        <button
-                          onClick={() => setShowCutoffOverride(true)}
-                          className={`text-xs font-semibold px-2.5 py-1.5 rounded-lg transition-colors ${
-                            isDark
-                              ? "text-white/35 hover:text-white/60 hover:bg-white/06"
-                              : "text-[#436850] hover:text-[#436850] hover:bg-[#ADBC9F]/50"
-                          }`}
-                        >
-                          Change cutoff
-                        </button>
-                      )}
+                      {state.format === "swiss_elim" && <span className={`text-xs ${isDark ? "text-white/65" : "text-[#436850]"}`}>Published cut: {state.bracketPublication?.cutoff ?? state.elimCutoff ?? state.elimPlayers?.length}. Paths retained.</span>}
                       {allResultsIn && (
                         <div className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold ${
                           isDark ? "bg-[#4CAF50]/15 text-[#4CAF50]" : "bg-green-50 text-green-700"
@@ -6353,8 +6393,8 @@ export default function Director() {
                     </p>
                     <p className={`text-xs mt-1 ${isDark ? "text-white/35" : "text-[#436850]"}`}>
                       {isSwissElimSwissPhaseComplete
-                        ? `All ${state.swissRounds ?? state.totalRounds} Swiss rounds finished. Generate the bracket to continue.`
-                        : `The elimination bracket will auto-generate after Round ${state.swissRounds ?? state.totalRounds}.`}
+                        ? `All ${state.swissRounds ?? state.totalRounds} Swiss rounds finished. Review and publish the bracket to continue.`
+                        : `Review and publish the elimination bracket after Round ${state.swissRounds ?? state.totalRounds}.`}
                     </p>
                   </div>
                   {isSwissElimSwissPhaseComplete && allResultsIn && (
@@ -6367,7 +6407,7 @@ export default function Director() {
                       }`}
                     >
                       <Swords className="w-4 h-4" />
-                      Generate Elimination Bracket
+                      Review & Publish Bracket
                       <ArrowRight className="w-4 h-4" />
                     </button>
                   )}
@@ -6398,24 +6438,27 @@ export default function Director() {
                     elimStartRound={elimStartRound}
                     totalElimRounds={totalElimRounds}
                     myPlayerId={undefined}
+                    onResolveTiebreak={(gameId, playerId, reason) => {
+                      const outcome = resolveTiebreak(gameId, playerId, reason);
+                      if (outcome.applied) stateRef.current = outcome.state;
+                      return outcome;
+                    }}
                     onEnterResult={(gameId, result) => {
                       recordWithUndo(gameId, result, "*", `Elimination result recorded`);
                       pushStandingsNow();
                     }}
-                    onAdvanceRound={() => {
-                      generateNextRound();
-                    }}
+                    onAdvanceRound={() => { void generateAndPublishNextRound(); }}
                     onCompleteTournament={async () => {
-                      completeTournament();
-                      const winner = liveStandings[0];
+                      if (state.format !== "swiss_elim") completeTournament();
+                      const winner = officialStandings[0];
                       const winnerName = winner?.player.name ?? "Unknown";
                       // Fire push notification to all subscribers
                       if (tournamentId !== "otb-demo-2026") {
-                        broadcastTournamentComplete(winnerName);
+                        if (state.format !== "swiss_elim") broadcastTournamentComplete(winnerName);
                       }
                       // Auto-post a feed card to the club if this tournament belongs to one
-                      if (tournamentConfig?.clubId) {
-                        const podium = liveStandings.slice(0, 3).map((s, i) => ({
+                      if (state.format !== "swiss_elim" && tournamentConfig?.clubId) {
+                        const podium = officialStandings.slice(0, 3).map((s, i) => ({
                           rank: i + 1,
                           playerName: s.player.name,
                           score: s.points,
@@ -6455,11 +6498,11 @@ export default function Director() {
 
               {/* Swiss Standings summary panel — below bracket, collapsed by default */}
               {state.format === "swiss_elim" && state.elimPhase === "elimination" && (() => {
-                const swissRoundsOnly = state.rounds.filter((r) => r.number <= (state.swissRounds ?? 0));
-                const swissStandings = computeStandings(state.players, swissRoundsOnly);
+                const swissStandings = getSwissQualificationStandings(state);
                 return (
                   <SwissStandingsPanel
                     standings={swissStandings}
+                    advancingPlayerIds={state.bracketPublication?.playerIds ?? state.elimPlayers?.map(player => player.id)}
                     cutoff={state.elimCutoff ?? state.elimPlayers?.length ?? swissStandings.length}
                     swissRounds={state.swissRounds ?? 0}
                     isDark={isDark}
@@ -7001,16 +7044,16 @@ export default function Director() {
                         <button
                           onClick={async () => {
                             setShowEndConfirm(false);
-                            completeTournament();
-                            const winner = liveStandings[0];
+                            if (state.format !== "swiss_elim") completeTournament();
+                            const winner = officialStandings[0];
                             const winnerName = winner?.player.name ?? "Unknown";
                             // Fire push notification to all subscribers
                             if (tournamentId !== "otb-demo-2026") {
-                              broadcastTournamentComplete(winnerName);
+                              if (state.format !== "swiss_elim") broadcastTournamentComplete(winnerName);
                             }
                             // Auto-post a feed card to the club if this tournament belongs to one
-                            if (tournamentConfig?.clubId) {
-                              const podium2 = liveStandings.slice(0, 3).map((s, i) => ({
+                            if (state.format !== "swiss_elim" && tournamentConfig?.clubId) {
+                              const podium2 = officialStandings.slice(0, 3).map((s, i) => ({
                                 rank: i + 1,
                                 playerName: s.player.name,
                                 score: s.points,
@@ -7456,79 +7499,23 @@ export default function Director() {
           onClose={() => setSwapModalOpen(false)}
         />
       )}
-      {/* ── Swiss Phase Summary Modal (step 1 of 2 before bracket generation) ── */}
-      {showSwissSummaryModal && isSwissElimSwissPhaseComplete && (() => {
-        // Compute final Swiss standings for the summary (only Swiss rounds)
-        const swissRoundCount = state.swissRounds ?? state.rounds.length;
-        const swissRoundsOnly = state.rounds.filter((r) => r.number <= swissRoundCount);
-        const summaryStandings = computeStandings(state.players, swissRoundsOnly);
-        return (
-          <SwissPhaseSummaryModal
-            standings={summaryStandings}
-            playerCount={state.players.length}
-            isDark={isDark}
-            onProceed={() => {
-              setShowSwissSummaryModal(false);
-              setShowBracketGenerateModal(true);
-            }}
-            onCancel={() => setShowSwissSummaryModal(false)}
-          />
-        );
-      })()}
-
-      {/* ── Bracket Generate Modal (pre-generate cutoff confirmation) ────── */}
-      {showBracketGenerateModal && isSwissElimSwissPhaseComplete && (
-        <CutoffOverrideModal
-          mode="generate"
-          playerCount={state.players.length}
-          suggestedCutoff={suggestElimCutoff(state.players.length)}
+      {/* Explicit publication commits exactly the reviewed eligible IDs and seeds. */}
+      {showSwissSummaryModal && isSwissElimSwissPhaseComplete && (
+        <SwissPhaseSummaryModal
+          state={state}
           isDark={isDark}
-          onConfirm={(cutoff) => {
-            setShowBracketGenerateModal(false);
-            const generated = generateNextRoundWithCutoff(cutoff);
+          onConfirm={async (preview) => {
+            const outcome = await publishBracket(preview);
+            if (!outcome.applied) return outcome;
+            stateRef.current = outcome.state;
+            setShowSwissSummaryModal(false);
             setActiveTab("bracket");
-            toast.success(`Elimination bracket generated! Top ${cutoff} players advancing.`, { duration: 5000 });
-            if (generated) {
-              authFetch(`/api/tournament/${encodeURIComponent(tournamentId)}/round`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                  round: generated.roundNum,
-                  games: generated.games,
-                  players: generated.players,
-                  // Include elim phase info so spectators on fresh devices get the bracket
-                  elimPhase: generated.elimPhase,
-                  elimPlayers: generated.elimPlayers,
-                }),
-              }).catch(() => {});
-            }
+            toast.success(`Bracket published: ${outcome.state.bracketPublication?.playerIds.length ?? outcome.state.elimPlayers?.length ?? 0} seeded players.`);
+            return outcome;
           }}
-          onCancel={() => setShowBracketGenerateModal(false)}
+          onCancel={() => setShowSwissSummaryModal(false)}
         />
       )}
-
-      {/* ── Cutoff Override Modal ─────────────────────────────────────────── */}
-      {showCutoffOverride && state.format === "swiss_elim" && state.elimPhase === "elimination" && (() => {
-        const swissRoundCount = state.swissRounds ?? 0;
-        const elimRoundsInState = state.rounds.filter((r) => r.number > swissRoundCount);
-        const hasElimResults = elimRoundsInState.some((r) =>
-          r.games.some((g) => g.result !== "*" && g.whiteId !== "BYE" && g.blackId !== "BYE")
-        );
-        return (
-          <CutoffOverrideModal
-            mode="change"
-            currentCutoff={state.elimCutoff ?? 8}
-            totalPlayers={state.players.length}
-            hasResults={hasElimResults}
-            isDark={isDark}
-            onConfirm={(newCutoff) => {
-              resetElimination(newCutoff);
-              toast.success(`Bracket regenerated with top ${newCutoff} players.`);
-            }}
-            onClose={() => setShowCutoffOverride(false)}
-          />
-        );
-      })()}
 
       {/* ── Mobile floating "Back to Home" pill ─────────────────────────────── */}
       {/* Visible on mobile only when on a non-home tab, so the director can quickly jump back */}

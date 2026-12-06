@@ -34,7 +34,10 @@ import broadcastsRouter from "./broadcasts.js";
 import otbGamesRouter from "./otbGames.js";
 import bracketsRouter from "./brackets.js";
 import { registerStorageProxy } from "./storageProxy.js";
-import { createPushRouter } from "./pushRoutes.js";
+import { createPushRouter, sendOfficialCompletionPush } from "./pushRoutes.js";
+import { preserveTournamentHistory, isPublicationRetry, validateBracketPublication, prepareCompletedTournament, publicationResponse, officialCompletionPayload, TournamentCommitError } from "./largeEventPersistence.js";
+import { clubEvents, clubFeed } from "../shared/schema.js";
+import { createHash } from "node:crypto";
 import { createChessProxyRouter } from "./chessProxy.js";
 import { createPrepRouter } from "./prepRoutes.js";
 import { createClientErrorRouter } from "./clientErrorRoutes.js";
@@ -51,14 +54,17 @@ const __dirname = path.dirname(__filename);
  * Legacy local-only events retain compatibility until their host creates a
  * server registry row; modern wizard-created events are always owner-checked.
  */
-async function requireTournamentLifecycleOwner(req: Request, res: express.Response, tournamentId: string): Promise<boolean> {
+async function requireTournamentLifecycleOwner(req: Request, res: express.Response, tournamentId: string, requirePersistedOwner = false): Promise<boolean> {
   const db = await getDb();
   const [record] = await db
     .select({ userId: userTournaments.userId })
     .from(userTournaments)
     .where(eq(userTournaments.tournamentId, tournamentId))
     .limit(1);
-  if (!record) return true;
+  if (!record) {
+    if (requirePersistedOwner) { res.status(409).json({ error: "legacy_owner_review_required", message: "Restore the event's director ownership before publishing competition history." }); return false; }
+    return true;
+  }
   const actorId = getTokenPayload(req)?.sub;
   if (!actorId) {
     res.status(401).json({ error: "Not authenticated" });
@@ -875,6 +881,7 @@ export function createApp() {
         .from(tournamentState)
         .where(eq(tournamentState.tournamentId, id));
       if (rows.length === 0) return res.status(404).json({ error: "not_found" });
+      res.setHeader("Cache-Control", "no-store");
       res.json({ state: JSON.parse(rows[0].stateJson), updatedAt: rows[0].updatedAt, revision: rows[0].revision });
     } catch (err) {
       logger.error("[state] GET error:", err);
@@ -897,7 +904,6 @@ export function createApp() {
     if (id === "otb-demo-2026") return res.json({ ok: true, skipped: true });
     try {
       const db = await getDb();
-      const stateJson = JSON.stringify(state);
       // Check if row exists
       const existing = await db
         .select({
@@ -908,8 +914,28 @@ export function createApp() {
         })
         .from(tournamentState)
         .where(eq(tournamentState.tournamentId, id));
+      const incoming = state as Record<string, unknown>;
+      if (incoming.format === "swiss_elim" && incoming.bracketPublication && !(await requireTournamentLifecycleOwner(req, res, id, true))) return;
+      const previous = existing[0]?.stateJson ? JSON.parse(existing[0].stateJson) as Record<string, unknown> : null;
+      if (incoming.format === "swiss_elim" && ((incoming.officialResults && !previous?.officialResults) || (incoming.completionAnnouncement && !previous?.completionAnnouncement))) {
+        return res.status(409).json({ error: "completion_required", message: "Official results and announcement receipts are committed through the completion endpoint." });
+      }
+      if (previous && isPublicationRetry(previous, incoming)) {
+        return res.json({ ok: true, alreadyPublished: true, revision: existing[0].revision, state: previous, ...publicationResponse(previous) });
+      }
+      const committedState = preserveTournamentHistory(previous, incoming);
+      validateBracketPublication(previous, committedState);
+      if (committedState.tournamentId && committedState.tournamentId !== id) return res.status(400).json({ error: "tournament_id_mismatch" });
+      if (committedState.format === "swiss_elim" && committedState.status === "completed" && previous?.status !== "completed") {
+        return res.status(409).json({ error: "completion_required", message: "Publish final results through the completion endpoint." });
+      }
+      const stateJson = JSON.stringify(committedState);
       if (existing.length > 0) {
         const current = existing[0];
+        // Lost-response retry of the same publication is not a new commit. Later edits still use CAS.
+        if (previous?.bracketPublication && JSON.stringify(previous) === stateJson) {
+          return res.json({ ok: true, alreadyPublished: true, revision: current.revision, state: previous, ...publicationResponse(previous) });
+        }
         if (baseRevision === undefined) {
           return res.status(409).json({
             error: "revision_conflict",
@@ -959,20 +985,28 @@ export function createApp() {
       // Invalidate public snapshot cache so next public read rebuilds from fresh data
       invalidateSnapshotCache(id);
       // Broadcast standings_updated so players see live score changes immediately
-      const parsedState = state as { players?: unknown[]; currentRound?: number; status?: string };
+      const parsedState = committedState as { players?: unknown[]; currentRound?: number; status?: string };
       const subs = sseSubscribers.get(id);
       if (subs && subs.size > 0) {
         const payload = `event: standings_updated\ndata: ${JSON.stringify({
           players: parsedState.players ?? [],
           currentRound: parsedState.currentRound ?? 0,
           status: parsedState.status ?? "in_progress",
+          revision: existing.length > 0 ? existing[0].revision + 1 : 1,
+          ...publicationResponse(committedState),
+          elimPhase: committedState.elimPhase,
+          elimPlayers: committedState.elimPlayers,
+          bracketPublication: committedState.bracketPublication,
+          games: (committedState.rounds as Array<{ number: number; games: unknown[] }> | undefined)?.find((round) => round.number === committedState.currentRound)?.games,
+          officialResults: committedState.officialResults,
         })}\n\n`;
         for (const sub of Array.from(subs)) {
           try { sub.write(payload); } catch { /* disconnected */ }
         }
       }
-      res.json({ ok: true, revision: existing.length > 0 ? existing[0].revision + 1 : 1 });
+      res.json({ ok: true, state: committedState, ...publicationResponse(committedState), revision: existing.length > 0 ? existing[0].revision + 1 : 1 });
     } catch (err) {
+      if (err instanceof TournamentCommitError) return res.status(409).json({ error: err.code, message: err.message });
       logger.error("[state] PUT error:", err);
       res.status(500).json({ error: "Database error" });
     }
@@ -1039,6 +1073,9 @@ export function createApp() {
         swissRounds: s.swissRounds ?? null,
         format: s.format ?? null,
         elimCutoff: s.elimCutoff ?? null,
+        bracketPublication: (s as Record<string, unknown>).bracketPublication ?? null,
+        officialResults: (s as Record<string, unknown>).officialResults ?? null,
+        revision: rows[0].revision,
         // Completed Quads must retain their persisted section membership and
         // tiebreak settings on fresh devices. These are read-only projections;
         // clients never regenerate or repartition sections from this response.
@@ -1114,6 +1151,12 @@ export function createApp() {
           date: (ut as Record<string, unknown>).date as string ?? "",
           players: s.players ?? [],
           rounds: s.rounds ?? [],
+          swissRounds: (s as Record<string, unknown>).swissRounds as number | undefined,
+          elimPhase: (s as Record<string, unknown>).elimPhase as string | undefined,
+          elimCutoff: (s as Record<string, unknown>).elimCutoff as number | undefined,
+          elimPlayers: (s as Record<string, unknown>).elimPlayers as BuildSnapshotInput["players"],
+          bracketPublication: (s as Record<string, unknown>).bracketPublication as BuildSnapshotInput["bracketPublication"],
+          officialResults: (s as Record<string, unknown>).officialResults as BuildSnapshotInput["officialResults"],
           quadSections: s.quadSections,
           quadSettings: s.quadSettings,
           updatedAt: stateRows[0].updatedAt?.toISOString?.() ?? new Date().toISOString(),
@@ -1772,6 +1815,9 @@ export function createApp() {
         .limit(1);
       if (stateRows.length > 0) {
         const existing = JSON.parse(stateRows[0].stateJson) as Record<string, unknown>;
+        if (existing.format === "swiss_elim" && (existing.status === "completed" || existing.elimPhase === "elimination")) {
+          return res.status(409).json({ error: "published_history_conflict", message: "A published Large Event cannot be restarted." });
+        }
         const otherRounds = Array.isArray(existing.rounds)
           ? (existing.rounds as Array<{ number: number }>).filter((r) => r.number !== round)
           : [];
@@ -1853,27 +1899,46 @@ export function createApp() {
   // Broadcasts a round_started SSE event to all connected player clients so
   // their My Board screens automatically refresh to the new board assignment.
   // Body: { round: number; games: Game[]; players: Player[] }
-  app.post("/api/tournament/:id/round", (req, res) => {
+  app.post("/api/tournament/:id/round", async (req, res) => {
     const { id } = req.params;
     if (!id) return res.status(400).json({ error: "Missing tournament id" });
-    const { round, games, players, elimPhase, elimPlayers } = req.body as {
-      round: number;
-      games: unknown[];
-      players: unknown[];
-      elimPhase?: string;
-      elimPlayers?: unknown[];
-    };
-    if (!round || !games || !players) {
-      return res.status(400).json({ error: "Missing round, games, or players" });
-    }
-    const subs = sseSubscribers.get(id);
-    if (subs && subs.size > 0) {
-      const data = `event: round_started\ndata: ${JSON.stringify({ round, games, players, elimPhase: elimPhase ?? null, elimPlayers: elimPlayers ?? [] })}\n\n`;
-      for (const sub of Array.from(subs)) {
-        try { sub.write(data); } catch { /* disconnected */ }
+    if (!(await requireTournamentLifecycleOwner(req, res, id))) return;
+    try {
+      const db = await getDb();
+      const [row] = await db.select().from(tournamentState).where(eq(tournamentState.tournamentId, id)).limit(1);
+      if (!row) {
+        const [metadata] = await db.select({ format: userTournaments.format }).from(userTournaments).where(eq(userTournaments.tournamentId, id)).limit(1);
+        if (metadata?.format === "swiss_elim") return res.status(409).json({ error: "state_not_committed" });
+        const { round, games, players } = req.body as { round?: number; games?: unknown[]; players?: unknown[] };
+        if (!round || !Array.isArray(games) || !Array.isArray(players)) return res.status(400).json({ error: "Missing round, games, or players" });
+        const subs = sseSubscribers.get(id);
+        const data = `event: round_started\ndata: ${JSON.stringify({ round, games, players })}\n\n`;
+        if (subs) for (const sub of Array.from(subs)) { try { sub.write(data); } catch { /* disconnected */ } }
+        return res.json({ ok: true });
       }
+      const state = JSON.parse(row.stateJson) as Record<string, unknown>;
+      const round = Number(req.body.round);
+      if (state.format === "swiss_elim" && !(await requireTournamentLifecycleOwner(req, res, id, true))) return;
+      if (state.format !== "swiss_elim") {
+        const { games, players } = req.body as { games?: unknown[]; players?: unknown[] };
+        if (!round || !Array.isArray(games) || !Array.isArray(players)) return res.status(400).json({ error: "Missing round, games, or players" });
+        const subs = sseSubscribers.get(id);
+        const data = `event: round_started\ndata: ${JSON.stringify({ round, games, players, elimPhase: req.body.elimPhase ?? null, elimPlayers: req.body.elimPlayers ?? [] })}\n\n`;
+        if (subs) for (const sub of Array.from(subs)) { try { sub.write(data); } catch { /* disconnected */ } }
+        return res.json({ ok: true });
+      }
+      const current = (state.rounds as Array<{ number: number; games: unknown[] }> | undefined)?.find((candidate) => candidate.number === round);
+      if (round !== state.currentRound || !current || JSON.stringify(current.games) !== JSON.stringify(req.body.games)) {
+        return res.status(409).json({ error: "state_not_committed", message: "Save the reviewed pairings before publishing them." });
+      }
+      const subs = sseSubscribers.get(id);
+      const data = `event: round_started\ndata: ${JSON.stringify({ round, games: current.games, players: state.players ?? [], elimPhase: state.elimPhase ?? null, elimPlayers: state.elimPlayers ?? [], bracketPublication: state.bracketPublication, officialResults: state.officialResults, revision: row.revision })}\n\n`;
+      if (subs) for (const sub of Array.from(subs)) { try { sub.write(data); } catch { /* disconnected */ } }
+      res.json({ ok: true, revision: row.revision, ...publicationResponse(state) });
+    } catch (error) {
+      logger.error("[round] Failed to replay committed pairings:", error);
+      res.status(500).json({ error: "Failed to publish pairings" });
     }
-    res.json({ ok: true });
   });
 
   // ── Tournament: POST /api/tournament/:id/end ─────────────────────────────
@@ -1884,65 +1949,58 @@ export function createApp() {
   app.post("/api/tournament/:id/end", async (req, res) => {
     const { id } = req.params;
     if (!id) return res.status(400).json({ error: "Missing tournament id" });
-    if (!(await requireTournamentLifecycleOwner(req, res, id))) return;
-    const { players, tournamentName, state, baseRevision } = req.body as {
-      players: unknown[];
-      tournamentName?: string;
-      state?: Record<string, unknown>;
-      baseRevision?: number;
-    };
-    if (!players || !Array.isArray(players) || !state) {
-      return res.status(400).json({ error: "Missing players array" });
-    }
+    if (!(await requireTournamentLifecycleOwner(req, res, id, req.body.state?.format === "swiss_elim"))) return;
+    const { state, baseRevision } = req.body as { state?: Record<string, unknown>; baseRevision?: number };
+    if (!state || !Array.isArray(state.players)) return res.status(400).json({ error: "Missing tournament state and players array" });
     try {
       const db = await getDb();
-      const [existing] = await db
-        .select({ revision: tournamentState.revision })
-        .from(tournamentState)
-        .where(eq(tournamentState.tournamentId, id))
-        .limit(1);
-      if (existing && (baseRevision === undefined || baseRevision !== existing.revision)) {
-        return res.status(409).json({ error: "revision_conflict", currentRevision: existing.revision });
-      }
-      const finalState = {
-        ...state,
-        status: "completed",
-        players,
-        rounds: Array.isArray(state.rounds)
-          ? state.rounds.map((round) => ({ ...(round as Record<string, unknown>), status: "completed" }))
-          : state.rounds,
-        quadSections: Array.isArray(state.quadSections)
-          ? state.quadSections.map((section) => ({ ...(section as Record<string, unknown>), status: "completed" }))
-          : state.quadSections,
-      };
-      const nextRevision = (existing?.revision ?? 0) + 1;
-      if (existing) {
-        await db.update(tournamentState).set({ stateJson: JSON.stringify(finalState), revision: nextRevision, updatedAt: new Date() })
-          .where(and(eq(tournamentState.tournamentId, id), eq(tournamentState.revision, existing.revision)));
-      } else {
-        await db.insert(tournamentState).values({ tournamentId: id, stateJson: JSON.stringify(finalState), revision: nextRevision });
-      }
-      await db.update(userTournaments).set({ status: "completed" }).where(eq(userTournaments.tournamentId, id));
-      try {
-        // Only tournament-linked Club events are materialized; unrelated tournaments
-        // remain untouched. The service replaces this tournament's ledger slice,
-        // keeping retries and final-score corrections idempotent.
-        await materializeClubTournamentScores(id, finalState);
-      } catch (leaderboardError) {
-        // Tournament completion is authoritative and must not fail because a Club
-        // ranking projection needs a later reconciliation.
-        logger.error("club_tournament_leaderboard_materialization_failed", { tournamentId: id, error: leaderboardError });
-      }
-      invalidateSnapshotCache(id);
-      const subs = sseSubscribers.get(id);
-      if (subs && subs.size > 0) {
-        const data = `event: tournament_ended\ndata: ${JSON.stringify({ players, tournamentName: tournamentName ?? "Tournament", revision: nextRevision })}\n\n`;
-        for (const sub of Array.from(subs)) {
-          try { sub.write(data); } catch { /* disconnected */ }
+      const committed = await db.transaction(async (tx) => {
+        await tx.execute(sql`SELECT tournament_id FROM tournament_state WHERE tournament_id = ${id} FOR UPDATE`);
+        const [existing] = await tx.select().from(tournamentState).where(eq(tournamentState.tournamentId, id)).limit(1);
+        const previous = existing ? JSON.parse(existing.stateJson) as Record<string, unknown> : null;
+        // A dropped response must return the original result, even with a stale baseRevision.
+        if (previous?.status === "completed") return { state: previous, revision: existing!.revision, alreadyCompleted: true };
+        if (existing && (state.format === "swiss_elim" || previous?.format === "swiss_elim" || baseRevision !== undefined) && (baseRevision === undefined || baseRevision !== existing.revision)) {
+          throw new TournamentCommitError("revision_conflict", "Tournament changed. Reload the current revision before completion.");
         }
+        const finalState = prepareCompletedTournament(previous, state);
+        validateBracketPublication(previous, finalState);
+        const revision = (existing?.revision ?? 0) + 1;
+        if (finalState.format === "swiss_elim") {
+          finalState.completionAnnouncement = { id: `${id}:complete`, status: "claimed", claimedAt: new Date().toISOString() };
+          // The official card is inserted inside the completion transaction with a stable primary key.
+          const [event] = await tx.select({ clubId: clubEvents.clubId }).from(clubEvents).where(eq(clubEvents.tournamentId, id)).limit(1);
+          if (event) {
+            const payload = officialCompletionPayload(finalState);
+            await tx.insert(clubFeed).values({
+              id: `result-${createHash("sha256").update(id).digest("hex").slice(0, 48)}`,
+              clubId: event.clubId, type: "tournament_completed", actorName: payload.championName.slice(0, 100),
+              detail: `${payload.championName} — Tournament champion`, linkHref: `/tournament/${id}/results`, linkLabel: "View results",
+              createdBy: getTokenPayload(req)?.sub ?? null,
+              payload: JSON.stringify({ tournamentId: id, tournamentName: payload.tournamentName, tournamentPodium: payload.podium, tournamentPlayerCount: (finalState.players as unknown[]).length, tournamentFormat: "Large Event", officialResults: finalState.officialResults }),
+            }).onDuplicateKeyUpdate({ set: { payload: JSON.stringify({ tournamentId: id, tournamentName: payload.tournamentName, tournamentPodium: payload.podium, officialResults: finalState.officialResults }) } });
+          }
+        }
+        if (existing) await tx.update(tournamentState).set({ stateJson: JSON.stringify(finalState), revision, updatedAt: new Date() }).where(eq(tournamentState.tournamentId, id));
+        else await tx.insert(tournamentState).values({ tournamentId: id, stateJson: JSON.stringify(finalState), revision });
+        await tx.update(userTournaments).set({ status: "completed" }).where(eq(userTournaments.tournamentId, id));
+        return { state: finalState, revision, alreadyCompleted: false };
+      });
+      const finalState = committed.state;
+      // Ledger projection is replaceable and safe to repair after a transient error.
+      try { await materializeClubTournamentScores(id, finalState); }
+      catch (error) { logger.error("club_tournament_leaderboard_materialization_failed", { tournamentId: id, error }); }
+      if (!committed.alreadyCompleted) {
+        invalidateSnapshotCache(id);
+        const subs = sseSubscribers.get(id);
+        const data = `event: tournament_ended\ndata: ${JSON.stringify({ players: finalState.players, tournamentName: finalState.tournamentName ?? "Tournament", officialResults: finalState.officialResults, revision: committed.revision })}\n\n`;
+        if (subs) for (const sub of Array.from(subs)) { try { sub.write(data); } catch { /* disconnected */ } }
+        // Durable claim makes notification retries at-most-once. No live delivery in tests.
+        if (finalState.format === "swiss_elim") void sendOfficialCompletionPush(id, finalState).catch((error) => logger.warn("completion_push_failed", { tournamentId: id, error }));
       }
-      res.json({ ok: true, revision: nextRevision, state: finalState });
+      res.json({ ok: true, ...committed, officialResults: finalState.officialResults });
     } catch (error) {
+      if (error instanceof TournamentCommitError) return res.status(409).json({ error: error.code, message: error.message });
       logger.error("[end] Failed to persist final tournament state:", error);
       res.status(500).json({ error: "Failed to finalize tournament" });
     }

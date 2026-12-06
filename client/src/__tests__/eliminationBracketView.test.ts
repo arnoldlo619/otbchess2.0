@@ -280,20 +280,20 @@ describe("8-player bracket: full QF → SF → Final flow", () => {
     expect(games.every((g) => g.result === "*")).toBe(true);
   });
 
-  it("QF pairings: seed 1 vs 8, 2 vs 7, 3 vs 6, 4 vs 5", () => {
+  it("QF paths: seed 1 vs 8, 4 vs 5, 2 vs 7, 3 vs 6", () => {
     const games = generateEliminationFirstRound(players, 1);
     // Seed 1 (Alice) vs Seed 8 (Hank)
     expect(games[0].whiteId).toBe("p1");
     expect(games[0].blackId).toBe("p8");
+    // Seed 4 (Dave) vs Seed 5 (Eve) feeds the 1–4 semifinal.
+    expect(games[1].whiteId).toBe("p4");
+    expect(games[1].blackId).toBe("p5");
     // Seed 2 (Bob) vs Seed 7 (Grace)
-    expect(games[1].whiteId).toBe("p2");
-    expect(games[1].blackId).toBe("p7");
+    expect(games[2].whiteId).toBe("p2");
+    expect(games[2].blackId).toBe("p7");
     // Seed 3 (Carol) vs Seed 6 (Frank)
-    expect(games[2].whiteId).toBe("p3");
-    expect(games[2].blackId).toBe("p6");
-    // Seed 4 (Dave) vs Seed 5 (Eve)
-    expect(games[3].whiteId).toBe("p4");
-    expect(games[3].blackId).toBe("p5");
+    expect(games[3].whiteId).toBe("p3");
+    expect(games[3].blackId).toBe("p6");
   });
 
   it("SF: generates 2 matches after QF results", () => {

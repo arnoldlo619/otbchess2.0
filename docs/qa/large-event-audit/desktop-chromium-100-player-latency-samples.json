@@ -1,0 +1,20 @@
+{
+  "mode": "private synthetic fixture API, not production latency",
+  "project": "desktop-chromium",
+  "viewport": {
+    "width": 1440,
+    "height": 1000
+  },
+  "sampleSizePerMetric": 3,
+  "conditions": "Local Vite preview at 127.0.0.1:3000; Chromium /usr/bin/chromium; two independent newContext sessions; 15ms delay per intercepted API request; synthetic EventSource trigger followed by actual live-state fetch; no network throttling; reduced motion; host acknowledgment excludes server persistence; pairing measurement starts at Publish bracket click and ends at visible participant assignment without refresh",
+  "hostResultAcknowledgmentMs": [
+    253.63131499999145,
+    238.25254000000132,
+    192.02184899999702
+  ],
+  "publicationClickToParticipantDisplayMs": [
+    463.34106600000814,
+    467.5959210000001,
+    490.1195970000117
+  ]
+}

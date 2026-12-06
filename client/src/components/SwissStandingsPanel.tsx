@@ -19,6 +19,7 @@ interface SwissStandingsPanelProps {
   standings: StandingRow[];
   /** Number of players who advanced to the bracket (top N) */
   cutoff: number;
+  advancingPlayerIds?: string[];
   /** Number of Swiss rounds played */
   swissRounds: number;
   isDark: boolean;
@@ -36,6 +37,7 @@ function seedColor(seed: number, isDark: boolean): string {
 export function SwissStandingsPanel({
   standings,
   cutoff,
+  advancingPlayerIds,
   swissRounds,
   isDark,
   defaultCollapsed = false,
@@ -43,8 +45,9 @@ export function SwissStandingsPanel({
   const [collapsed, setCollapsed] = useState(defaultCollapsed);
   const [showAll, setShowAll] = useState(false);
 
-  const advancing = standings.slice(0, cutoff);
-  const eliminated = standings.slice(cutoff);
+  const advancing = advancingPlayerIds ? advancingPlayerIds.flatMap(id => { const row = standings.find(candidate => candidate.player.id === id); return row ? [row] : []; }) : standings.filter(row => !row.player.withdrawn).slice(0, cutoff);
+  const advancingIds = new Set(advancing.map(row => row.player.id));
+  const eliminated = standings.filter(row => !advancingIds.has(row.player.id));
   const displayElim = showAll ? eliminated : eliminated.slice(0, 3);
 
   return (
@@ -117,7 +120,7 @@ export function SwissStandingsPanel({
                   {/* Name + rating */}
                   <div className="min-w-0 flex items-center gap-2">
                     <span className={`text-sm font-semibold truncate ${isDark ? "text-white/90" : "text-[#12372A]"}`}>
-                      {row.player.name}
+                      {row.player.name}{row.player.withdrawn ? " · Withdrawn" : ""}
                     </span>
                     {row.player.elo && (
                       <span className={`flex-shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded-md ${
@@ -154,8 +157,8 @@ export function SwissStandingsPanel({
                 <div className={`flex-1 h-px ${isDark ? "bg-white/06" : "bg-[#ADBC9F]"}`} />
               </div>
               <div className={`divide-y ${isDark ? "divide-white/04" : "divide-gray-50"}`}>
-                {displayElim.map((row, idx) => {
-                  const rank = cutoff + idx + 1;
+                {displayElim.map((row) => {
+                  const rank = row.rank;
                   return (
                     <div
                       key={row.player.id}
@@ -170,7 +173,7 @@ export function SwissStandingsPanel({
                       </span>
                       <div className="min-w-0 flex items-center gap-2">
                         <span className={`text-sm font-medium truncate ${isDark ? "text-white/60" : "text-[#436850]"}`}>
-                          {row.player.name}
+                          {row.player.name}{row.player.withdrawn ? " · Withdrawn" : ""}
                         </span>
                       </div>
                       <span className={`text-sm font-semibold tabular-nums text-right ${isDark ? "text-white/50" : "text-[#436850]"}`}>

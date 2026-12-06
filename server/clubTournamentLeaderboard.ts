@@ -8,8 +8,11 @@ import {
 } from "../shared/schema.js";
 import { canonicalizeClubEventType } from "../shared/clubEventTypes.js";
 import { getDb } from "./db.js";
+import { getOfficialTournamentStandings } from "../client/src/lib/largeEvent.js";
+import { asDirectorState } from "./largeEventPersistence.js";
 
 export interface TournamentLeaderboardPlayer {
+  id?: string;
   username?: unknown;
   name?: unknown;
   avatarUrl?: unknown;
@@ -23,6 +26,10 @@ export interface TournamentLeaderboardPlayer {
 export interface CompletedTournamentState {
   status?: unknown;
   players?: unknown;
+  format?: unknown;
+  rounds?: unknown;
+  officialResults?: unknown;
+  [key: string]: unknown;
 }
 
 export interface ClubLeaderboardEntry {
@@ -148,7 +155,11 @@ export async function materializeClubTournamentScores(
   const unmatchedUsernames = new Set<string>();
   const finalizedAt = new Date();
   const includedMemberIds = new Set<string>();
-  const entries = finalStandingOrder(players).flatMap(({ player, points }, index) => {
+  // Club season totals remain cumulative; this tournament's finalRank is official.
+  const orderedPlayers = state.format === "swiss_elim" && Array.isArray(state.rounds)
+    ? getOfficialTournamentStandings(asDirectorState(state)).map((row) => ({ player: row.player as TournamentLeaderboardPlayer, points: row.points, rank: row.rank }))
+    : finalStandingOrder(players).map((row, index) => ({ ...row, rank: index + 1 }));
+  const entries = orderedPlayers.flatMap(({ player, points, rank }) => {
     const username = normalizeUsername(player.username);
     if (!username || player.platform === "lichess") return [];
     const member = membersByUsername.get(username);
@@ -169,7 +180,7 @@ export async function materializeClubTournamentScores(
       wins: asNonNegativeInteger(player.wins),
       draws: asNonNegativeInteger(player.draws),
       losses: asNonNegativeInteger(player.losses),
-      finalRank: index + 1,
+      finalRank: rank,
       finalizedAt,
       updatedAt: finalizedAt,
     }];

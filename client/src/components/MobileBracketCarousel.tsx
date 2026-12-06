@@ -1,3 +1,5 @@
+import { getBracketDisplayRounds } from "@/lib/bracketDisplay";
+import { TiebreakResolutionControl, type ResolveTiebreak } from "@/components/TiebreakResolutionControl";
 /**
  * OTB Chess — Mobile Bracket Carousel
  *
@@ -14,7 +16,7 @@
 
 import React, { useRef, useState, useEffect, useCallback } from "react";
 import { Trophy, Crown, ChevronLeft, ChevronRight, CheckCircle2, Zap } from "lucide-react";
-import { elimRoundLabel } from "@/lib/swiss";
+import { elimRoundLabel, getAdvancingPlayerId, isEliminationGameResolved } from "@/lib/swiss";
 import type { Round, Player, Game, Result } from "@/lib/tournamentData";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -28,12 +30,9 @@ function getSeed(playerId: string, elimPlayers: Player[]): number | null {
   return idx >= 0 ? idx + 1 : null;
 }
 
-function resultWinner(game: Game): "white" | "black" | "bye" | null {
-  if (game.whiteId === "BYE") return "black";
-  if (game.blackId === "BYE") return "white";
-  if (game.result === "1-0") return "white";
-  if (game.result === "0-1") return "black";
-  return null;
+function resultWinner(game: Game): "white" | "black" | null {
+  const id = getAdvancingPlayerId(game);
+  return id === game.whiteId ? "white" : id === game.blackId ? "black" : null;
 }
 
 function seedBadgeClass(seed: number | null, isDark: boolean): string {
@@ -54,6 +53,7 @@ interface MobileMatchCardProps {
   matchNumber: number;
   myPlayerId?: string;
   onEnterResult?: (gameId: string, result: Result) => void;
+  onResolveTiebreak?: ResolveTiebreak;
 }
 
 function MobileMatchCard({
@@ -65,6 +65,7 @@ function MobileMatchCard({
   matchNumber,
   myPlayerId,
   onEnterResult,
+  onResolveTiebreak,
 }: MobileMatchCardProps) {
   const isBye = game.whiteId === "BYE" || game.blackId === "BYE";
   const isPending = game.result === "*";
@@ -253,6 +254,7 @@ function MobileMatchCard({
         side="black"
       />
 
+      <TiebreakResolutionControl game={game} players={players} isDark={isDark} onResolve={isCurrentRound ? onResolveTiebreak : undefined} />
       {/* Result entry buttons */}
       {isCurrentRound && isPending && onEnterResult && !isBye && (
         <div className={`flex gap-2 px-3 pb-3 pt-2 border-t ${divider}`}>
@@ -364,25 +366,30 @@ export interface MobileBracketCarouselProps {
   allResultsIn: boolean;
   isDark: boolean;
   elimStartRound: number;
+  totalElimRounds?: number;
   myPlayerId?: string;
   onEnterResult?: (gameId: string, result: Result) => void;
+  onResolveTiebreak?: ResolveTiebreak;
   onAdvanceRound?: () => void;
   onCompleteTournament?: () => void;
 }
 
 export function MobileBracketCarousel({
-  rounds,
+  rounds: inputRounds,
   players,
   elimPlayers,
   currentRound,
   allResultsIn,
   isDark,
   elimStartRound,
+  totalElimRounds,
   myPlayerId,
   onEnterResult,
+  onResolveTiebreak,
   onAdvanceRound,
   onCompleteTournament,
 }: MobileBracketCarouselProps) {
+  const rounds = getBracketDisplayRounds(inputRounds);
   // Slides: one per round + champion slide at the end
   const totalSlides = rounds.length + 1; // +1 for champion
   const championIdx = rounds.length;
@@ -473,9 +480,10 @@ export function MobileBracketCarousel({
   });
 
   const finalRound = rounds[rounds.length - 1];
-  const finalGame = finalRound?.games[0];
-  const isTournamentOver = finalGame?.result !== "*" && finalGame !== undefined;
-  const isLastRound = currentRound === (finalRound?.number ?? currentRound);
+  const expectedFinalRound = elimStartRound + (totalElimRounds ?? Math.ceil(Math.log2(Math.max(2, elimPlayers.length)))) - 1;
+  const isLastRound = currentRound === expectedFinalRound;
+  const finalGame = isLastRound ? finalRound?.games.find(game => !game.isThirdPlace) : undefined;
+  const isTournamentOver = Boolean(finalGame && rounds.every(round => round.games.every(isEliminationGameResolved)));
 
   const T = {
     advanceBtn: isDark
@@ -512,7 +520,7 @@ export function MobileBracketCarousel({
         style={{ scrollbarWidth: "none" }}>
         {rounds.map((round, idx) => {
           const isActive = idx === slideIdx;
-          const isDone = round.games.every((g) => g.result !== "*");
+          const isDone = round.games.every((g) => isEliminationGameResolved(g));
           const isLive = round.number === currentRound && !isDone;
           return (
             <button
@@ -577,7 +585,7 @@ export function MobileBracketCarousel({
                     )}
                   </div>
                   <span className={`text-xs ${isDark ? "text-white/30" : "text-[#436850]"}`}>
-                    {round.games.filter((g) => g.result !== "*").length}/{round.games.length} done
+                    {round.games.filter((g) => isEliminationGameResolved(g)).length}/{round.games.length} done
                   </span>
                 </div>
 
@@ -593,6 +601,7 @@ export function MobileBracketCarousel({
                     matchNumber={gIdx + 1}
                     myPlayerId={myPlayerId}
                     onEnterResult={onEnterResult}
+            onResolveTiebreak={onResolveTiebreak}
                   />
                 ))}
               </div>
@@ -606,7 +615,7 @@ export function MobileBracketCarousel({
               Champion
             </h3>
             <ChampionSlide
-              finalGame={finalGame}
+              finalGame={isTournamentOver ? finalGame : undefined}
               players={players}
               elimPlayers={elimPlayers}
               isDark={isDark}

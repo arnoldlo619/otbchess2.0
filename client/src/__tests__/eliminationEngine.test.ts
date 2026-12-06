@@ -180,12 +180,12 @@ describe("generateEliminationFirstRound", () => {
     expect(games).toHaveLength(4);
     expect(games[0].whiteId).toBe("p1");
     expect(games[0].blackId).toBe("p8");
-    expect(games[1].whiteId).toBe("p2");
-    expect(games[1].blackId).toBe("p7");
-    expect(games[2].whiteId).toBe("p3");
-    expect(games[2].blackId).toBe("p6");
-    expect(games[3].whiteId).toBe("p4");
-    expect(games[3].blackId).toBe("p5");
+    expect(games[1].whiteId).toBe("p4");
+    expect(games[1].blackId).toBe("p5");
+    expect(games[2].whiteId).toBe("p2");
+    expect(games[2].blackId).toBe("p7");
+    expect(games[3].whiteId).toBe("p3");
+    expect(games[3].blackId).toBe("p6");
   });
 
   it("handles non-power-of-2: 6 players → 4 games with 2 byes", () => {
@@ -319,7 +319,7 @@ describe("generateEliminationNextRound", () => {
     expect(round2[1].blackId).toBe("p5");
   });
 
-  it("handles odd number of winners with a bye", () => {
+  it("rejects an odd parent field rather than inventing a substitute bye", () => {
     const players = makePlayers(6);
     const round1: Game[] = [
       { id: "r1b1", round: 1, board: 1, whiteId: "BYE", blackId: "p1", result: "½-½" },
@@ -327,11 +327,7 @@ describe("generateEliminationNextRound", () => {
       { id: "r1b3", round: 1, board: 3, whiteId: "p3", blackId: "p4", result: "1-0" },
     ];
     const round2 = generateEliminationNextRound(round1, players, 2);
-    expect(round2).toHaveLength(2);
-    expect(round2[0].whiteId).toBe("p1");
-    expect(round2[0].blackId).toBe("p2");
-    expect(round2[1].whiteId).toBe("BYE");
-    expect(round2[1].blackId).toBe("p3");
+    expect(round2).toEqual([]);
   });
 });
 

@@ -10,12 +10,14 @@
  */
 import { useState, useCallback, useEffect, useRef } from "react";
 import { DEMO_TOURNAMENT, type Player, type Game, type Round, type Result } from "./tournamentData";
-import { generateSwissPairings, generateDoubleSwissPairings, applyResultToPlayers, computeStandings, generateEliminationFirstRound, generateEliminationNextRound, generateThirdPlaceGame, suggestElimCutoff, elimRoundLabel, getPairingEligiblePlayers, type StandingRow } from "./swiss";
+import { generateSwissPairings, generateDoubleSwissPairings, applyResultToPlayers, computeStandings, generateEliminationFirstRound, generateEliminationNextRound, generateThirdPlaceGame, suggestElimCutoff, elimRoundLabel, isEliminationGameResolved, type StandingRow } from "./swiss";
 import { getTournamentConfig, type TournamentConfig } from "./tournamentRegistry";
 import { useVisibilitySync } from "./useVisibilitySync";
 import { calculateQuadStandings, generateQuadTournament, swapPlayersBetweenSections, type QuadSection, type QuadSettings, DEFAULT_QUAD_SETTINGS } from "./quads";
 import { generateMockQuadsTournament, generateCompletedMockQuadsTournament, generateCoChampionMockQuadsTournament } from "./mockQuadsData";
 import { isPlayerCountValid } from "./formatRegistry";
+import { apiFetch, getStoredToken } from "./apiFetch";
+import { getQualificationPreview, publishLargeEventBracket, resolveLargeEventTiebreak, getLargeEventOfficialResults, getOfficialTournamentStandings, type BracketPublication, type QualificationPreview, type LargeEventOfficialResults } from "./largeEvent";
 
 // ─── Schema Version ───────────────────────────────────────────────────────────
 // Bump this when the DirectorState shape changes to force a clean reset
@@ -42,6 +44,10 @@ export interface DirectorState {
   elimRoundLabelText?: string;
   /** For swiss_elim: the players who advanced to the elimination bracket (seeded order). */
   elimPlayers?: Player[];
+  /** The exact field explicitly reviewed and published by the director. */
+  bracketPublication?: BracketPublication;
+  /** Frozen resolved podium at completion; qualification history stays in rounds. */
+  officialResults?: LargeEventOfficialResults;
   players: Player[];
   rounds: Round[];
   currentRound: number;
@@ -77,6 +83,8 @@ export interface ResultHistoryEntry {
   previousResult: Result | null;
   /** New result */
   newResult: Result;
+  advancingPlayerId?: string;
+  advancementReason?: string;
   /** Whether this entry recorded, corrected, or undid a result. */
   action?: "recorded" | "corrected" | "undone";
   /** Authenticated actor identifier when available. */
@@ -157,7 +165,9 @@ export function computeTournamentLiveStandings(
 }
 
 export function computeDirectorLiveStandings(state: DirectorState): StandingRow[] {
-  return computeTournamentLiveStandings(state.players, state.rounds, state.format, state.quadSections);
+  return state.format === "swiss_elim" && state.status === "completed"
+    ? getOfficialTournamentStandings(state)
+    : computeTournamentLiveStandings(state.players, state.rounds, state.format, state.quadSections);
 }
 
 export type PreviousRoundCorrectionEligibility =
@@ -200,6 +210,10 @@ export function getPreviousRoundCorrectionEligibility(
 
   if (state.currentRound < 2) {
     return { eligible: false, reason: "A previous round is available after Round 2 begins." };
+  }
+
+  if (state.format === "swiss_elim" && state.bracketPublication && state.elimPhase === "elimination" && state.currentRound === (state.swissRounds ?? 0) + 1) {
+    return { eligible: false, reason: "Qualification is already published. Review the committed field before changing qualification history." };
   }
 
   const correctionRoundNumber = state.currentRound - 1;
@@ -354,7 +368,8 @@ export function applyPreviousRoundCorrection(
 
   const correctedGames = previousRound.games.map((game) => {
     if (game.whiteId === "BYE" || game.blackId === "BYE") return game;
-    return { ...game, result: correctedResults[game.id] ?? game.result };
+    const result = correctedResults[game.id] ?? game.result;
+    return result === game.result ? game : { ...game, result, advancingPlayerId: undefined, advancementReason: undefined, advancementResolvedAt: undefined };
   });
 
   if (correctedGames.some((game) => game.result === "*")) {
@@ -486,6 +501,7 @@ function getNewTournamentState(config: TournamentConfig): DirectorState {
     ...(config.format === "swiss_elim" ? {
       swissRounds: config.swissRounds ?? config.rounds,
       elimPhase: "swiss" as const,
+      ...(config.elimCutoff ? { elimCutoff: config.elimCutoff } : {}),
     } : {}),
     ...(config.format === "quads" ? {
       quadSettings: {
@@ -749,6 +765,10 @@ export function useDirectorState(
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const serverSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const serverRevisionRef = useRef<number | null>(null);
+  const serverWriteQueueRef = useRef<Promise<boolean>>(Promise.resolve(true));
+  const serverCommittedStateRef = useRef<DirectorState | null>(null);
+  const [publishingBracket, setPublishingBracket] = useState(false);
+  const publicationPendingRef = useRef(false);
   const isDemo = tournamentId === "otb-demo-2026";
 
   // Hydrate from server on first mount (recovers from page refresh / device switch)
@@ -790,63 +810,76 @@ export function useDirectorState(
     };
   }, [state, tournamentId]);
 
-  // Auto-save to server whenever state changes (debounced 1500ms, skip demo)
-  useEffect(() => {
-    if (isDemo) return;
-    if (serverSaveTimerRef.current) clearTimeout(serverSaveTimerRef.current);
-    serverSaveTimerRef.current = setTimeout(() => {
-      const requestBody = serverRevisionRef.current === null
-        ? { state }
-        : { state, baseRevision: serverRevisionRef.current };
-      fetch(`/api/tournament/${tournamentId}/state`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(requestBody),
-      })
-        .then(async (response) => {
-          if (response.status === 409) {
-            const conflict = await response.json().catch(() => null) as ServerStateResponse | null;
-            if (conflict?.state) {
-              serverRevisionRef.current = typeof conflict.currentRevision === "number" ? conflict.currentRevision : serverRevisionRef.current;
-              console.warn("[director-state] Stale tournament state save rejected; keeping local state until reload.", conflict);
-            }
-            return;
-          }
-          if (!response.ok) return;
-          const saved = await response.json().catch(() => null) as { revision?: number } | null;
-          if (typeof saved?.revision === "number") serverRevisionRef.current = saved.revision;
-        })
-        .catch(() => { /* fire-and-forget — localStorage is the fallback */ });
-    }, 1500);
-    return () => {
-      if (serverSaveTimerRef.current) clearTimeout(serverSaveTimerRef.current);
-    };
-  }, [state, tournamentId, isDemo]);
-
   /**
    * Sends a current state snapshot using the same optimistic revision contract
    * as the debounced writer. Result entry paths use this to publish public
    * standings without issuing an intentionally doomed revision-less PUT.
    */
-  const flushStateToServer = useCallback(async (nextState: DirectorState): Promise<boolean> => {
-    if (isDemo) return true;
-    const requestBody = serverRevisionRef.current === null
-      ? { state: nextState }
-      : { state: nextState, baseRevision: serverRevisionRef.current };
-    try {
-      const response = await fetch(`/api/tournament/${tournamentId}/state`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(requestBody),
-      });
-      if (!response.ok) return false;
-      const saved = await response.json().catch(() => null) as { revision?: number } | null;
-      if (typeof saved?.revision === "number") serverRevisionRef.current = saved.revision;
-      return true;
-    } catch {
-      return false;
-    }
+  const flushStateToServer = useCallback((nextState: DirectorState): Promise<boolean> => {
+    if (isDemo) return Promise.resolve(true);
+    const save = async (): Promise<boolean> => {
+      const requestBody = serverRevisionRef.current === null
+        ? { state: nextState }
+        : { state: nextState, baseRevision: serverRevisionRef.current };
+      try {
+        const response = await fetch(`/api/tournament/${tournamentId}/state`, {
+          method: "PUT", credentials: "include", headers: { "Content-Type": "application/json", ...(getStoredToken() ? { Authorization: `Bearer ${getStoredToken()}` } : {}) }, body: JSON.stringify(requestBody),
+        });
+        if (!response.ok) {
+          if (response.status === 409) {
+            const conflict = await response.json().catch(() => null) as ServerStateResponse | null;
+            if (typeof conflict?.currentRevision === "number") serverRevisionRef.current = conflict.currentRevision;
+            console.warn("[director-state] Stale tournament state save rejected; keeping local state until reload.");
+          }
+          return false;
+        }
+        const saved = await response.json().catch(() => null) as { revision?: number; state?: DirectorState } | null;
+        if (saved?.state?.tournamentId === tournamentId) serverCommittedStateRef.current = saved.state;
+        if (typeof saved?.revision === "number") serverRevisionRef.current = saved.revision;
+        return true;
+      } catch { return false; }
+    };
+    const pending = serverWriteQueueRef.current.then(save, save);
+    serverWriteQueueRef.current = pending;
+    return pending;
   }, [isDemo, tournamentId]);
+
+  // Serialize automatic and explicit saves against one optimistic revision.
+  useEffect(() => {
+    if (isDemo) return;
+    if (serverSaveTimerRef.current) clearTimeout(serverSaveTimerRef.current);
+    serverSaveTimerRef.current = setTimeout(() => { void flushStateToServer(state); }, 1500);
+    return () => { if (serverSaveTimerRef.current) clearTimeout(serverSaveTimerRef.current); };
+  }, [state, tournamentId, isDemo, flushStateToServer]);
+
+  const adoptServerState = useCallback((committed: DirectorState, revision?: number) => {
+    if (committed.tournamentId !== tournamentId) return;
+    if (typeof revision === "number") serverRevisionRef.current = revision;
+    if (serverSaveTimerRef.current) clearTimeout(serverSaveTimerRef.current);
+    serverCommittedStateRef.current = committed;
+    stateRef.current = committed;
+    setState(committed);
+    saveToStorage(tournamentId, committed);
+  }, [tournamentId]);
+
+  const commitTournamentCompletion = useCallback((nextState: DirectorState): Promise<boolean> => {
+    if (nextState.format === "swiss_elim" && getLargeEventOfficialResults(nextState).status !== "resolved") return Promise.resolve(false);
+    if (isDemo) return Promise.resolve(true);
+    if (serverSaveTimerRef.current) clearTimeout(serverSaveTimerRef.current);
+    const commit = async (): Promise<boolean> => {
+      try {
+        const saved = await apiFetch<{ state: DirectorState; revision?: number }>(`/api/tournament/${encodeURIComponent(tournamentId)}/end`, {
+          method: "POST", body: JSON.stringify({ state: nextState, baseRevision: serverRevisionRef.current ?? undefined, players: nextState.players, tournamentName: nextState.tournamentName }),
+        });
+        if (!saved.state || saved.state.status !== "completed") return false;
+        adoptServerState(saved.state, saved.revision);
+        return true;
+      } catch { return false; }
+    };
+    const pending = serverWriteQueueRef.current.then(commit, commit);
+    serverWriteQueueRef.current = pending;
+    return pending;
+  }, [adoptServerState, isDemo, tournamentId]);
 
   // Re-sync from localStorage when the tab regains visibility (phone unlock, app switch)
   useVisibilitySync(() => {
@@ -875,6 +908,7 @@ export function useDirectorState(
   // Add a player to the registration list
   const addPlayer = useCallback((player: Player) => {
     setState((prev) => {
+      if (publicationPendingRef.current) return prev;
       // Prevent duplicate registrations
       if (prev.players.some((p) => p.id === player.id || p.username === player.username)) {
         return prev;
@@ -895,6 +929,7 @@ export function useDirectorState(
   // Remove a player from the registration list (only during registration phase)
   const removePlayer = useCallback((playerId: string) => {
     setState((prev) => {
+      if (publicationPendingRef.current) return prev;
       if (prev.status !== "registration") return prev;
       return {
         ...prev,
@@ -917,6 +952,7 @@ export function useDirectorState(
   // Remove a player during Round 1 and regenerate pairings preserving original matchups
   const removePlayerRound1 = useCallback((playerId: string) => {
     setState((prev) => {
+      if (publicationPendingRef.current) return prev;
       if (prev.status !== "in_progress" || prev.currentRound !== 1) return prev;
       const remainingPlayers = prev.players.filter((p) => p.id !== playerId);
       if (remainingPlayers.length < 2) return prev;
@@ -960,6 +996,7 @@ export function useDirectorState(
    */
   const withdrawPlayer = useCallback((playerId: string): void => {
     setState((prev) => {
+      if (publicationPendingRef.current) return prev;
       if (
         prev.status === "registration" ||
         prev.status === "completed" ||
@@ -984,6 +1021,7 @@ export function useDirectorState(
   /** Reinstatement returns a player to eligibility for the next generated round. */
   const reinstatePlayer = useCallback((playerId: string): void => {
     setState((prev) => {
+      if (publicationPendingRef.current) return prev;
       if (
         prev.status === "registration" ||
         prev.status === "completed" ||
@@ -1009,6 +1047,7 @@ export function useDirectorState(
   const startTournament = useCallback((): { round1Games: Game[]; players: Player[] } | null => {
     let result: { round1Games: Game[]; players: Player[] } | null = null;
     setState((prev) => {
+      if (publicationPendingRef.current) return prev;
       if (!isPlayerCountValid(prev.format, prev.players.length)) return prev;
       let games: Game[];
       let nextState: DirectorState;
@@ -1060,6 +1099,7 @@ export function useDirectorState(
   // Enter a result for a game and append a durable audit record.
   const enterResult = useCallback((gameId: string, result: Result, meta?: ResultEntryMeta) => {
     setState((prev) => {
+      if (publicationPendingRef.current) return prev;
       // Find the game being updated
       let targetGame: Game | undefined;
       for (const r of prev.rounds) {
@@ -1067,12 +1107,13 @@ export function useDirectorState(
         if (targetGame) break;
       }
 
-      if (!targetGame || targetGame.result === result) return prev;
+      if (!targetGame || targetGame.result === result || prev.status === "completed" || publicationPendingRef.current) return prev;
+      if (prev.format === "swiss_elim" && prev.elimPhase === "elimination" && targetGame.round !== prev.currentRound) return prev;
 
       // Update rounds with the new result
       const rounds = prev.rounds.map((r) => ({
         ...r,
-        games: r.games.map((g) => (g.id !== gameId ? g : { ...g, result })),
+        games: r.games.map((g) => (g.id !== gameId ? g : { ...g, result, advancingPlayerId: undefined, advancementReason: undefined, advancementResolvedAt: undefined })),
       }));
 
       // Update player scores using the Swiss engine
@@ -1127,11 +1168,12 @@ export function useDirectorState(
   const generateNextRound = useCallback((): { roundNum: number; games: Game[]; players: Player[] } | null => {
     let result: { roundNum: number; games: Game[]; players: Player[] } | null = null;
     setState((prev) => {
+      if (publicationPendingRef.current) return prev;
       const nextRoundNum = prev.currentRound + 1;
 
       // Ensure current round is complete
       const currentRoundData = prev.rounds.find((r) => r.number === prev.currentRound);
-      const allDone = currentRoundData?.games.every((g) => g.result !== "*") ?? false;
+      const allDone = currentRoundData?.games.every((g) => prev.format === "swiss_elim" && prev.elimPhase === "elimination" ? isEliminationGameResolved(g) : g.result !== "*") ?? false;
       if (!allDone) return prev;
 
       // ── Quads format — rounds are pre-generated, just advance ──────────
@@ -1165,28 +1207,8 @@ export function useDirectorState(
           };
         }
 
-        // Swiss phase just completed — auto-generate elimination bracket
-        if (prev.elimPhase === "swiss" && prev.currentRound >= swissRoundCount) {
-          const eligiblePlayers = getPairingEligiblePlayers(prev.players);
-          const cutoffSize = suggestElimCutoff(eligiblePlayers.length);
-          const standings = computeStandings(prev.players, prev.rounds)
-            .filter((standing) => !standing.player.withdrawn);
-          const advancingPlayers = standings.slice(0, cutoffSize).map((s) => s.player);
-          const elimGames = generateEliminationFirstRound(advancingPlayers, nextRoundNum);
-          const newRound: Round = { number: nextRoundNum, status: "in_progress", games: elimGames };
-          const elimRoundsCount = Math.ceil(Math.log2(cutoffSize));
-          result = { roundNum: nextRoundNum, games: elimGames, players: prev.players };
-          return {
-            ...prev,
-            rounds: [...prev.rounds, newRound],
-            currentRound: nextRoundNum,
-            totalRounds: prev.currentRound + elimRoundsCount,
-            elimPhase: "elimination",
-            elimCutoff: cutoffSize,
-            elimPlayers: advancingPlayers,
-            elimRoundLabelText: elimRoundLabel(cutoffSize),
-          };
-        }
+        // Qualification publication is a distinct, reviewed director action.
+        if (prev.elimPhase === "swiss" && prev.currentRound >= swissRoundCount) return prev;
 
         // In elimination phase — advance winners
         if (prev.elimPhase === "elimination") {
@@ -1216,7 +1238,9 @@ export function useDirectorState(
             ...prev,
             rounds: [...prev.rounds, newRound],
             currentRound: nextRoundNum,
-            totalRounds: nextRoundNum + (newGames.length === 1 ? 0 : Math.ceil(Math.log2(playersRemaining))),
+            // The current generated round already accounts for one knockout stage.
+            // Explicit publication fixes the complete plan; do not inflate it on advancement.
+            totalRounds: prev.bracketPublication ? prev.totalRounds : nextRoundNum + Math.max(0, Math.ceil(Math.log2(playersRemaining)) - 1),
             elimRoundLabelText: elimRoundLabel(newGames.length * 2),
           };
         }
@@ -1247,126 +1271,70 @@ export function useDirectorState(
     return result;
   }, []);
 
-  // Generate the elimination bracket with a director-chosen cutoff size (swiss_elim only)
-  // Called when the Swiss phase is complete and the director confirms the cutoff in the modal
-  const generateNextRoundWithCutoff = useCallback((cutoffSize: number): { roundNum: number; games: Game[]; players: Player[]; elimPhase: string; elimPlayers: Player[] } | null => {
-    let result: { roundNum: number; games: Game[]; players: Player[]; elimPhase: string; elimPlayers: Player[] } | null = null;
-    setState((prev) => {
-      if (prev.format !== "swiss_elim" || prev.elimPhase !== "swiss") return prev;
-      const currentRoundData = prev.rounds.find((r) => r.number === prev.currentRound);
-      const allDone = currentRoundData?.games.every((g) => g.result !== "*") ?? false;
-      if (!allDone) return prev;
-      const nextRoundNum = prev.currentRound + 1;
-      const standings = computeStandings(prev.players, prev.rounds)
-        .filter((standing) => !standing.player.withdrawn);
-      const effectiveCutoff = Math.min(cutoffSize, suggestElimCutoff(standings.length));
-      const advancingPlayers = standings.slice(0, effectiveCutoff).map((s) => s.player);
-      const elimGames = generateEliminationFirstRound(advancingPlayers, nextRoundNum);
-      const newRound: Round = { number: nextRoundNum, status: "in_progress", games: elimGames };
-      const elimRoundsCount = Math.ceil(Math.log2(effectiveCutoff));
-      result = { roundNum: nextRoundNum, games: elimGames, players: prev.players, elimPhase: "elimination", elimPlayers: advancingPlayers };
-      return {
-        ...prev,
-        rounds: [...prev.rounds, newRound],
-        currentRound: nextRoundNum,
-        totalRounds: prev.currentRound + elimRoundsCount,
-        elimPhase: "elimination",
-        elimCutoff: effectiveCutoff,
-        elimPlayers: advancingPlayers,
-        elimRoundLabelText: elimRoundLabel(effectiveCutoff),
-      };
-    });
-    return result;
+  const publishBracket = useCallback(async (preview: QualificationPreview) => {
+    if (publicationPendingRef.current) return { applied: false as const, state: stateRef.current, reason: "Bracket publication is already in progress." };
+    const transition = publishLargeEventBracket(stateRef.current, preview);
+    if (!transition.applied || transition.alreadyCommitted) return transition;
+    publicationPendingRef.current = true;
+    setPublishingBracket(true);
+    if (serverSaveTimerRef.current) clearTimeout(serverSaveTimerRef.current);
+    try {
+      const saved = await flushStateToServer(transition.state);
+      if (!saved) return { applied: false as const, state: stateRef.current, reason: "The bracket could not be confirmed by the server. Your Swiss history is retained. Retry publication or reload to recover a committed bracket." };
+      const committed = serverCommittedStateRef.current?.bracketPublication?.fingerprint === preview.fingerprint
+        ? serverCommittedStateRef.current : transition.state;
+      stateRef.current = committed;
+      setState(committed);
+      saveToStorage(tournamentId, committed);
+      return { ...transition, state: committed };
+    } finally {
+      publicationPendingRef.current = false;
+      setPublishingBracket(false);
+    }
+  }, [flushStateToServer, tournamentId]);
+
+  // Compatibility for existing local callers: no automatic transition, ties still require review.
+  const generateNextRoundWithCutoff = useCallback((cutoffSize: number) => {
+    const transition = publishLargeEventBracket(stateRef.current, getQualificationPreview(stateRef.current, cutoffSize));
+    if (!transition.applied) return null;
+    stateRef.current = transition.state;
+    setState(transition.state);
+    const round = transition.state.rounds.find((candidate) => candidate.number === transition.state.currentRound)!;
+    return { roundNum: round.number, games: round.games, players: transition.state.players, elimPhase: "elimination", elimPlayers: transition.state.elimPlayers ?? [] };
   }, []);
 
-  // Reset/override the elimination bracket with a new cutoff size (swiss_elim only)
-  // Safe to call when elimPhase === "elimination" AND no results have been entered yet
-  const resetElimination = useCallback((cutoffSize: number) => {
-    setState((prev) => {
-      if (prev.format !== "swiss_elim" || prev.elimPhase !== "elimination") return prev;
-
-      // Only allow reset if no elimination results have been entered yet
-      const swissRoundCount = prev.swissRounds ?? 0;
-      const elimRoundsInState = prev.rounds.filter((r) => r.number > swissRoundCount);
-      const hasAnyResult = elimRoundsInState.some((r) =>
-        r.games.some((g) => g.result !== "*" && g.whiteId !== "BYE" && g.blackId !== "BYE")
-      );
-      if (hasAnyResult) return prev; // refuse to reset if results already entered
-
-      // Remove all elimination rounds from state
-      const swissRoundsOnly = prev.rounds.filter((r) => r.number <= swissRoundCount);
-
-      // Re-generate with new cutoff
-      const standings = computeStandings(prev.players, swissRoundsOnly)
-        .filter((standing) => !standing.player.withdrawn);
-      const effectiveCutoff = Math.min(cutoffSize, suggestElimCutoff(standings.length));
-      const advancingPlayers = standings.slice(0, effectiveCutoff).map((s) => s.player);
-      const nextRoundNum = swissRoundCount + 1;
-      const elimGames = generateEliminationFirstRound(advancingPlayers, nextRoundNum);
-      const newRound: Round = { number: nextRoundNum, status: "in_progress", games: elimGames };
-      const elimRoundsCount = Math.ceil(Math.log2(effectiveCutoff));
-
-      return {
-        ...prev,
-        rounds: [...swissRoundsOnly, newRound],
-        currentRound: nextRoundNum,
-        totalRounds: swissRoundCount + elimRoundsCount,
-        elimCutoff: effectiveCutoff,
-        elimPlayers: advancingPlayers,
-        elimRoundLabelText: elimRoundLabel(effectiveCutoff),
-      };
-    });
+  const resetElimination = useCallback((_cutoffSize: number) => {
+    return { applied: false as const, reason: "Published bracket paths are fixed. Review qualification before publication; existing game corrections use the one-round-back safeguards." };
   }, []);
-
-  // Advance from Swiss to Elimination phase (swiss_elim format only)
   const advanceToElimination = useCallback((cutoffSize: number) => {
-    setState((prev) => {
-      if (prev.format !== "swiss_elim" || prev.elimPhase !== "cutoff") return prev;
+    return generateNextRoundWithCutoff(cutoffSize);
+  }, [generateNextRoundWithCutoff]);
 
-      // Get standings from the Swiss phase
-      const standings = computeStandings(prev.players, prev.rounds)
-        .filter((standing) => !standing.player.withdrawn);
-      const effectiveCutoff = Math.min(cutoffSize, suggestElimCutoff(standings.length));
-      const advancingPlayers = standings.slice(0, effectiveCutoff).map((s) => s.player);
-
-      // Generate first elimination round
-      const nextRoundNum = prev.currentRound + 1;
-      const elimGames = generateEliminationFirstRound(advancingPlayers, nextRoundNum);
-      const newRound: Round = { number: nextRoundNum, status: "in_progress", games: elimGames };
-
-      // Calculate total rounds needed
-      const elimRoundsCount = Math.ceil(Math.log2(effectiveCutoff));
-
-      return {
-        ...prev,
-        rounds: [...prev.rounds, newRound],
-        currentRound: nextRoundNum,
-        totalRounds: prev.currentRound + elimRoundsCount,
-        elimPhase: "elimination",
-        elimCutoff: effectiveCutoff,
-        elimPlayers: advancingPlayers,
-        elimRoundLabelText: elimRoundLabel(effectiveCutoff),
-      };
-    });
-  }, []);
+  const resolveTiebreak = useCallback((gameId: string, playerId: string, reason: string) => {
+    const transition = resolveLargeEventTiebreak(stateRef.current, gameId, playerId, reason, resultActor);
+    if (transition.applied && !transition.alreadyCommitted) {
+      stateRef.current = transition.state;
+      setState(transition.state);
+      saveToStorage(tournamentId, transition.state);
+      void flushStateToServer(transition.state);
+    }
+    return transition;
+  }, [resultActor, tournamentId, flushStateToServer]);
 
   // Mark tournament as complete after final round results are in
   const completeTournament = useCallback(() => {
-    setState((prev) => ({
-      ...prev,
-      status: "completed",
-      // Mark all rounds as completed so the public snapshot reflects the final state
-      rounds: prev.rounds.map((r) => ({ ...r, status: "completed" as const })),
-      // For Quads: mark all sections as completed
-      ...(prev.quadSections
-        ? {
-            quadSections: prev.quadSections.map((s) => ({
-              ...s,
-              status: "completed" as const,
-            })),
-          }
-        : {}),
-    }));
+    setState((prev) => {
+      if (publicationPendingRef.current) return prev;
+      if (prev.status === "completed") return prev;
+      const official = prev.format === "swiss_elim" ? getLargeEventOfficialResults(prev) : undefined;
+      if (official && official.status !== "resolved") return prev;
+      return {
+        ...prev, status: "completed",
+        ...(official ? { officialResults: official } : {}),
+        rounds: prev.rounds.map((round) => ({ ...round, status: "completed" as const })),
+        ...(prev.quadSections ? { quadSections: prev.quadSections.map((section) => ({ ...section, status: "completed" as const })) } : {}),
+      };
+    });
   }, []);
 
   // Pause / resume tournament
@@ -1390,8 +1358,8 @@ export function useDirectorState(
         return {
           ...r,
           games: r.games.map((g) => {
-            if (g.id === gameIdA) return { ...g, board: gB.board, whiteId: gB.whiteId, blackId: gB.blackId };
-            if (g.id === gameIdB) return { ...g, board: gA.board, whiteId: gA.whiteId, blackId: gA.blackId };
+            if (g.id === gameIdA) return prev.format === "swiss_elim" && prev.elimPhase === "elimination" ? { ...g, board: gB.board } : { ...g, board: gB.board, whiteId: gB.whiteId, blackId: gB.blackId };
+            if (g.id === gameIdB) return prev.format === "swiss_elim" && prev.elimPhase === "elimination" ? { ...g, board: gA.board } : { ...g, board: gA.board, whiteId: gA.whiteId, blackId: gA.blackId };
             return g;
           }),
         };
@@ -1404,7 +1372,9 @@ export function useDirectorState(
     setState((prev) => ({
       ...prev,
       rounds: prev.rounds.map((r) =>
-        r.number === prev.currentRound ? { ...r, games: updatedGames } : r
+        r.number === prev.currentRound ? { ...r, games: prev.format === "swiss_elim" && prev.elimPhase === "elimination"
+          ? r.games.map((game) => ({ ...game, board: updatedGames.find((updated) => updated.id === game.id)?.board ?? game.board }))
+          : updatedGames } : r
       ),
     }));
   }, []);
@@ -1426,6 +1396,7 @@ export function useDirectorState(
   // Creates a bye game (whiteId="BYE", blackId=playerId, result="½-½") and awards ½ point
   const assignBye = useCallback((playerId: string) => {
     setState((prev) => {
+      if (publicationPendingRef.current || (prev.format === "swiss_elim" && prev.elimPhase === "elimination")) return prev;
       if (prev.status === "registration" || prev.status === "completed") return prev;
       if (prev.players.find((player) => player.id === playerId)?.withdrawn) return prev;
       const currentRound = prev.rounds.find((r) => r.number === prev.currentRound);
@@ -1463,6 +1434,7 @@ export function useDirectorState(
   // Revoke a manually assigned bye from a player in the current round
   const revokeBye = useCallback((playerId: string) => {
     setState((prev) => {
+      if (publicationPendingRef.current || (prev.format === "swiss_elim" && prev.elimPhase === "elimination")) return prev;
       const currentRound = prev.rounds.find((r) => r.number === prev.currentRound);
       if (!currentRound) return prev;
       const byeGame = currentRound.games.find(
@@ -1488,7 +1460,7 @@ export function useDirectorState(
   // Update mutable tournament settings from the Settings panel and pre-start Quads controls.
   const updateSettings = useCallback(
     (patch: { tournamentName?: string; totalRounds?: number; roundMinutes?: number; quadSettings?: QuadSettings }) => {
-      setState((prev) => ({ ...prev, ...patch }));
+      setState((prev) => ({ ...prev, ...patch, ...(prev.format === "swiss_elim" && prev.elimPhase !== "elimination" && patch.totalRounds ? { swissRounds: patch.totalRounds } : {}) }));
     },
     []
   );
@@ -1496,6 +1468,7 @@ export function useDirectorState(
   // Swap two players between quad sections (director manual adjustment)
   const swapQuadPlayers = useCallback((playerIdA: string, playerIdB: string) => {
     setState((prev) => {
+      if (publicationPendingRef.current) return prev;
       if (!prev.quadSections || !prev.quadSettings) return prev;
       // Only allow swaps before any results are entered
       const allGames = prev.rounds.flatMap((r) => r.games);
@@ -1515,6 +1488,7 @@ export function useDirectorState(
   // Rename a quad section title
   const renameQuadSection = useCallback((sectionId: string, newName: string) => {
     setState((prev) => {
+      if (publicationPendingRef.current) return prev;
       if (!prev.quadSections) return prev;
       const updatedSections = prev.quadSections.map((s) =>
         s.id === sectionId ? { ...s, name: newName.trim() || s.name } : s
@@ -1533,7 +1507,7 @@ export function useDirectorState(
 
   // Derived values
   const currentRoundData = state.rounds.find((r) => r.number === state.currentRound);
-  const allResultsIn = currentRoundData?.games.every((g) => g.result !== "*") ?? false;
+  const allResultsIn = currentRoundData?.games.every((g) => state.format === "swiss_elim" && state.elimPhase === "elimination" ? isEliminationGameResolved(g) : g.result !== "*") ?? false;
   // For swiss_elim in cutoff phase, block normal "Next Round" — director must use advanceToElimination
   const isSwissElimCutoff = state.format === "swiss_elim" && state.elimPhase === "cutoff";
   const isSwissElimSwissPhaseComplete = state.format === "swiss_elim" && state.elimPhase === "swiss" && state.currentRound >= (state.swissRounds ?? state.totalRounds);
@@ -1615,6 +1589,9 @@ export function useDirectorState(
     correctPreviousRound,
     generateNextRound,
     generateNextRoundWithCutoff,
+    publishBracket,
+    publishingBracket,
+    resolveTiebreak,
     advanceToElimination,
     resetElimination,
     completeTournament,
@@ -1624,6 +1601,8 @@ export function useDirectorState(
     renameQuadSection,
     updateSettings,
     flushStateToServer,
+    adoptServerState,
+    commitTournamentCompletion,
     loadMockQuadsState,
   };
 }

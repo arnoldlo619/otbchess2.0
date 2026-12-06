@@ -21,8 +21,9 @@ import {
   type Game,
   type Round,
 } from "@/lib/tournamentData";
-import { loadTournamentState } from "@/lib/directorState";
-import { computeStandings } from "@/lib/swiss";
+import { loadTournamentState, type DirectorState } from "@/lib/directorState";
+import { computeStandings, type StandingRow } from "@/lib/swiss";
+import { getLargeEventOfficialResults, getOfficialTournamentStandings } from "@/lib/largeEvent";
 import { calculateQuadStandings, type QuadSettings } from "@/lib/quads";
 import { getTournamentConfig, registerTournament } from "@/lib/tournamentRegistry";
 import { getTournamentFormatLabel } from "@/lib/formatRegistry";
@@ -569,15 +570,18 @@ function WallChart({
 }
 
 // ─── Standings Table ──────────────────────────────────────────────────────────
-function StandingsTable({ players, rounds, isDark, isQuads = false, quadSection, quadSettings }: {
+function StandingsTable({ players, rounds, isDark, isQuads = false, quadSection, quadSettings, officialRows, podiumPlayerIds }: {
   players: Player[];
   rounds: Round[];
   isDark: boolean;
   isQuads?: boolean;
   quadSection?: { id: string; name: string; type: "quad" | "bottom_swiss"; playerIds: string[]; orderIndex?: number; ratingMin?: number; ratingMax?: number; localSeeds?: Record<string, number>; status?: "pending" | "in_progress" | "completed" };
   quadSettings?: Pick<QuadSettings, "tiebreakOrder">;
+  officialRows?: StandingRow[];
+  podiumPlayerIds?: string[];
 }) {
   const standingRows = useMemo(() => {
+    if (officialRows) return officialRows;
     if (!isQuads || !quadSection) return computeStandings(players, rounds);
     const games = rounds.flatMap((round) => round.games);
     const section = {
@@ -606,7 +610,7 @@ function StandingsTable({ players, rounds, isDark, isQuads = false, quadSection,
         matchL: 0,
       }] : [];
     });
-  }, [isQuads, players, quadSection, quadSettings?.tiebreakOrder, rounds]);
+  }, [isQuads, players, quadSection, quadSettings?.tiebreakOrder, rounds, officialRows]);
   const medals = ["🥇", "🥈", "🥉"];
   const borderColor = isDark ? "border-white/08" : "border-[#ADBC9F]/70";
   const textMuted = isDark ? "text-white/40" : "text-[#436850]";
@@ -637,7 +641,7 @@ function StandingsTable({ players, rounds, isDark, isQuads = false, quadSection,
           {standingRows.map((row, i) => (
             <tr key={row.player.id} className={`transition-colors ${i % 2 === 0 ? rowBg : altRowBg}`}>
               <td className={`px-4 py-3 border-b ${borderColor} text-center`}>
-                {i < 3 ? (
+                {i < 3 && (!podiumPlayerIds || podiumPlayerIds.includes(row.player.id)) ? (
                   <span className="text-base">{medals[i]}</span>
                 ) : (
                   <span className={`text-xs font-bold ${textMuted}`}>{row.rank}</span>
@@ -709,6 +713,12 @@ export default function PrintPage() {
     status: string;
     quadSections?: NonNullable<import("@/lib/directorState").DirectorState["quadSections"]>;
     quadSettings?: import("@/lib/quads").QuadSettings;
+    swissRounds?: DirectorState["swissRounds"];
+    elimPhase?: DirectorState["elimPhase"];
+    elimPlayers?: DirectorState["elimPlayers"];
+    elimCutoff?: DirectorState["elimCutoff"];
+    bracketPublication?: DirectorState["bracketPublication"];
+    officialResults?: DirectorState["officialResults"];
   } | null>(null);
   const [serverLoading, setServerLoading] = useState(false);
   const [serverNotFound, setServerNotFound] = useState(false);
@@ -723,7 +733,7 @@ export default function PrintPage() {
     setServerLoading(true);
     fetch(`/api/public/tournament/${encodeURIComponent(tournamentId)}`)
       .then(r => r.ok ? r.json() : null)
-      .then((data: { players?: Player[]; rounds?: Round[]; currentRound?: number; totalRounds?: number; format?: string; tournamentName?: string; venue?: string; date?: string; status?: string; quadSections?: NonNullable<import("@/lib/directorState").DirectorState["quadSections"]>; quadSettings?: import("@/lib/quads").QuadSettings } | null) => {
+      .then((data: (Partial<DirectorState> & { venue?: string; date?: string }) | null) => {
         if (!data) { setServerNotFound(true); setServerLoading(false); return; }
         setServerState({
           players: (data.players ?? []) as Player[],
@@ -737,6 +747,12 @@ export default function PrintPage() {
           status: data.status ?? "completed",
           quadSections: data.quadSections,
           quadSettings: data.quadSettings,
+          swissRounds: data.swissRounds,
+          elimPhase: data.elimPhase,
+          elimPlayers: data.elimPlayers,
+          elimCutoff: data.elimCutoff,
+          bracketPublication: data.bracketPublication,
+          officialResults: data.officialResults,
         });
         setServerLoading(false);
       })
@@ -758,13 +774,20 @@ export default function PrintPage() {
   const effectiveFormat = realConfig?.format ?? effectiveState?.format ?? "swiss";
   const effectiveQuadSections = realState?.quadSections ?? serverState?.quadSections ?? [];
   const effectiveQuadSettings = realState?.quadSettings ?? serverState?.quadSettings;
+  const largeEventState = !isDemo && effectiveFormat === "swiss_elim" && effectiveState
+    ? { ...effectiveState, tournamentId, tournamentName: realConfig?.name ?? (effectiveState as { name?: string }).name ?? "Tournament", format: "swiss_elim", roundMinutes: 25 } as DirectorState
+    : undefined;
+  const officialRows = largeEventState ? getOfficialTournamentStandings(largeEventState) : undefined;
+  const official = largeEventState ? largeEventState.officialResults ?? getLargeEventOfficialResults(largeEventState) : undefined;
+  const officialResolved = official?.status === "resolved";
+  const podiumPlayerIds = official ? officialResolved ? official.placements.filter(placement => placement.place <= 3).map(placement => placement.playerId) : [] : undefined;
   const tournament = isDemo ? DEMO_TOURNAMENT : effectiveState ? {
     name: realConfig?.name ?? (effectiveState as { name?: string }).name ?? "Tournament",
     venue: realConfig?.venue ?? (effectiveState as { venue?: string }).venue ?? "",
     date: realConfig?.date ?? (effectiveState as { date?: string }).date ?? new Date().toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }),
     timeControl: realConfig?.timePreset ?? "Standard",
     format: effectiveFormat,
-    rounds: realConfig?.rounds ?? effectiveState.totalRounds,
+    rounds: effectiveFormat === "swiss_elim" ? effectiveState.totalRounds : realConfig?.rounds ?? effectiveState.totalRounds,
     currentRound: effectiveState.currentRound,
     players: effectiveState.players,
     roundData: effectiveState.rounds,
@@ -773,9 +796,9 @@ export default function PrintPage() {
   const players = tournament?.players ?? [];
 
   // Detect elimination/swiss_elim format
-  const isElimFormat = realConfig?.format === "elimination" || realConfig?.format === "swiss_elim";
-  const swissRoundsCount = (realConfig as { swissRounds?: number } | undefined)?.swissRounds ?? 0;
-  const elimStartRound = realConfig?.format === "swiss_elim" ? swissRoundsCount + 1 : 1;
+  const isElimFormat = effectiveFormat === "elimination" || effectiveFormat === "swiss_elim";
+  const swissRoundsCount = effectiveState?.swissRounds ?? realConfig?.swissPhaseRounds ?? realConfig?.swissRounds ?? 0;
+  const elimStartRound = effectiveFormat === "swiss_elim" ? swissRoundsCount + 1 : 1;
 
   const sectionTabs = [
     ...(isElimFormat ? [{ id: "bracket" as const, label: "Bracket", icon: "🏆" }] : []),
@@ -787,7 +810,7 @@ export default function PrintPage() {
   ];
 
   // Show loading skeleton while fetching from server
-  if (!isDemo && !effectiveState && serverLoading) {
+  if (!isDemo && !effectiveState && (serverLoading || !serverNotFound)) {
     return (
       <div className={`min-h-screen flex items-center justify-center ${isDark ? "bg-[oklch(0.18_0.05_145)]" : "bg-[#F7FAF8]"}`}>
         <div className="text-center">
@@ -1121,7 +1144,9 @@ export default function PrintPage() {
                   Current Standings
                 </h2>
                 <p className={`text-sm mt-0.5 ${isDark ? "text-white/40" : "text-[#436850]"}`}>
-                  {effectiveFormat === "quads"
+                  {effectiveFormat === "swiss_elim"
+                    ? officialResolved ? "Official final and consolation placements; recorded game points are unchanged." : "Final placements are pending director resolution. Recorded game statistics are shown."
+                    : effectiveFormat === "quads"
                     ? `Sorted by points, then Head-to-Head, then Sonneborn-Berger. Updated after Round ${safeTournament.currentRound - 1}.`
                     : `Sorted by points, then Buchholz tiebreak, then ${ratingType === "blitz" ? "Blitz" : "Rapid"} ELO. Updated after Round ${safeTournament.currentRound - 1}.`
                   }
@@ -1162,7 +1187,7 @@ export default function PrintPage() {
                 </div>
               ) : (
                 <>
-                  <StandingsTable players={players} rounds={safeTournament.roundData as Round[]} isDark={isDark} isQuads={effectiveFormat === "quads"} />
+                  <StandingsTable players={players} rounds={safeTournament.roundData as Round[]} isDark={isDark} isQuads={effectiveFormat === "quads"} officialRows={officialRows} podiumPlayerIds={podiumPlayerIds} />
                   <p className={`text-xs ${isDark ? "text-white/25" : "text-[#436850]/70"}`}>
                     {effectiveFormat === "quads"
                       ? "Tiebreak: Sonneborn-Berger (opponent scores weighted by result) · W = Wins · D = Draws · L = Losses"

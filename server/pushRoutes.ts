@@ -10,7 +10,8 @@ import webpush from "web-push";
 import { nanoid } from "nanoid";
 import { eq, and } from "drizzle-orm";
 import { getDb } from "./db.js";
-import { pushSubscriptions } from "../shared/schema.js";
+import { pushSubscriptions, tournamentState, userTournaments } from "../shared/schema.js";
+import { getTokenPayload } from "./authCore.js";
 import { logger } from "./logger.js";
 import { validate, pushSubscribeSchema, pushNotifySchema } from "./validation.js";
 import { rateLimit, ipKeyGenerator } from "express-rate-limit";
@@ -265,6 +266,24 @@ export function createPushRouter(): Router {
   // POST /notify/:tournamentId/tournament-complete
   router.post("/notify/:tournamentId/tournament-complete", async (req, res) => {
     const { tournamentId } = req.params;
+    // Large Event completion is delivered only by the atomic /end commit. A browser
+    // retry or obsolete caller cannot overwrite the winner or send another announcement.
+    try {
+      const db = await getDb();
+      const [row] = await db.select().from(tournamentState).where(eq(tournamentState.tournamentId, tournamentId)).limit(1);
+      if (row) {
+        const state = JSON.parse(row.stateJson) as Record<string, unknown>;
+        if (state.format === "swiss_elim") {
+          const [owner] = await db.select({ userId: userTournaments.userId }).from(userTournaments).where(eq(userTournaments.tournamentId, tournamentId)).limit(1);
+          if (!owner || getTokenPayload(req)?.sub !== owner.userId) return res.status(403).json({ error: "Not the tournament owner" });
+          if (state.status !== "completed" || !state.completionAnnouncement) return res.status(409).json({ error: "completion_not_committed" });
+          return res.json({ ok: true, alreadyAnnounced: true, sent: 0, failed: 0, officialResults: state.officialResults });
+        }
+      }
+    } catch (error) {
+      logger.error("[push] Failed to validate completion receipt", error);
+      return res.status(500).json({ error: "Failed to validate completion" });
+    }
     const { tournamentName, championName, standings } = req.body as {
       tournamentName: string;
       championName: string;
@@ -317,4 +336,21 @@ export function createPushRouter(): Router {
   });
 
   return router;
+}
+
+/** Called only after an atomic completion receipt has been committed. */
+export async function sendOfficialCompletionPush(tournamentId: string, state: Record<string, unknown>) {
+  if (!process.env.VAPID_PUBLIC_KEY || !process.env.VAPID_PRIVATE_KEY) return { ok: true, sent: 0, failed: 0 };
+  const { officialCompletionPayload } = await import("./largeEventPersistence.js");
+  const payload = officialCompletionPayload(state);
+  const ranks = new Map(payload.standings.map((entry) => [entry.username.toLowerCase(), entry]));
+  return broadcastPush(tournamentId, (row) => {
+    const rank = row.chessUsername ? ranks.get(row.chessUsername.toLowerCase()) : undefined;
+    return JSON.stringify({
+      title: rank?.rank === 1 ? `You Won ${payload.tournamentName}!` : "Tournament Complete!",
+      body: rank ? `You finished #${rank.rank} with ${rank.points} pts. Champion: ${payload.championName}.` : `${payload.tournamentName} — Champion: ${payload.championName}.`,
+      icon: PUSH_ICON, badge: PUSH_BADGE, tag: `otb-tournament-complete-${tournamentId}`, url: `/tournament/${tournamentId}/results`,
+      officialResults: state.officialResults,
+    });
+  }, "Official tournament-complete");
 }

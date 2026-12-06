@@ -62,6 +62,16 @@ export interface Game {
   result: Result;
   duration?: string;
   gameIndex?: 0 | 1;
+  /** Zero-indexed match position in an elimination round, independent of board numbering. */
+  bracketSlot?: number;
+  /** Parent match IDs feeding this elimination or consolation match, in bracket order. */
+  sourceGameIds?: string[];
+  /** Director-selected contestant advancing after a recorded knockout draw. */
+  advancingPlayerId?: string;
+  /** Playoff or ruling used to resolve a knockout draw. */
+  advancementReason?: string;
+  /** ISO timestamp of the director's advancement resolution. */
+  advancementResolvedAt?: string;
   /** True for the 3rd-place consolation match in swiss_elim format */
   isThirdPlace?: boolean;
   /** Section ID for quads format — identifies which quad/section this game belongs to */

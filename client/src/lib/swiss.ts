@@ -727,6 +727,55 @@ export function elimRoundLabel(playersRemaining: number): string {
   return `Round of ${playersRemaining}`;
 }
 
+/** A knockout draw keeps its score; only a valid, separately recorded decision advances it. */
+export function getAdvancingPlayerId(game: Game): string | null {
+  if (game.result === "*") return null;
+  if (!game.whiteId || !game.blackId || game.whiteId === game.blackId) return null;
+  if (game.whiteId === "BYE") return game.blackId;
+  if (game.blackId === "BYE") return game.whiteId;
+  if (game.result === "1-0") return game.whiteId;
+  if (game.result === "0-1") return game.blackId;
+  if (
+    game.result === "½-½" &&
+    (game.advancingPlayerId === game.whiteId || game.advancingPlayerId === game.blackId)
+  ) {
+    return game.advancingPlayerId;
+  }
+  return null;
+}
+
+export function isEliminationGameResolved(game: Game): boolean {
+  return getAdvancingPlayerId(game) !== null;
+}
+
+export function getEliminationLoserId(game: Game): string | null {
+  if (game.whiteId === "BYE" || game.blackId === "BYE") return null;
+  const advancingId = getAdvancingPlayerId(game);
+  if (!advancingId) return null;
+  return advancingId === game.whiteId ? game.blackId : game.whiteId;
+}
+
+/** Legacy brackets retain stored array order; board numbers are presentation only. */
+function orderedEliminationGames(games: Game[]): Game[] {
+  return games
+    .map((game, index) => ({ game, index }))
+    .filter(({ game }) => !game.isThirdPlace)
+    .sort((a, b) =>
+      (a.game.bracketSlot ?? a.index) - (b.game.bracketSlot ?? b.index) || a.index - b.index
+    )
+    .map(({ game }) => game);
+}
+
+function hasKnownEliminationPlayers(game: Game, playerIds: Set<string>): boolean {
+  return [game.whiteId, game.blackId].every((id) => id === "BYE" || playerIds.has(id));
+}
+
+/** Expand each seed against its complement to keep the strongest seeds in separate halves. */
+function balancedSeedOrder(bracketSize: number): number[] {
+  if (bracketSize === 2) return [1, 2];
+  return balancedSeedOrder(bracketSize / 2).flatMap((seed) => [seed, bracketSize + 1 - seed]);
+}
+
 export function generateEliminationFirstRound(
   seededPlayers: Player[],
   roundNumber: number
@@ -735,39 +784,37 @@ export function generateEliminationFirstRound(
   if (n < 2) return [];
 
   const fullBracketSize = nextPowerOf2(n);
+  const seedOrder = balancedSeedOrder(fullBracketSize);
   const games: Game[] = [];
-  let board = 1;
 
-  const halfBracket = fullBracketSize / 2;
-  for (let i = 0; i < halfBracket; i++) {
-    const topSeedIdx = i;
-    const bottomSeedIdx = fullBracketSize - 1 - i;
+  for (let i = 0; i < fullBracketSize; i += 2) {
+    const bracketSlot = i / 2;
+    const board = bracketSlot + 1;
+    const topPlayer = seededPlayers[seedOrder[i] - 1];
+    const bottomPlayer = seededPlayers[seedOrder[i + 1] - 1];
 
-    if (bottomSeedIdx >= n) {
+    if (!topPlayer || !bottomPlayer) {
       games.push({
         id: `r${roundNumber}b${board}`,
         round: roundNumber,
         board,
+        bracketSlot,
         whiteId: "BYE",
-        blackId: seededPlayers[topSeedIdx].id,
+        blackId: (topPlayer ?? bottomPlayer).id,
         result: "1-0" as Result, // bye = auto-advance (1 full point)
       });
-      board++;
       continue;
     }
-
-    const topPlayer = seededPlayers[topSeedIdx];
-    const bottomPlayer = seededPlayers[bottomSeedIdx];
 
     games.push({
       id: `r${roundNumber}b${board}`,
       round: roundNumber,
       board,
+      bracketSlot,
       whiteId: topPlayer.id,
       blackId: bottomPlayer.id,
       result: "*" as Result,
     });
-    board++;
   }
 
   return games;
@@ -778,61 +825,30 @@ export function generateEliminationNextRound(
   allPlayers: Player[],
   roundNumber: number
 ): Game[] {
-  const playerMap = new Map(allPlayers.map((p) => [p.id, p]));
-
-  const sortedGames = [...previousRoundGames].sort((a, b) => a.board - b.board);
-  const winners: Player[] = [];
-
-  for (const game of sortedGames) {
-    let winnerId: string | null = null;
-
-    if (game.whiteId === "BYE") {
-      winnerId = game.blackId;
-    } else if (game.blackId === "BYE") {
-      winnerId = game.whiteId;
-    } else if (game.result === "1-0") {
-      winnerId = game.whiteId;
-    } else if (game.result === "0-1") {
-      winnerId = game.blackId;
-    } else {
-      continue;
-    }
-
-    const winner = playerMap.get(winnerId);
-    if (winner) winners.push(winner);
-  }
-
-  if (winners.length < 2) return [];
+  const playerIds = new Set(allPlayers.map((p) => p.id));
+  const sortedGames = orderedEliminationGames(previousRoundGames);
+  // Never compact a partial/ambiguous field or turn a missing parent into a substitute bye.
+  if (sortedGames.length < 2 || sortedGames.length % 2 !== 0) return [];
+  if (sortedGames.some((game) =>
+    !isEliminationGameResolved(game) || !hasKnownEliminationPlayers(game, playerIds)
+  )) return [];
 
   const games: Game[] = [];
-  let board = 1;
-
-  for (let i = 0; i < winners.length; i += 2) {
-    if (i + 1 >= winners.length) {
-      games.push({
-        id: `r${roundNumber}b${board}`,
-        round: roundNumber,
-        board,
-        whiteId: "BYE",
-        blackId: winners[i].id,
-        result: "1-0" as Result,
-      });
-      board++;
-      continue;
-    }
-
-    const p1 = winners[i];
-    const p2 = winners[i + 1];
-
+  for (let i = 0; i < sortedGames.length; i += 2) {
+    const bracketSlot = i / 2;
+    const board = bracketSlot + 1;
+    const parent1 = sortedGames[i];
+    const parent2 = sortedGames[i + 1];
     games.push({
       id: `r${roundNumber}b${board}`,
       round: roundNumber,
       board,
-      whiteId: p1.id,
-      blackId: p2.id,
+      bracketSlot,
+      sourceGameIds: [parent1.id, parent2.id],
+      whiteId: getAdvancingPlayerId(parent1)!,
+      blackId: getAdvancingPlayerId(parent2)!,
       result: "*" as Result,
     });
-    board++;
   }
 
   return games;
@@ -857,29 +873,22 @@ export function generateThirdPlaceGame(
   allPlayers: Player[],
   roundNumber: number,
 ): Game | null {
-  const playerMap = new Map(allPlayers.map((p) => [p.id, p]));
-  const losers: Player[] = [];
-
-  const sorted = [...semiFinalGames].sort((a, b) => a.board - b.board);
-  for (const game of sorted) {
-    if (game.whiteId === "BYE" || game.blackId === "BYE") continue;
-    let loserId: string | null = null;
-    if (game.result === "1-0") loserId = game.blackId;
-    else if (game.result === "0-1") loserId = game.whiteId;
-    if (loserId) {
-      const loser = playerMap.get(loserId);
-      if (loser) losers.push(loser);
-    }
-  }
-
-  if (losers.length < 2) return null;
+  const playerIds = new Set(allPlayers.map((p) => p.id));
+  const sorted = orderedEliminationGames(semiFinalGames);
+  if (sorted.length !== 2) return null;
+  if (sorted.some((game) => !hasKnownEliminationPlayers(game, playerIds))) return null;
+  const loser1 = getEliminationLoserId(sorted[0]);
+  const loser2 = getEliminationLoserId(sorted[1]);
+  if (!loser1 || !loser2) return null;
 
   return {
     id: `r${roundNumber}b99`,
     round: roundNumber,
     board: 99,
-    whiteId: losers[0].id,
-    blackId: losers[1].id,
+    bracketSlot: 1, // Final occupies slot 0; consolation has its own stable position.
+    sourceGameIds: [sorted[0].id, sorted[1].id],
+    whiteId: loser1,
+    blackId: loser2,
     result: "*" as Result,
     isThirdPlace: true,
   };

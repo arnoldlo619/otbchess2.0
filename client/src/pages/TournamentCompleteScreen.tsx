@@ -10,6 +10,8 @@ import { PlayerAvatar } from "@/components/PlayerAvatar";
 import { useAuth } from "@/hooks/useAuth";
 import AuthModal from "@/components/AuthModal";
 import type { Player } from "@/lib/tournamentData";
+import type { DirectorState } from "@/lib/directorState";
+import { getLargeEventOfficialResults, getOfficialTournamentStandings } from "@/lib/largeEvent";
 
 /** Shown only to unauthenticated (guest) players after the tournament ends. */
 function GuestAccountPrompt({
@@ -86,6 +88,7 @@ interface TournamentCompleteProps {
   username: string;
   playerDisplayName?: string;
   players: Player[];
+  state?: DirectorState;
   isDark: boolean;
   clubId?: string | null;
   clubName?: string | null;
@@ -101,6 +104,7 @@ export function TournamentCompleteScreen({
   username,
   playerDisplayName = "",
   players,
+  state,
   isDark,
   clubId,
   clubName,
@@ -114,7 +118,7 @@ export function TournamentCompleteScreen({
   const divider = isDark ? "border-white/08" : "border-[#ADBC9F]/70";
 
   // Sort by points desc, buchholz tiebreak, then ELO
-  const sorted = [...players].sort((a, b) => {
+  const sorted = state?.format === "swiss_elim" ? getOfficialTournamentStandings(state).map(row => ({ ...row.player, points: row.points })) : [...players].sort((a, b) => {
     if (b.points !== a.points) return b.points - a.points;
     if (b.buchholz !== a.buchholz) return b.buchholz - a.buchholz;
     return b.elo - a.elo;
@@ -133,7 +137,8 @@ export function TournamentCompleteScreen({
   };
 
   // Podium order: 2nd, 1st, 3rd (visual left-center-right)
-  const podiumPlayers = [sorted[1], sorted[0], sorted[2]].filter(Boolean);
+  const official = state?.format === "swiss_elim" ? state.officialResults ?? getLargeEventOfficialResults(state) : null;
+  const podiumPlayers = [sorted[1], sorted[0], sorted[2]].filter(player => Boolean(player) && (!official || official.placements.some(placement => placement.playerId === player.id && placement.place <= 3)));
 
   const podiumColor = (idx: number) => {
     if (idx === 1)
@@ -149,6 +154,7 @@ export function TournamentCompleteScreen({
       : "bg-orange-50 text-orange-600";
   };
 
+  if (official && official.status !== "resolved") return <main className={`min-h-screen p-6 ${bg}`}><h1 className={`text-xl font-bold ${textMain}`}>Official results pending</h1><p className={`mt-3 ${textMuted}`}>{official.reason}</p><Link className="mt-4 inline-block underline" href={`/tournament/${tournamentId}`}>View bracket and qualification history</Link></main>;
   return (
     <div className={`min-h-screen ${bg} flex flex-col`}>
       {/* ── Header ─────────────────────────────────────────────────────────── */}

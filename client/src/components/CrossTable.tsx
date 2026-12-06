@@ -9,6 +9,7 @@ import { useRef, useCallback, useState } from "react";
 import { Download, Loader2 } from "lucide-react";
 import type { Player, Round } from "@/lib/tournamentData";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
+import type { StandingRow } from "@/lib/swiss";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 interface CrossTableProps {
@@ -16,6 +17,7 @@ interface CrossTableProps {
   rounds: Round[];
   tournamentName: string;
   isDark: boolean;
+  standings?: StandingRow[];
 }
 
 // Result from row-player's perspective
@@ -120,7 +122,8 @@ function ResultCell({ cell, isDark }: { cell: Cell; isDark: boolean }) {
 }
 
 // ─── Main Component ───────────────────────────────────────────────────────────
-export default function CrossTable({ players, rounds, tournamentName, isDark }: CrossTableProps) {
+export default function CrossTable({ players: roster, rounds, tournamentName, isDark, standings }: CrossTableProps) {
+  const players = standings ? standings.map(row => ({ ...row.player, points: row.points, buchholz: row.buchholz })) : roster;
   const matrix = buildMatrix(players, rounds);
   const tableRef = useRef<HTMLDivElement>(null);
   const [exporting, setExporting] = useState(false);

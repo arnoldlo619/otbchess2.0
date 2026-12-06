@@ -1,0 +1,73 @@
+{
+  "capturedAtUtc": "2026-12-06T11:47:12.818726+00:00",
+  "head": "e7a37ce8d203b0dbb572a3d2849b14a8c094711f",
+  "algorithm": "sha256",
+  "sourceMode": "Existing local Vite dev server; not a production build or deployed target",
+  "modifiedAndUntrackedSourceHashes": {
+    "client/src/__tests__/eliminationBracketView.test.ts": "0bc953e31a66a17948a6f8b478604597031bdb56f95218c6155ba88d6073cbae",
+    "client/src/__tests__/eliminationEngine.test.ts": "ec8f46c8d33ab9fabeed2a0140b3636918da6976e4b05e94f6c88d82a032bb3c",
+    "client/src/__tests__/publicBracketView.test.ts": "ab033efcc4f214fa3024ef959c98c0c76c492c14c5f3d43ac72d9801ba24afe2",
+    "client/src/components/BracketPrintSection.tsx": "90e8eb4963efa0e54b143229a85cd40fd8443d74d97704d6719c459e38d81069",
+    "client/src/components/CrossTable.tsx": "ac32b03f81c2597637504baae9b0b22a13456851bc4a5cbc785f49a2d374c773",
+    "client/src/components/EliminationBracketView.tsx": "b64aedf3fd71dd7e849a0406b36ca7a0885d1f749db7e550cd64c3909a386356",
+    "client/src/components/MobileBracketCarousel.tsx": "318331db8b846c705c25289b50ef8ed13d802c83d949dc8daef065d755e65a17",
+    "client/src/components/PublicBracketView.tsx": "72ec72d4a124193462f6e62d58f26b9b1f24e74595978797c4b7e7f1553922cc",
+    "client/src/components/SwissPhaseSummaryModal.tsx": "14addd18c738d02ad41f1273fa81b4087bde5a07459d4170720e2195189b80ec",
+    "client/src/components/SwissStandingsPanel.tsx": "22405628bfd37ada9b0fcb154743b2b858ca5e17e381235b2e69abeaea729a40",
+    "client/src/components/TiebreakResolutionControl.tsx": "713305478c747c89a5fb22515e2aa2c1e8dc41406b8501f9db2cc81002d4cfca",
+    "client/src/components/TournamentWizard.tsx": "f2b9730221998dde6143ea2dbe7dfccbbe7d24053fe04b2f66b930d71cd856bb",
+    "client/src/lib/bracketDisplay.ts": "37e2a7f70f243fc56f7bca6d98baeef121e36fce59498900be507310d78d69c1",
+    "client/src/lib/directorState.ts": "894e70f4c1ce985b0a21331eec650572e6067f9479d7aa66540013319f6716cf",
+    "client/src/lib/largeEvent.ts": "1a9d8c6be7d35b324b23e96eb53b468d47be628a6bab57a13c0c685dba06a225",
+    "client/src/lib/performanceStats.ts": "ee5001a6a35f8e4c551825eb4c1039e7594bae2a8224eb87dc0bab30909d6f59",
+    "client/src/lib/swiss.ts": "1c7aeaa959a31fa5e1b6d978a8741aa9b767cb36349faf40f5c909098dac835f",
+    "client/src/lib/tournamentData.ts": "e4838f82f9a114efe1191de41d99e6ef51e7e512450a24835f716efb0a84b206",
+    "client/src/lib/tournamentRegistry.ts": "1c6408ffc3c42b832fecf79ea25d4c40788ccfca3bdeda6ddbbaac10e345f474",
+    "client/src/pages/Director.tsx": "5b6a00c3fd763534f96367f632f8aebe71c2190fd9a9e86fe6094dde8e77760f",
+    "client/src/pages/FinalStandings.tsx": "cf18da73c794485f9568bfbfc7261ea4df326356f5559ea13d6960d416cb32ca",
+    "client/src/pages/PlayerView.tsx": "32bd6487a22e6ab50c0bba00b91ffd3c05c63ebbc61ae3bd1f490c4709d3b2be",
+    "client/src/pages/Print.tsx": "920b14a2eb475dd7e7b8c870123ff8537a976de047fa08a2731e495720e4c556",
+    "client/src/pages/Report.tsx": "dc49b76185034c122a5e40700d2ec1095e28e8928b30d8c1b86440e92e7a61c1",
+    "client/src/pages/Tournament.tsx": "5074fe28aa188c44670ba0a0bf700a2a3a6c46deed4cb8d3139919ee4b1310db",
+    "client/src/pages/TournamentCompleteScreen.tsx": "b3bbb978b603e3bd1d9828d7c725b8ce03383b7bb56cb066f3cf5e4d20023c42",
+    "e2e/large-event-audit.spec.ts": "685db241c424b57a76c15c5d8ab9b9b0b9626ec04e6da5c081ad47c0a90d17db",
+    "server/__tests__/largeEventNotification.test.ts": "2bdeec5cac598679c51bdad00a5ae5479fa5b79e7de823d23cac758945bb095d",
+    "server/__tests__/largeEventPersistence.test.ts": "ad9166978d717dd62f5236e07cecbd528b991775723b220d93f9603bd9c87bde",
+    "server/__tests__/largeEventRoutes.test.ts": "9fe16ef941c34ed1d85fccf908cc9a8e656de648cc6c8ca18674ab726c09e108",
+    "server/clubTournamentLeaderboard.ts": "908814354717d0c8fc214e1c917c3cb553245871c98af68b58c62b71b400bec3",
+    "server/index.ts": "b70760ec77851db43f845184e795d288e876daf467ce93f847fd2a94ff974eb5",
+    "server/largeEventPersistence.ts": "91974bfc61822cc3368b3f52a87d4269e7cae91c0d8381ec8db0fd46e041c0de",
+    "server/publicSnapshot.ts": "37d862fa25904d822efbfbea110edfa46c1e57cde9d06f1b393685bdf8dfe072",
+    "server/pushRoutes.ts": "0d976bdc03f9a9f7fdb60c0b0ec9ba15216f3226b9f24bc76f628129eb3d2e5b",
+    "tests/fixtures/large-event-audit.ts": "8582947e6f78d3aea895ce8e7e56410d117e4ec5e5e55098bb46134e8a04be56",
+    "tests/large-event-bracket-engine.test.ts": "7e289c818d9c31630df4de040c3e02346df422402474d3d4710ed107cb45f470",
+    "tests/large-event-director-runtime.test.tsx": "f21cb2099ec40536efbeb62f99614d5e56ab12aa1fef9fbb29376b00b1993354",
+    "tests/large-event-results-outlets.test.tsx": "38618d9f7fa0233996853199fe98902d86363ac75b9b05a9c00f1778fd9e63e7",
+    "tests/large-event-screens-audit.test.tsx": "607c4ccd84788824e39ba3b213d800c33d1b53781918a058801ab8967c7358bf",
+    "tests/large-event-setup-audit.test.tsx": "15968dd9b1bd3d9582438dc543219ec48544d9cb93af2a12abbdd501c0c6eb7c",
+    "tests/large-event-state-audit.test.ts": "0fed3022782be04f31650075f69f8985d76cb9722c427b53e84340f22a328dc7",
+    "tests/large-event-ui-integrations.test.tsx": "0292b1007e34a38d11df073f25ade2366b28d31558c63b80fb7ec6c4d77f392e"
+  },
+  "changedDuringFullBrowserRun": [],
+  "beforeFingerprintFile": "/home/ubuntu/large-event-qa/browser-source-before.json",
+  "chromium": "Chromium 156.0.8078.73 built on Ubuntu 24.04.5 LTS",
+  "sourceMapSha256": "340321d854f672e63d1d24fd0ad43a711959992a29ad5a4c119d3b377434f239",
+  "fourDeliverableScreenshots": {
+    "mobile-chromium-dark-cutoff-confirmation-100-players-top64.png": {
+      "sha256": "fd71eaf1c626e1dff2306226c7bd03072dd8c0dcb46461df881dc7f4f2f4556a",
+      "modifiedAtUtc": "2026-12-06T11:42:41.361669+00:00"
+    },
+    "mobile-chromium-light-eliminated-player-outside-top8.png": {
+      "sha256": "c56adcba498781b9d4f43fb75c4d8b6755d5e93196ba243021848733dad099a7",
+      "modifiedAtUtc": "2026-12-06T11:41:44.185008+00:00"
+    },
+    "mobile-chromium-dark-final-podium-drawn-final-upset-consolation.png": {
+      "sha256": "5060a1188390de4db0964e3b56815740b370502010790779f99abf9ed46c414e",
+      "modifiedAtUtc": "2026-12-06T11:43:42.138408+00:00"
+    },
+    "mobile-chromium-dark-unresolved-draw-final-participant.png": {
+      "sha256": "a249edc07091e57af453ba1c914a45f1e49fd5d1c1d4fe7778ee7318dd60b6dd",
+      "modifiedAtUtc": "2026-12-06T11:43:38.326361+00:00"
+    }
+  }
+}

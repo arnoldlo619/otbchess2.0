@@ -18,7 +18,8 @@
 import { useMemo } from "react";
 import { Crown, Trophy } from "lucide-react";
 import { type Player, type Game, type Round } from "@/lib/tournamentData";
-import { elimRoundLabel } from "@/lib/swiss";
+import { elimRoundLabel, getAdvancingPlayerId, isEliminationGameResolved } from "@/lib/swiss";
+import { getBracketDisplayRounds } from "@/lib/bracketDisplay";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -30,6 +31,8 @@ interface MatchResult {
   result: string;
   isBye: boolean;
   winnerId: string | null;
+  isThirdPlace: boolean;
+  resolved: boolean;
 }
 
 interface BracketRound {
@@ -40,13 +43,7 @@ interface BracketRound {
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-function getWinnerId(game: Game): string | null {
-  if (game.whiteId === "BYE") return game.blackId;
-  if (game.blackId === "BYE") return game.whiteId;
-  if (game.result === "1-0") return game.whiteId;
-  if (game.result === "0-1") return game.blackId;
-  return null; // in progress or draw
-}
+function getWinnerId(game: Game): string | null { return getAdvancingPlayerId(game); }
 
 function buildBracketRounds(
   rounds: Round[],
@@ -55,13 +52,11 @@ function buildBracketRounds(
 ): BracketRound[] {
   const playerMap = new Map(players.map((p) => [p.id, p]));
 
-  const elimRounds = rounds
-    .filter((r) => r.number >= elimStartRound)
-    .sort((a, b) => a.number - b.number);
+  const elimRounds = getBracketDisplayRounds(rounds.filter((r) => r.number >= elimStartRound));
 
   return elimRounds.map((round) => {
-    const sortedGames = [...round.games].sort((a, b) => a.board - b.board);
-    const realGames = sortedGames.filter((g) => g.whiteId !== "BYE" || g.blackId !== "BYE");
+    const sortedGames = round.games;
+    const realGames = sortedGames.filter((g) => !g.isThirdPlace && (g.whiteId !== "BYE" || g.blackId !== "BYE"));
     const playersInRound = realGames.length * 2;
 
     const matches: MatchResult[] = sortedGames.map((game) => {
@@ -74,6 +69,8 @@ function buildBracketRounds(
         result: game.result,
         isBye,
         winnerId: getWinnerId(game),
+        isThirdPlace: Boolean(game.isThirdPlace),
+        resolved: isEliminationGameResolved(game),
       };
     });
 
@@ -325,6 +322,7 @@ interface BracketPrintSectionProps {
   /** For swiss_elim: the round number where elimination starts. For pure elimination: 1. */
   elimStartRound: number;
   tournamentName: string;
+  totalElimRounds?: number;
 }
 
 export function BracketPrintSection({
@@ -333,6 +331,7 @@ export function BracketPrintSection({
   isDark,
   elimStartRound,
   tournamentName,
+  totalElimRounds,
 }: BracketPrintSectionProps) {
   const bracketRounds = useMemo(
     () => buildBracketRounds(rounds, players, elimStartRound),
@@ -355,9 +354,10 @@ export function BracketPrintSection({
 
   // Find the champion (winner of the Final)
   const finalRound = bracketRounds[bracketRounds.length - 1];
-  const finalMatch = finalRound?.matches.find((m) => !m.isBye);
+  const expectedRounds = totalElimRounds ?? Math.ceil(Math.log2(Math.max(2, bracketRounds[0].matches.filter(match => !match.isThirdPlace).length * 2)));
+  const finalMatch = finalRound?.roundNumber === elimStartRound + expectedRounds - 1 ? finalRound.matches.find((m) => !m.isBye && !m.isThirdPlace) : undefined;
   const playerMap = new Map(players.map((p) => [p.id, p]));
-  const champion = finalMatch?.winnerId ? playerMap.get(finalMatch.winnerId) ?? null : null;
+  const champion = bracketRounds.every(round => round.matches.every(match => match.resolved)) && finalMatch?.winnerId ? playerMap.get(finalMatch.winnerId) ?? null : null;
 
   // Approximate card heights for connector SVG sizing
   const CARD_HEIGHT = 80; // px — approximate rendered height of a MatchCard
@@ -382,6 +382,8 @@ export function BracketPrintSection({
         </p>
       </div>
 
+      {bracketRounds.flatMap(round => round.matches).filter(match => match.result === "½-½" && !match.isBye && !match.resolved).map((match, index) => <p key={index} className={`text-sm ${textMuted}`}>Tiebreak required: {match.whitePlayer?.name ?? match.whiteId} vs {match.blackPlayer?.name ?? match.blackId} · Draw ½–½ preserved.</p>)}
+      {finalRound.matches.filter(match => match.isThirdPlace).map((match, index) => <section key={index} aria-label="Third-place game"><h3 className={`mb-2 font-bold ${textMuted}`}>Third-place game</h3><MatchCard match={match} isDark={isDark} isComplete={match.resolved} /></section>)}
       {/* Bracket tree — horizontal scroll on small screens */}
       <div
         className={`rounded-2xl border overflow-x-auto ${isDark ? "border-white/08 bg-[oklch(0.20_0.06_145)]" : "border-[#ADBC9F]/70 bg-[#F7FAF8]"}`}
@@ -394,7 +396,7 @@ export function BracketPrintSection({
             const showConnectors = !isLastRound && nextRound && round.matches.length > 1;
 
             // Only show real (non-bye-only) matches
-            const displayMatches = round.matches.filter((m) => !m.isBye || round.matches.length === 1);
+            const displayMatches = round.matches.filter((m) => !m.isThirdPlace);
 
             return (
               <div key={round.roundNumber} className="flex items-start gap-0">
@@ -420,7 +422,7 @@ export function BracketPrintSection({
                         key={`r${round.roundNumber}-m${matchIdx}`}
                         match={match}
                         isDark={isDark}
-                        isComplete={match.result !== "*"}
+                        isComplete={match.resolved}
                       />
                     ))}
                   </div>

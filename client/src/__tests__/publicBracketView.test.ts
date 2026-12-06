@@ -122,9 +122,9 @@ describe("generateEliminationFirstRound — bracket generation", () => {
     expect([g.whiteId, g.blackId]).toContain("p8");
   });
 
-  it("seeds 2 vs 7 in game 2", () => {
+  it("seeds 2 vs 7 in stable game slot 3, opposite seed 1's half", () => {
     const games = generateEliminationFirstRound(players8, 1);
-    const g = games[1];
+    const g = games[2];
     expect([g.whiteId, g.blackId]).toContain("p2");
     expect([g.whiteId, g.blackId]).toContain("p7");
   });
@@ -229,17 +229,13 @@ describe("generateEliminationNextRound — winner advancement", () => {
     expect([final.whiteId, final.blackId]).toContain("p6");
   });
 
-  it("handles bye advancement — bye winner advances automatically", () => {
+  it("does not advance an unconfirmed legacy bye marked pending", () => {
     const gamesWithBye: Game[] = [
       makeGame("g1", 1, "p1", "BYE", "*"), // p1 gets bye
       makeGame("g2", 2, "p3", "p4", "1-0"), // p3 wins
     ];
     const nextGames = generateEliminationNextRound(gamesWithBye, players8, 2);
-    expect(nextGames).toHaveLength(1);
-    // p1 should advance (bye winner), p3 should advance
-    const next = nextGames[0];
-    expect([next.whiteId, next.blackId]).toContain("p1");
-    expect([next.whiteId, next.blackId]).toContain("p3");
+    expect(nextGames).toEqual([]);
   });
 
   it("handles draw result — draw is unresolved in elimination (director must pick winner)", () => {

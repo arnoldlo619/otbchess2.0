@@ -12,6 +12,8 @@
  */
 
 import { createHash } from "crypto";
+import { getOfficialTournamentStandings, getSwissQualificationStandings, type BracketPublication, type LargeEventOfficialResults } from "../client/src/lib/largeEvent.js";
+import type { DirectorState } from "../client/src/lib/directorState.js";
 import { projectQuadSectionStandings } from "../shared/quadsProjection.js";
 
 // ─── Types (public-facing, stripped) ─────────────────────────────────────────
@@ -33,6 +35,12 @@ export interface PublicGame {
   blackId: string;
   result: string; // "1-0" | "0-1" | "½-½" | "*"
   gameIndex?: number;
+  bracketSlot?: number;
+  sourceGameIds?: string[];
+  advancingPlayerId?: string;
+  advancementReason?: string;
+  advancementResolvedAt?: string;
+  isThirdPlace?: boolean;
 }
 
 export interface PublicRound {
@@ -76,6 +84,13 @@ export interface PublicSnapshot {
   players: PublicPlayer[];
   rounds: PublicRound[];
   standings: StandingRow[];
+  qualificationStandings?: StandingRow[];
+  swissRounds?: number;
+  elimPhase?: string;
+  elimCutoff?: number;
+  elimPlayers?: PublicPlayer[];
+  bracketPublication?: BracketPublication;
+  officialResults?: LargeEventOfficialResults;
   quadSections?: PublicQuadSection[];
   updatedAt: string;
 }
@@ -280,6 +295,12 @@ function stripGame(g: RawGame): PublicGame {
     blackId: g.blackId,
     result: g.result,
     ...(g.gameIndex !== undefined ? { gameIndex: g.gameIndex } : {}),
+    ...(g.bracketSlot !== undefined ? { bracketSlot: g.bracketSlot as number } : {}),
+    ...(Array.isArray(g.sourceGameIds) ? { sourceGameIds: g.sourceGameIds as string[] } : {}),
+    ...(typeof g.advancingPlayerId === "string" ? { advancingPlayerId: g.advancingPlayerId } : {}),
+    ...(typeof g.advancementReason === "string" ? { advancementReason: g.advancementReason } : {}),
+    ...(typeof g.advancementResolvedAt === "string" ? { advancementResolvedAt: g.advancementResolvedAt } : {}),
+    ...(g.isThirdPlace !== undefined ? { isThirdPlace: g.isThirdPlace as boolean } : {}),
   };
 }
 
@@ -301,6 +322,12 @@ export interface BuildSnapshotInput {
   date: string;
   players: RawPlayer[];
   rounds: RawRound[];
+  swissRounds?: number;
+  elimPhase?: string;
+  elimCutoff?: number;
+  elimPlayers?: RawPlayer[];
+  bracketPublication?: BracketPublication;
+  officialResults?: LargeEventOfficialResults;
   quadSections?: { id: string; name: string; type: string; playerIds: string[] }[];
   /** Persisted Quads tiebreak configuration. Legacy events use the canonical default. */
   quadSettings?: { tiebreakOrder?: string[] };
@@ -350,6 +377,9 @@ export function buildSnapshot(input: BuildSnapshotInput): PublicSnapshot {
     // The top-level standings array is intentionally empty for Quads; consumers must
     // use quadSections[].standings for section-scoped rankings.
     standings = [];
+  } else if (input.format === "swiss_elim") {
+    const state = { ...input, tournamentName: input.tournamentName } as unknown as DirectorState;
+    standings = getOfficialTournamentStandings(state).map(publicStanding);
   } else {
     standings = computeStandingsServer(input.players, input.rounds, { format: input.format });
   }
@@ -366,6 +396,15 @@ export function buildSnapshot(input: BuildSnapshotInput): PublicSnapshot {
     players: input.players.map(stripPlayer),
     rounds: input.rounds.map(stripRound),
     standings,
+    ...(input.format === "swiss_elim" ? {
+      qualificationStandings: getSwissQualificationStandings(input as unknown as DirectorState).map(publicStanding),
+      swissRounds: input.swissRounds,
+      elimPhase: input.elimPhase,
+      elimCutoff: input.elimCutoff,
+      elimPlayers: (input.elimPlayers ?? []).map(stripPlayer),
+      bracketPublication: input.bracketPublication,
+      officialResults: input.officialResults,
+    } : {}),
     ...(input.quadSections && input.quadSections.length > 0 ? {
       quadSections: (() => {
         // Build a per-section standings lookup from the already-computed allRows
@@ -435,3 +474,8 @@ export function clearAllSnapshots(): void {
 
 // ─── Exported for testing ────────────────────────────────────────────────────
 export { computeStandingsServer };
+
+/** The public read model uses the same ordered result rows while stripping contact data. */
+function publicStanding(row: ReturnType<typeof getOfficialTournamentStandings>[number]): StandingRow {
+  return { playerId: row.player.id, name: row.player.name, username: row.player.username, elo: row.player.elo, title: row.player.title, avatarUrl: row.player.avatarUrl, rank: row.rank, points: row.points, buchholz: row.buchholz, sonnebornBerger: row.sonnebornBerger, wins: row.wins, draws: row.draws, losses: row.losses };
+}

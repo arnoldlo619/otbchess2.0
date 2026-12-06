@@ -33,6 +33,7 @@ import { useLocation } from "wouter";
 import {recommendedRounds, roundsHint} from "@/lib/recommendedRounds";
 import { registerTournament, makeSlug, generateDirectorCode, grantDirectorSession } from "@/lib/tournamentRegistry";
 import { getQuadSectionPlan } from "@/lib/quads";
+import { suggestElimCutoff } from "@/lib/swiss";
 import { encodeMetaParam } from "@/lib/base64";
 import {
   X,
@@ -95,8 +96,9 @@ interface WizardData {
   date: string;
   description: string;
   format: "swiss" | "doubleswiss" | "roundrobin" | "elimination" | "swiss_elim" | "quads";
+  /** Selected qualification rounds for swiss_elim; knockout rounds are additional. */
   rounds: number;
-  /** For swiss_elim: number of Swiss rounds before elimination cutoff. */
+  /** Legacy draft mirror only. The selected rounds field is authoritative. */
   swissRounds?: number;
   /** For swiss_elim: number of players to advance to elimination bracket. */
   elimCutoff?: number;
@@ -140,6 +142,7 @@ interface WizardData {
 function sanitizeTournamentDraftData(data: WizardData): WizardData {
   return {
     ...data,
+    ...(data.format === "swiss_elim" ? { swissRounds: data.rounds } : {}),
     coverImageUrl: sanitizeDraftUrl(data.coverImageUrl) ?? "",
     paymentVenmoQrUrl: sanitizeDraftUrl(data.paymentVenmoQrUrl) ?? "",
     paymentCashappQrUrl: sanitizeDraftUrl(data.paymentCashappQrUrl) ?? "",
@@ -847,7 +850,7 @@ function TournamentFormatCard({
         >
           {badge}
         </span>
-        <span className="font-mono text-xs font-bold tracking-[0.2em] text-white/60">{number}</span>
+        <span className="flex items-center gap-2 font-mono text-xs font-bold tracking-[0.2em] text-white/60">{isSelected && <Check aria-hidden="true" className="h-5 w-5 text-[#9AE6A8]" />}{number}</span>
       </div>
 
       {/* Title + subtitle */}
@@ -2833,6 +2836,32 @@ function QuadsEloPreview({
 
 // ─── Segmented Tournament Setup (Quickstart, Quads, and Large Event) ─────────
 
+function projectedEliminationCutoff(data: Pick<WizardData, "maxPlayers" | "elimCutoff">): number {
+  return Math.min(data.elimCutoff ?? suggestElimCutoff(data.maxPlayers), suggestElimCutoff(data.maxPlayers));
+}
+
+function SelectedSettingCheck({ isDark }: { isDark: boolean }) {
+  return (
+    <span aria-hidden="true" className="inline-flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full" style={{ background: isDark ? "rgba(168,218,181,0.16)" : T.greenBg, color: isDark ? "#A8DAB5" : T.green }}>
+      <Check className="h-4 w-4" strokeWidth={2.5} />
+    </span>
+  );
+}
+
+function LargeEventPlan({ data, isDark }: { data: WizardData; isDark: boolean }) {
+  if (data.format !== "swiss_elim") return null;
+  const cut = projectedEliminationCutoff(data);
+  const knockoutRounds = Math.ceil(Math.log2(cut));
+  return (
+    <div className="rounded-2xl px-5 py-4" style={{ background: isDark ? "rgba(77,105,64,0.14)" : "#F3F8F3", color: isDark ? T.dSub : T.lSub }}>
+      <p className="text-sm font-semibold">Projected plan</p>
+      <p className="mt-2 text-base font-semibold leading-relaxed" style={{ color: isDark ? T.dText : T.lText }}>{`${data.rounds} Swiss rounds → Top ${cut} advance → ${knockoutRounds} knockout rounds`}</p>
+      <p className="mt-2 text-sm leading-relaxed">{data.rounds + knockoutRounds} projected total rounds, including knockout.</p>
+      <p className="mt-2 text-sm leading-relaxed">Based on up to {data.maxPlayers} players. The final cut depends on eligible attendance and is confirmed before the bracket is published.</p>
+    </div>
+  );
+}
+
 function SegmentedOnboardingStep({
   step,
   data,
@@ -2870,9 +2899,10 @@ function SegmentedOnboardingStep({
     border: `1px solid ${isDark ? "rgba(255,255,255,0.10)" : "#E4E9E4"}`,
     boxShadow: isDark ? "0 18px 42px rgba(0,0,0,0.16)" : "0 16px 34px rgba(32,61,42,0.07)",
   };
+  const selectedColor = isDark ? "#A8DAB5" : T.green;
   const selectionStyle = (active: boolean) => ({
     background: active ? (isDark ? "rgba(93,164,112,0.20)" : "#EEF6EF") : isDark ? "rgba(255,255,255,0.035)" : "#FBFCFB",
-    border: `1.5px solid ${active ? T.green : isDark ? "rgba(255,255,255,0.10)" : "#E2E8E2"}`,
+    border: `1.5px solid ${active ? selectedColor : isDark ? "rgba(255,255,255,0.10)" : "#E2E8E2"}`,
     boxShadow: active ? `0 0 0 3px ${isDark ? "rgba(93,164,112,0.12)" : "rgba(67,104,80,0.10)"}` : "none",
   });
   const selectFormat = (format: WizardData["format"]) => {
@@ -2884,6 +2914,8 @@ function SegmentedOnboardingStep({
       next.rounds = Math.max(3, data.maxPlayers - 1);
     } else if (format === "swiss" || format === "doubleswiss") {
       next.rounds = recommendedRounds(data.maxPlayers);
+    } else if (format === "swiss_elim" && data.format !== "swiss_elim") {
+      next.elimCutoff = undefined;
     }
     onChange(next);
   };
@@ -3003,31 +3035,56 @@ function SegmentedOnboardingStep({
         <div className="grid gap-5 sm:grid-cols-3">
           <div>
             <Label isDark={isDark}>Format</Label>
-            <select aria-label="Tournament Format" value={data.format} onChange={(event) => selectFormat(event.target.value as WizardData["format"])} className="h-14 w-full appearance-none rounded-2xl px-4 text-base font-semibold outline-none" style={{ background: isDark ? T.dInput : T.lInput, border: `1.5px solid ${isDark ? T.dInputBorder : T.lInputBorder}`, color: isDark ? T.dText : T.lText }}>
-              {formatOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-            </select>
+            <div className="relative wizard-setting-select">
+              <select aria-label="Tournament Format" value={data.format} onChange={(event) => selectFormat(event.target.value as WizardData["format"])} className="h-14 w-full appearance-none rounded-2xl px-4 text-base font-semibold outline-none" style={{ background: isDark ? T.dInput : T.lInput, border: `1.5px solid ${isDark ? T.dInputBorder : T.lInputBorder}`, color: isDark ? T.dText : T.lText, paddingRight: "3rem" }}>
+                {formatOptions.map((option) => <option key={option.value} value={option.value} aria-selected={data.format === option.value}>{option.label}</option>)}
+              </select>
+              <span className="pointer-events-none absolute right-3 top-4"><SelectedSettingCheck isDark={isDark} /></span>
+            </div>
             <p className="mt-2 text-sm leading-relaxed" style={{ color: isDark ? T.dMuted : T.lMuted }}>{formatOptions.find((option) => option.value === data.format)?.detail}</p>
           </div>
           <div>
-            <Label isDark={isDark}># Rounds</Label>
-            <select aria-label="Tournament Rounds" value={data.format === "quads" ? 3 : data.rounds} disabled={data.format === "quads"} onChange={(event) => onChange({ rounds: Number(event.target.value) })} className="h-14 w-full appearance-none rounded-2xl px-4 text-base font-semibold outline-none disabled:cursor-not-allowed disabled:opacity-70" style={{ background: isDark ? T.dInput : T.lInput, border: `1.5px solid ${isDark ? T.dInputBorder : T.lInputBorder}`, color: isDark ? T.dText : T.lText }}>
-              {(data.format === "quads" ? [3] : roundOptions).map((rounds) => <option key={rounds} value={rounds}>{rounds} rounds{data.format === "quads" ? " · fixed" : ""}</option>)}
-            </select>
-            <p className="mt-2 text-sm leading-relaxed" style={{ color: isDark ? T.dMuted : T.lMuted }}>{data.format === "quads" ? "Three rounds is fixed for every quad." : "Choose the planned number of pairings."}</p>
+            <Label isDark={isDark}>{data.format === "swiss_elim" ? "Swiss rounds" : "# Rounds"}</Label>
+            <div className="relative wizard-setting-select">
+              <select aria-label="Tournament Rounds" value={data.format === "quads" ? 3 : data.rounds} disabled={data.format === "quads"} onChange={(event) => onChange({ rounds: Number(event.target.value) })} className="h-14 w-full appearance-none rounded-2xl px-4 text-base font-semibold outline-none disabled:cursor-not-allowed disabled:opacity-70" style={{ background: isDark ? T.dInput : T.lInput, border: `1.5px solid ${isDark ? T.dInputBorder : T.lInputBorder}`, color: isDark ? T.dText : T.lText, paddingRight: "3rem" }}>
+                {(data.format === "quads" ? [3] : roundOptions).map((rounds) => <option key={rounds} value={rounds} aria-selected={(data.format === "quads" ? 3 : data.rounds) === rounds}>{rounds} {data.format === "swiss_elim" ? "Swiss rounds" : "rounds"}{data.format === "quads" ? " · fixed" : ""}</option>)}
+              </select>
+              <span className="pointer-events-none absolute right-3 top-4"><SelectedSettingCheck isDark={isDark} /></span>
+            </div>
+            <p className="mt-2 text-sm leading-relaxed" style={{ color: isDark ? T.dMuted : T.lMuted }}>{data.format === "quads" ? "Three rounds is fixed for every quad." : data.format === "swiss_elim" ? "Qualification only. Knockout rounds are additional." : "Choose the planned number of pairings."}</p>
           </div>
           <div>
             <Label isDark={isDark}>Max Players</Label>
-            <select aria-label="Maximum Players" value={data.maxPlayers} onChange={(event) => onChange({ maxPlayers: Number(event.target.value) })} className="h-14 w-full appearance-none rounded-2xl px-4 text-base font-semibold outline-none" style={{ background: isDark ? T.dInput : T.lInput, border: `1.5px solid ${isDark ? T.dInputBorder : T.lInputBorder}`, color: isDark ? T.dText : T.lText }}>
-              {playerOptions.map((maxPlayers) => <option key={maxPlayers} value={maxPlayers}>{maxPlayers} players</option>)}
-            </select>
+            <div className="relative wizard-setting-select">
+              <select aria-label="Maximum Players" value={data.maxPlayers} onChange={(event) => onChange({ maxPlayers: Number(event.target.value) })} className="h-14 w-full appearance-none rounded-2xl px-4 text-base font-semibold outline-none" style={{ background: isDark ? T.dInput : T.lInput, border: `1.5px solid ${isDark ? T.dInputBorder : T.lInputBorder}`, color: isDark ? T.dText : T.lText, paddingRight: "3rem" }}>
+                {playerOptions.map((maxPlayers) => <option key={maxPlayers} value={maxPlayers} aria-selected={data.maxPlayers === maxPlayers}>{maxPlayers} players</option>)}
+              </select>
+              <span className="pointer-events-none absolute right-3 top-4"><SelectedSettingCheck isDark={isDark} /></span>
+            </div>
             <p className="mt-2 text-sm leading-relaxed" style={{ color: isDark ? T.dMuted : T.lMuted }}>Registration closes once this capacity is reached.</p>
           </div>
         </div>
-        <div className="rounded-2xl px-5 py-4 text-base leading-relaxed" style={{ background: isDark ? "rgba(77,105,64,0.14)" : "#F3F8F3", color: isDark ? T.dSub : T.lSub }}>
-          {data.format === "quads"
-            ? `Your players will be grouped into ${quadCount > 0 ? `${quadCount} rating-based quad${quadCount !== 1 ? "s" : ""} of four` : "a bottom Swiss section"}${bottomSwissPlayerCount > 0 ? `${quadCount > 0 ? " plus " : ""}a ${bottomSwissPlayerCount}-player bottom Swiss section` : ""}.`
-            : `${getTournamentFormatLabel(data.format)} · ${data.rounds} rounds · up to ${data.maxPlayers} players.`}
-        </div>
+        {data.format === "swiss_elim" ? (
+          <>
+            <div>
+              <Label isDark={isDark}>Planned qualifying cut</Label>
+              <div className="relative wizard-setting-select">
+                <select aria-label="Planned qualifying cut" value={data.elimCutoff == null ? "auto" : projectedEliminationCutoff(data)} onChange={(event) => onChange({ elimCutoff: event.target.value === "auto" ? undefined : Number(event.target.value) })} className="h-14 w-full appearance-none rounded-2xl px-4 text-base font-semibold outline-none" style={{ background: isDark ? T.dInput : T.lInput, border: `1.5px solid ${isDark ? T.dInputBorder : T.lInputBorder}`, color: isDark ? T.dText : T.lText, paddingRight: "3rem" }}>
+                  <option value="auto" aria-selected={data.elimCutoff == null}>Attendance-based · projected Top {suggestElimCutoff(data.maxPlayers)}</option>
+                  {[2, 4, 8, 16, 32, 64].filter((cut) => cut <= suggestElimCutoff(data.maxPlayers)).map((cut) => <option key={cut} value={cut} aria-selected={data.elimCutoff != null && projectedEliminationCutoff(data) === cut}>Top {cut} advance</option>)}
+                </select>
+                <span className="pointer-events-none absolute right-3 top-4"><SelectedSettingCheck isDark={isDark} /></span>
+              </div>
+            </div>
+            <LargeEventPlan data={data} isDark={isDark} />
+          </>
+        ) : (
+          <div className="rounded-2xl px-5 py-4 text-base leading-relaxed" style={{ background: isDark ? "rgba(77,105,64,0.14)" : "#F3F8F3", color: isDark ? T.dSub : T.lSub }}>
+            {data.format === "quads"
+              ? `Your players will be grouped into ${quadCount > 0 ? `${quadCount} rating-based quad${quadCount !== 1 ? "s" : ""} of four` : "a bottom Swiss section"}${bottomSwissPlayerCount > 0 ? `${quadCount > 0 ? " plus " : ""}a ${bottomSwissPlayerCount}-player bottom Swiss section` : ""}.`
+              : `${getTournamentFormatLabel(data.format)} · ${data.rounds} rounds · up to ${data.maxPlayers} players.`}
+          </div>
+        )}
       </div>,
     );
   }
@@ -3039,8 +3096,9 @@ function SegmentedOnboardingStep({
           {TIME_PRESETS.map((preset) => {
             const active = data.timePreset === preset.sub;
             return (
-              <button key={preset.sub} type="button" onClick={() => onChange(preset.base === -1 ? { timePreset: "custom" } : { timePreset: preset.sub, timeBase: preset.base, timeIncrement: preset.inc, ratingType: preset.label === "Bullet" || preset.label === "Blitz" ? "blitz" : "rapid" })} className="min-h-[88px] rounded-2xl px-4 py-4 text-left transition-all duration-200 active:scale-[0.99]" style={selectionStyle(active)}>
-                <span className="block text-lg font-bold" style={{ color: active ? T.green : isDark ? T.dText : T.lText }}>{preset.sub === "custom" ? "Custom" : preset.sub}</span>
+              <button key={preset.sub} type="button" aria-pressed={active} onClick={() => onChange(preset.base === -1 ? { timePreset: "custom" } : { timePreset: preset.sub, timeBase: preset.base, timeIncrement: preset.inc, ratingType: preset.label === "Bullet" || preset.label === "Blitz" ? "blitz" : "rapid" })} className="relative min-h-[88px] rounded-2xl px-4 py-4 text-left transition-all duration-200 active:scale-[0.99] wizard-setting-card" style={selectionStyle(active)}>
+                {active && <span className="absolute right-2 top-2"><SelectedSettingCheck isDark={isDark} /></span>}
+                <span className="block text-lg font-bold" style={{ color: active ? selectedColor : isDark ? T.dText : T.lText }}>{preset.sub === "custom" ? "Custom" : preset.sub}</span>
                 <span className="mt-1 block text-sm" style={{ color: isDark ? T.dMuted : T.lMuted }}>{preset.sub === "custom" ? "Set manually" : preset.label}</span>
               </button>
             );
@@ -3079,7 +3137,12 @@ function SegmentedOnboardingStep({
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {platforms.map((platform) => {
               const active = data.ratingSystem === platform.value;
-              return <button key={platform.value} type="button" onClick={() => onChange({ ratingSystem: platform.value })} className="rounded-2xl px-5 py-4 text-left transition-all" style={selectionStyle(active)}><span className="block text-base font-semibold" style={{ color: active ? T.green : isDark ? T.dText : T.lText }}>{platform.label}</span><span className="mt-1 block text-sm" style={{ color: isDark ? T.dMuted : T.lMuted }}>{platform.detail}</span></button>;
+              return (
+                <button key={platform.value} type="button" aria-pressed={active} onClick={() => onChange({ ratingSystem: platform.value })} className="rounded-2xl px-5 py-4 text-left transition-all wizard-setting-card" style={selectionStyle(active)}>
+                  <span className="flex items-center justify-between gap-2 text-base font-semibold" style={{ color: active ? selectedColor : isDark ? T.dText : T.lText }}>{platform.label}{active && <SelectedSettingCheck isDark={isDark} />}</span>
+                  <span className="mt-1 block text-sm" style={{ color: isDark ? T.dMuted : T.lMuted }}>{platform.detail}</span>
+                </button>
+              );
             })}
           </div>
         </div>
@@ -3088,7 +3151,12 @@ function SegmentedOnboardingStep({
           <div className="grid grid-cols-2 gap-2">
             {(["rapid", "blitz"] as const).map((ratingType) => {
               const active = data.ratingType === ratingType;
-              return <button key={ratingType} type="button" onClick={() => onChange({ ratingType })} className="rounded-2xl px-5 py-4 text-left transition-all" style={selectionStyle(active)}><span className="block text-base font-semibold capitalize" style={{ color: active ? T.green : isDark ? T.dText : T.lText }}>{ratingType}</span><span className="mt-1 block text-sm" style={{ color: isDark ? T.dMuted : T.lMuted }}>{ratingType === "rapid" ? "Longer online games" : "Faster online games"}</span></button>;
+              return (
+                <button key={ratingType} type="button" aria-pressed={active} onClick={() => onChange({ ratingType })} className="rounded-2xl px-5 py-4 text-left transition-all wizard-setting-card" style={selectionStyle(active)}>
+                  <span className="flex items-center justify-between gap-2 text-base font-semibold capitalize" style={{ color: active ? selectedColor : isDark ? T.dText : T.lText }}>{ratingType}{active && <SelectedSettingCheck isDark={isDark} />}</span>
+                  <span className="mt-1 block text-sm" style={{ color: isDark ? T.dMuted : T.lMuted }}>{ratingType === "rapid" ? "Longer online games" : "Faster online games"}</span>
+                </button>
+              );
             })}
           </div>
         </div>
@@ -3099,12 +3167,17 @@ function SegmentedOnboardingStep({
   const stages = [
     { label: "Event", detail: data.date ? new Date(`${data.date}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "Date to be set", icon: Calendar },
     { label: "Registration", detail: `Up to ${data.maxPlayers} players`, icon: Users2 },
-    { label: "Pairings", detail: `${getTournamentFormatLabel(data.format)} · ${data.rounds} rounds`, icon: Shuffle },
+    { label: "Pairings", detail: data.format === "swiss_elim" ? `${data.rounds} Swiss qualification rounds` : `${getTournamentFormatLabel(data.format)} · ${data.rounds} rounds`, icon: Shuffle },
     { label: "Live play", detail: data.timePreset || `${data.timeBase}+${data.timeIncrement}`, icon: Clock },
   ];
   return card(
     <div className="space-y-7">
       <p className="text-base leading-relaxed" style={{ color: isDark ? T.dMuted : T.lMuted }}>Review the plan below. You can always return to an earlier question to refine it.</p>
+      <div className="space-y-2">
+        <p className="break-words text-2xl font-bold" style={{ color: isDark ? T.dText : T.lText }}>{data.name}</p>
+        <p className="flex items-start gap-2 break-words text-base" style={{ color: isDark ? T.dSub : T.lSub }}><MapPin aria-hidden="true" className="mt-0.5 h-5 w-5 flex-shrink-0" />{data.venue || "Venue not set"}</p>
+      </div>
+      <LargeEventPlan data={data} isDark={isDark} />
       <div className="overflow-hidden rounded-[20px] border" style={{ borderColor: isDark ? "rgba(255,255,255,0.10)" : "#E2EAE2", background: isDark ? "rgba(0,0,0,0.13)" : "#F8FBF8" }}>
         <div className="grid gap-px sm:grid-cols-2" style={{ background: isDark ? "rgba(255,255,255,0.10)" : "#E2EAE2" }}>
           {stages.map((stage, index) => {
@@ -3124,7 +3197,6 @@ function SegmentedOnboardingStep({
         <span className="font-semibold" style={{ color: T.green }}>{data.ratingSystem === "chess.com" ? "Chess.com" : data.ratingSystem === "lichess" ? "Lichess" : data.ratingSystem === "fide" ? "FIDE" : "Unrated"}</span>
         <span aria-hidden="true">•</span>
         <span className="capitalize">{data.ratingType} ELO</span>
-        {data.venue && <><span aria-hidden="true">•</span><span>{data.venue}</span></>}
       </div>
     </div>,
   );
@@ -3883,6 +3955,11 @@ function StepShare({ data, isDark, tournamentId }: { data: WizardData; isDark: b
     date: data.date || undefined,
     format: data.format,
     rounds: data.rounds,
+    ...(data.format === "swiss_elim" ? {
+      swissPhaseRounds: data.rounds,
+      swissRounds: data.rounds,
+      elimCutoff: projectedEliminationCutoff(data),
+    } : {}),
     maxPlayers: data.maxPlayers,
     timePreset: data.timePreset,
     inviteCode: data.inviteCode,
@@ -4009,7 +4086,7 @@ function StepShare({ data, isDark, tournamentId }: { data: WizardData; isDark: b
         }}
       >
         {[
-          { icon: Shuffle, label: formatLabel, sub: `${data.rounds} rounds` },
+          { icon: Shuffle, label: formatLabel, sub: `${data.rounds} ${data.format === "swiss_elim" ? "Swiss rounds" : "rounds"}` },
           { icon: Clock, label: timeLabel, sub: "time control" },
           { icon: Users, label: `${data.maxPlayers}`, sub: "max players" },
         ].map(({ icon: Icon, label, sub }) => (
@@ -4020,6 +4097,8 @@ function StepShare({ data, isDark, tournamentId }: { data: WizardData; isDark: b
           </div>
         ))}
       </div>
+
+      <LargeEventPlan data={data} isDark={isDark} />
 
       {/* ── How it works — 3-step flow ──────────────────────────────────── */}
       <div className="space-y-2">
@@ -4663,7 +4742,7 @@ export function TournamentWizard({ open, onClose, initialClubId, initialClubName
       return;
     }
     if (m === "large_event") {
-      // Pre-configure swiss_elim defaults: 100 max, 3 Swiss rounds, top-64 cutoff
+      // Three qualification rounds; attendance projects a top-64 cut at capacity.
       setData((d) => ({
         ...d,
         date: todayIso(),
@@ -4671,7 +4750,7 @@ export function TournamentWizard({ open, onClose, initialClubId, initialClubName
         rounds: 3,
         swissRounds: 3,
         maxPlayers: 100,
-        elimCutoff: 64,
+        elimCutoff: undefined,
       }));
       // Use quickstart flow with pre-filled large event defaults
       setMode("quickstart");
@@ -4775,8 +4854,12 @@ export function TournamentWizard({ open, onClose, initialClubId, initialClubName
       description: data.description,
       format: data.format,
       rounds: data.format === "quads" ? 3 : data.rounds,
-      ...(data.swissRounds ? { swissRounds: data.swissRounds } : {}),
-      ...(data.elimCutoff ? { elimCutoff: data.elimCutoff } : {}),
+      ...(data.format === "swiss_elim" ? {
+        // Canonical qualification count and backwards-compatible director mirror.
+        swissPhaseRounds: data.rounds,
+        swissRounds: data.rounds,
+        elimCutoff: projectedEliminationCutoff(data),
+      } : {}),
       maxPlayers: data.maxPlayers,
       timeBase: data.timeBase,
       timeIncrement: data.timeIncrement,
@@ -4806,6 +4889,11 @@ export function TournamentWizard({ open, onClose, initialClubId, initialClubName
           date: data.date,
           format: data.format,
           rounds: data.rounds,
+          ...(data.format === "swiss_elim" ? {
+            swissPhaseRounds: data.rounds,
+            swissRounds: data.rounds,
+            elimCutoff: projectedEliminationCutoff(data),
+          } : {}),
           maxPlayers: data.maxPlayers,
           inviteCode: data.inviteCode,
         }),
@@ -4878,7 +4966,11 @@ export function TournamentWizard({ open, onClose, initialClubId, initialClubName
     maxVerticalDrift: 80,
   });
 
-  const patch = (p: Partial<WizardData>) => setData((d) => ({ ...d, ...p }));
+  const patch = (p: Partial<WizardData>) => setData((d) => {
+    const next = { ...d, ...p };
+    if (next.format === "swiss_elim") next.swissRounds = next.rounds;
+    return next;
+  });
 
   if (!open) return null;
 
@@ -4917,15 +5009,6 @@ export function TournamentWizard({ open, onClose, initialClubId, initialClubName
         ? "Share"
         : ONBOARDING_STEPS[step]?.label ?? "Tournament setup"
       : SCHEDULE_STEPS[step].label;
-
-  const stepEyebrow =
-    mode === "brackets"
-      ? `Step ${step + 1} of 3`
-      : mode === "quickstart"
-      ? isQuickstartShare
-        ? ""
-        : ONBOARDING_STEPS[step]?.hero.eyebrow ?? "Tournament setup"
-      : SCHEDULE_STEPS[step].hero.eyebrow;
 
   const stepTitle =
     mode === "brackets"
@@ -5029,10 +5112,7 @@ export function TournamentWizard({ open, onClose, initialClubId, initialClubName
             key={`${mode}-${step}`}
             style={{ animation: `stepSlideIn${direction > 0 ? "Right" : "Left"} 0.30s cubic-bezier(0.22,1,0.36,1) both` }}
           >
-            {/* Mobile step eyebrow */}
-            <p className="lg:hidden text-[11px] font-semibold tracking-widest uppercase mb-1.5" style={{ color: isDark ? T.dMuted : T.lMuted }}>
-              {stepEyebrow}
-            </p>
+            {/* The mobile top bar owns the only textual progress counter. */}
             {/* Mobile step title */}
             <h2
               className="lg:hidden text-xl font-bold mb-4"
@@ -5174,6 +5254,11 @@ export function TournamentWizard({ open, onClose, initialClubId, initialClubName
       </div>
 
       <style>{`
+        .wizard-setting-select:focus-within, .wizard-setting-card:focus-visible {
+          outline: 3px solid ${isDark ? "#A8DAB5" : T.green};
+          outline-offset: 3px;
+          border-radius: 1rem;
+        }
         @keyframes wizardFadeIn { from { opacity: 0; } to { opacity: 1; } }
         @keyframes heroIn { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
         @keyframes stepSlideInRight { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: translateX(0); } }

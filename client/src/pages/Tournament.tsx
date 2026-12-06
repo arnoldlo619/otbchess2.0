@@ -1,3 +1,4 @@
+import { getLargeEventPlayerStatus, SWISS_QUALIFICATION_ORDER } from "@/lib/largeEvent";
 /*
  * OTB Chess — Tournament Live Page
  * Design: "The Board Room" — Apple Minimalism + Chess.com Green
@@ -65,9 +66,6 @@ import {
   Bell,
   BellOff,
   BellRing,
-  Info,
-  Swords,
-  BarChart2,
 } from "lucide-react";
 import { SpectatorTimerBanner } from "@/components/SpectatorTimerBanner";
 import { PublicBracketView } from "@/components/PublicBracketView";
@@ -927,7 +925,7 @@ function StandingsPanel({ players, rounds, myPlayerId, format, quadSections }: {
 
       {/* Legend */}
       <div className={`mt-2 px-4 py-3 rounded-xl text-xs text-muted-foreground border ${isDark ? "border-white/08 bg-white/03" : "border-[#EEEED2] bg-[#F9FAF8]"}`}>
-        Tiebreak order: <span className="font-semibold">Pts</span> → <span className="font-semibold">{isQuads ? "Direct encounter" : "Buch."}</span> → <span className="font-semibold">{isQuads ? "SB" : "Rating"}</span> · Hover the <span className="font-mono font-bold">?</span> for details
+        Tiebreak order: {isQuads ? "Points → Direct encounter → Sonneborn–Berger → Rating" : SWISS_QUALIFICATION_ORDER}
       </div>
     </div>
   );
@@ -1228,223 +1226,39 @@ export default function TournamentPage() {
     }
   }, [tournamentState?.status, tournamentId, navigate]);
 
-  // ── SSE: connect to server for live standings + round updates ──────────────
-  useEffect(() => {
-    // Demo tournament has no server state — skip SSE
+  // All hydration paths apply the same full published snapshot, never prefer stale local phase data.
+  const applySnapshot = useCallback((data: Partial<Omit<DirectorState, "status">> & { status?: string; games?: Round["games"] }) => {
+    setTournamentState(previous => ({
+      ...(previous ?? { tournamentId, tournamentName: "", players: [], rounds: [], currentRound: 0, totalRounds: 0, roundMinutes: 25, format: "swiss", status: "registration" }),
+      ...data,
+      rounds: data.rounds ?? previous?.rounds ?? [],
+    } as DirectorState));
+    setServerFetching(false);
+  }, [tournamentId]);
+  const refreshSnapshot = useCallback(async () => {
     if (tournamentId === "otb-demo-2026") return;
-
-    // Catch-up fetch: load timer snapshot on mount
-    fetch(`/api/tournament/${encodeURIComponent(tournamentId)}/timer`)
-      .then((r) => r.ok ? r.json() : null)
-      .then((snap) => { if (snap) setTimerSnapshot(snap); })
-      .catch(() => { /* silent */ });
-
-    // Catch-up fetch: load the freshest state immediately on mount.
-    // CRITICAL: if tournamentState is null (fresh device, no localStorage),
-    // we must construct a full DirectorState from the server response so
-    // spectators on other devices see the real tournament, not demo data.
-    fetch(`/api/tournament/${encodeURIComponent(tournamentId)}/live-state`)
-      .then((r) => r.ok ? r.json() : null)
-      .then((data: { players?: Player[]; status?: string; currentRound?: number; totalRounds?: number; tournamentName?: string; games?: Round["games"]; rounds?: Round[]; elimPhase?: string | null; elimPlayers?: Player[]; swissRounds?: number | null; format?: string | null } | null) => {
-        setServerFetching(false);
-        if (!data) return;
-        setTournamentState((prev) => {
-          if (prev) {
-            // Already have local state — patch server fields and merge rounds
-            const serverRounds = (data.rounds as Round[] | undefined) ?? [];
-            const mergedRounds = serverRounds.length > 0 ? serverRounds : prev.rounds;
-            // Merge elimPhase/elimPlayers from server if not already in local state
-            const prevAny = prev as DirectorState & { elimPhase?: string; elimPlayers?: Player[]; swissRounds?: number };
-            return {
-              ...prev,
-              players: (data.players as Player[]) ?? prev.players,
-              status: (data.status as DirectorState["status"]) ?? prev.status,
-              currentRound: data.currentRound ?? prev.currentRound,
-              totalRounds: data.totalRounds ?? prev.totalRounds,
-              tournamentName: data.tournamentName ?? prev.tournamentName,
-              rounds: mergedRounds,
-              // Only override elim fields if server has them and local doesn't
-              elimPhase: (prevAny.elimPhase ?? data.elimPhase ?? undefined) as ("swiss" | "elimination" | "cutoff" | undefined),
-              elimPlayers: (prevAny.elimPlayers && prevAny.elimPlayers.length > 0) ? prevAny.elimPlayers : (data.elimPlayers ?? []),
-              swissRounds: prevAny.swissRounds ?? data.swissRounds ?? undefined,
-              format: (prev as DirectorState & { format?: string }).format ?? data.format ?? undefined,
-            };
-          }
-          // No local state — build a full DirectorState from server data
-          // so spectators on fresh devices see the real tournament.
-          const serverRounds = (data.rounds as Round[] | undefined) ?? [];
-          const currentRoundNum = data.currentRound ?? 0;
-          // Fall back to constructing a single round from games if rounds not provided
-          const rounds: Round[] = serverRounds.length > 0
-            ? serverRounds
-            : currentRoundNum > 0
-              ? [{ number: currentRoundNum, status: "in_progress" as const, games: data.games ?? [] }]
-              : [];
-          return {
-            tournamentId,
-            tournamentName: data.tournamentName ?? "",
-            status: (data.status as DirectorState["status"]) ?? "registration",
-            currentRound: currentRoundNum,
-            totalRounds: data.totalRounds ?? 0,
-            players: (data.players as Player[]) ?? [],
-            rounds,
-            timer: null,
-            // swiss_elim phase data from server
-            elimPhase: data.elimPhase ?? undefined,
-            elimPlayers: data.elimPlayers ?? [],
-            swissRounds: data.swissRounds ?? undefined,
-            format: data.format ?? undefined,
-          } as unknown as DirectorState;
-        });
-      })
-      .catch(() => {
-        setServerFetching(false);
-        /* silent — localStorage fallback is already loaded if available */
-      });
-
-    // Open SSE stream
-    const es = new EventSource(`/api/tournament/${encodeURIComponent(tournamentId)}/stream`);
-
-    es.onopen = () => setSseConnected(true);
-    es.onerror = () => setSseConnected(false);
-
-    // standings_updated: director entered a result → update players list
-    es.addEventListener("standings_updated", (e: MessageEvent) => {
-      try {
-        const payload = JSON.parse(e.data) as {
-          players: Player[];
-          currentRound: number;
-          status: string;
-        };
-        setSseConnected(true);
-        setTournamentState((prev) => {
-          if (!prev) return prev;
-          return {
-            ...prev,
-            players: payload.players,
-            currentRound: payload.currentRound,
-            status: payload.status as DirectorState["status"],
-          };
-        });
-      } catch { /* ignore malformed */ }
-    });
-
-    // round_started: director generated next round → update rounds + players
-    es.addEventListener("round_started", (e: MessageEvent) => {
-      try {
-        const payload = JSON.parse(e.data) as {
-          round: number;
-          games: Round["games"];
-          players: Player[];
-          elimPhase?: string | null;
-          elimPlayers?: Player[];
-        };
-        setSseConnected(true);
-        setNewRoundFlash(payload.round);
-        setTournamentState((prev) => {
-          if (!prev) return prev;
-          const existingRounds = prev.rounds.filter((r) => r.number !== payload.round);
-          const newRound: Round = {
-            number: payload.round,
-            status: "in_progress",
-            games: payload.games,
-          };
-          const update: Record<string, unknown> = {
-            ...prev,
-            players: payload.players,
-            currentRound: payload.round,
-            rounds: [...existingRounds, newRound].sort((a, b) => a.number - b.number),
-          };
-          // Merge elim phase data when the bracket is generated
-          if (payload.elimPhase) update.elimPhase = payload.elimPhase;
-          if (payload.elimPlayers && payload.elimPlayers.length > 0) update.elimPlayers = payload.elimPlayers;
-          return update as unknown as DirectorState;
-        });
-      } catch { /* ignore malformed */ }
-    });
-
-    // timer_update: director started/paused/reset/expired timer → update spectator display
-    es.addEventListener("timer_update", (e: MessageEvent) => {
-      try {
-        const snap = JSON.parse(e.data);
-        setSseConnected(true);
-        setTimerSnapshot(snap);
-      } catch { /* ignore malformed */ }
-    });
-
-    // tournament_ended: director ended tournament → mark complete
-    es.addEventListener("tournament_ended", (e: MessageEvent) => {
-      try {
-        const payload = JSON.parse(e.data) as { players: Player[] };
-        setSseConnected(true);
-        setTournamentState((prev) => {
-          if (!prev) return prev;
-          return { ...prev, players: payload.players, status: "completed" };
-        });
-      } catch { /* ignore malformed */ }
-    });
-
-    return () => es.close();
-  }, [tournamentId]);
-
-  // Re-sync from localStorage when the tab regains visibility (phone unlock, app switch)
-  // This is a fallback for the demo and for when SSE is not available.
-  useVisibilitySync(() => {
-    const fresh = loadTournamentState(tournamentId);
-    if (fresh) setTournamentState(fresh);
-  });
-
-  // Listen for real-time updates from the Director Dashboard (storage events)
-  // This handles the case where the director and spectator are on the same device.
+    try {
+      const response = await fetch(`/api/tournament/${encodeURIComponent(tournamentId)}/live-state`, { cache: "no-store" });
+      if (response.ok) applySnapshot(await response.json());
+    } finally { setServerFetching(false); }
+  }, [tournamentId, applySnapshot]);
   useEffect(() => {
-    function handleStorage(e: StorageEvent) {
-      if (e.key === `otb-director-${tournamentId}` && e.newValue) {
-        try {
-          const parsed = JSON.parse(e.newValue);
-          if (parsed.state) setTournamentState(parsed.state as DirectorState);
-        } catch { /* ignore */ }
-      }
+    if (tournamentId === "otb-demo-2026") return;
+    void refreshSnapshot().catch(() => {});
+    const es = new EventSource(`/api/tournament/${encodeURIComponent(tournamentId)}/stream`);
+    es.onopen = () => { setSseConnected(true); void refreshSnapshot().catch(() => {}); };
+    es.onerror = () => setSseConnected(false);
+    for (const event of ["standings_updated", "round_started", "tournament_ended"]) {
+      es.addEventListener(event, () => { void refreshSnapshot().catch(() => {}); });
     }
-    window.addEventListener("storage", handleStorage);
-    return () => window.removeEventListener("storage", handleStorage);
-  }, [tournamentId]);
-
-  // ── Polling fallback: re-fetch live-state every 15s when SSE is disconnected ──
-  // This ensures spectators on mobile (where SSE can drop in background) always
-  // see fresh data when they return to the tab.
-  const handlePollUpdate = useCallback((data: {
-    players?: Player[];
-    status?: string;
-    currentRound?: number;
-    totalRounds?: number;
-    tournamentName?: string;
-    rounds?: Round[];
-  }) => {
-    setTournamentState((prev) => {
-      if (!prev) return prev;
-      const serverRounds = data.rounds ?? [];
-      const mergedRounds = serverRounds.length > 0 ? serverRounds : prev.rounds;
-      return {
-        ...prev,
-        players: data.players ?? prev.players,
-        status: (data.status as DirectorState["status"]) ?? prev.status,
-        currentRound: data.currentRound ?? prev.currentRound,
-        totalRounds: data.totalRounds ?? prev.totalRounds,
-        tournamentName: data.tournamentName ?? prev.tournamentName,
-        rounds: mergedRounds,
-      };
-    });
-  }, []);
-
-  const { lastUpdatedAt, isPolling, refresh: manualRefresh } = usePollTournament({
-    tournamentId,
-    intervalMs: 15_000,
-    // When SSE is connected, polling is paused — SSE already provides real-time updates.
-    // When SSE drops, polling kicks in as a fallback.
-    pauseWhenConnected: sseConnected,
-    onUpdate: handlePollUpdate,
-    disabled: tournamentId === "otb-demo-2026",
-  });
+    es.addEventListener("timer_update", (event: MessageEvent) => { try { setTimerSnapshot(JSON.parse(event.data)); } catch { /* malformed */ } });
+    const resume = () => { if (document.visibilityState === "visible") void refreshSnapshot().catch(() => {}); };
+    document.addEventListener("visibilitychange", resume);
+    window.addEventListener("online", resume);
+    return () => { es.close(); document.removeEventListener("visibilitychange", resume); window.removeEventListener("online", resume); };
+  }, [tournamentId, refreshSnapshot]);
+  useVisibilitySync(() => { if (tournamentId === "otb-demo-2026") { const fresh = loadTournamentState(tournamentId); if (fresh) setTournamentState(fresh); } });
+  const { lastUpdatedAt, isPolling, refresh: manualRefresh } = usePollTournament({ tournamentId, intervalMs: 15_000, pauseWhenConnected: sseConnected, onUpdate: applySnapshot, disabled: tournamentId === "otb-demo-2026" });
 
   // "X seconds ago" ticker — updates every second
   const [secondsSinceUpdate, setSecondsSinceUpdate] = useState(0);
@@ -1463,7 +1277,8 @@ export default function TournamentPage() {
   }, [lastUpdatedAt]);
 
   // Get extra config (venue, date, timePreset) from registry
-  const config = getTournamentConfig(tournamentId);
+  const storedConfig = getTournamentConfig(tournamentId);
+  const config = tournamentState ? { ...storedConfig, format: tournamentState.format, swissRounds: tournamentState.swissRounds } : storedConfig;
 
   // Build display data — prefer real state, fall back to DEMO_TOURNAMENT
   const isDemo = tournamentId === "otb-demo-2026" && !tournamentState;
@@ -1580,8 +1395,6 @@ export default function TournamentPage() {
   // ── Auto-navigate to bracket when swiss phase completes (swiss_elim only) ──
   const hasAutoSwitchedToBracketRef = useRef(false);
   // Eliminated banner: persists across re-renders; dismissed state stored in sessionStorage
-  const eliminatedDismissKey = `otb_elim_dismissed_${tournamentId}`;
-  const [eliminatedBanner, setEliminatedBanner] = useState<{ rank: number; total: number; score: number; swissRounds: number } | null>(null);
   const prevElimPhaseRef = useRef<string | undefined>(undefined);
 
   // ── Auto-switch to bracket tab when swiss_elim transitions to elimination ──
@@ -1620,34 +1433,6 @@ export default function TournamentPage() {
     (tournamentState as DirectorState & { elimPhase?: string } | null)?.elimPhase,
     (tournamentState as DirectorState & { elimPlayers?: Player[] } | null)?.elimPlayers?.length,
     config?.format,
-  ]);
-
-  // ── Eliminated player banner — separate effect so it fires for late-joiners ──
-  // Fires whenever elimPhase === "elimination" and myPlayerId is not in elimPlayers.
-  // Respects a sessionStorage dismiss flag so the banner stays gone if dismissed.
-  useEffect(() => {
-    if (config?.format !== "swiss_elim") return;
-    if (!myPlayerId) return;
-    const elimPhase = (tournamentState as DirectorState & { elimPhase?: string } | null)?.elimPhase;
-    const elimPlayers = (tournamentState as DirectorState & { elimPlayers?: Player[] } | null)?.elimPlayers ?? [];
-    if (elimPhase !== "elimination" || elimPlayers.length === 0) return;
-    // Don't show if the player dismissed it this session
-    if (sessionStorage.getItem(eliminatedDismissKey)) return;
-    const madeTheCut = elimPlayers.some((p) => p.id === myPlayerId);
-    if (madeTheCut) return;
-    // Compute their Swiss ranking from Swiss-only rounds
-    const swissRoundsNum = (tournamentState as DirectorState & { swissRounds?: number } | null)?.swissRounds ?? 0;
-    const swissRoundsOnly = tournamentState?.rounds.filter((r) => r.number <= swissRoundsNum) ?? [];
-    const standings = computeStandings(tournamentState?.players ?? [], swissRoundsOnly);
-    const myRank = standings.findIndex((r) => r.player.id === myPlayerId) + 1;
-    const myStanding = standings.find((r) => r.player.id === myPlayerId);
-    const myScore = myStanding?.points ?? 0;
-    setEliminatedBanner({ rank: myRank || standings.length, total: standings.length, score: myScore, swissRounds: swissRoundsNum });
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    (tournamentState as DirectorState & { elimPhase?: string } | null)?.elimPhase,
-    (tournamentState as DirectorState & { elimPlayers?: Player[] } | null)?.elimPlayers?.length,
-    myPlayerId, config?.format,
   ]);
 
   // While the server fetch is in flight and we have no local state,
@@ -1905,69 +1690,13 @@ export default function TournamentPage() {
             </div>
           )}
 
-          {/* Eliminated player banner — shown to players who didn't make the bracket cut */}
-          {eliminatedBanner && config?.format === "swiss_elim" && (
-            <div className="container pt-3 pb-0 animate-standings-slide-up">
-              <div className={`flex items-center gap-3 px-4 py-3.5 rounded-2xl border ${
-                isDark
-                  ? "border-amber-500/20 bg-amber-500/08"
-                  : "border-amber-400/30 bg-amber-50"
-              }`}>
-                <div className={`flex-shrink-0 w-9 h-9 rounded-xl flex items-center justify-center ${
-                  isDark ? "bg-amber-500/15" : "bg-amber-100"
-                }`}>
-                  <Info className="w-4.5 h-4.5 text-amber-500" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className={`text-sm font-bold ${isDark ? "text-amber-200" : "text-amber-900"}`}>
-                    You placed <span className="text-amber-500">#{eliminatedBanner.rank}</span> of {eliminatedBanner.total} in the Swiss rounds — <span className="text-amber-500">{eliminatedBanner.score % 1 === 0 ? eliminatedBanner.score : eliminatedBanner.score.toFixed(1)}&thinsp;/&thinsp;{eliminatedBanner.swissRounds} pts</span>
-                  </p>
-                  <p className={`text-xs mt-0.5 ${isDark ? "text-amber-200/60" : "text-amber-700/70"}`}>
-                    The top players have advanced to the elimination bracket. Follow along below!
-                  </p>
-                </div>
-                {/* CTA buttons — stacked on mobile, inline on sm+ */}
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-1.5 flex-shrink-0">
-                  <button
-                    onClick={() => {
-                      setMobileTab("bracket");
-                      const bracketEl = document.getElementById("bracket-section");
-                      if (bracketEl) bracketEl.scrollIntoView({ behavior: "smooth", block: "start" });
-                    }}
-                    className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-all active:scale-95 ${
-                      isDark
-                        ? "bg-amber-500/15 text-amber-300 hover:bg-amber-500/25"
-                        : "bg-amber-100 text-amber-800 hover:bg-amber-200"
-                    }`}
-                  >
-                    <Swords className="w-3.5 h-3.5" />
-                    View Bracket
-                  </button>
-                  <Link
-                    href={`/tournament/${tournamentId}/report`}
-                    className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-all active:scale-95 ${
-                      isDark
-                        ? "bg-amber-500/25 text-amber-200 hover:bg-amber-500/35 border border-amber-500/30"
-                        : "bg-amber-200 text-amber-900 hover:bg-amber-300 border border-amber-300"
-                    }`}
-                  >
-                    <BarChart2 className="w-3.5 h-3.5" />
-                    My Report
-                  </Link>
-                </div>
-                <button
-                  onClick={() => {
-                    sessionStorage.setItem(eliminatedDismissKey, "1");
-                    setEliminatedBanner(null);
-                  }}
-                  className={`flex-shrink-0 text-lg leading-none px-1 ${isDark ? "text-amber-200/40 hover:text-amber-200" : "text-amber-400 hover:text-amber-600"}`}
-                  aria-label="Dismiss"
-                >
-                  ×
-                </button>
-              </div>
-            </div>
-          )}
+          {tournamentState?.format === "swiss_elim" && myPlayerId && (() => {
+            const player = tournamentState.players.find(candidate => candidate.id === myPlayerId);
+            if (!player) return null;
+            const next = getLargeEventPlayerStatus(tournamentState, player);
+            return <section className={`container my-3 rounded-xl border p-4 ${isDark ? "border-white/15 text-white" : "border-[#ADBC9F] text-[#12372A]"}`} aria-label="Your next action"><h2 className="font-bold">{next.title}</h2><p className="mt-1 text-sm">{next.description}</p><p className="mt-1 text-sm">Swiss finish #{next.swissRank}{next.cutoff ? ` · Top ${next.cutoff} advance` : ""}</p>{next.game && <p className="mt-1 text-sm">Board {next.game.board} · {next.game.whiteId === player.id ? "White" : "Black"} · Opponent: {tournamentState.players.find(candidate => candidate.id === (next.game!.whiteId === player.id ? next.game!.blackId : next.game!.whiteId))?.name ?? (next.kind === "bye" ? "Bye" : "Awaiting assignment")}</p>}<button className="mt-2 min-h-11 rounded-lg bg-[#436850] px-4 text-sm font-bold text-white" onClick={() => { setMobileTab("bracket"); document.getElementById("bracket-section")?.scrollIntoView({ behavior: "smooth" }); }}>View bracket</button></section>;
+          })()}
+
 
           {/* Main content */}
           <div className="container py-4 sm:py-8 animate-page-in">
@@ -2026,6 +1755,7 @@ export default function TournamentPage() {
                     elimPlayers={(displayState as DirectorState & { elimPlayers?: typeof displayState.players }).elimPlayers ?? []}
                     currentRound={displayState.currentRound}
                     elimStartRound={elimStartRound}
+                    totalElimRounds={Math.ceil(Math.log2(Math.max(2, tournamentState?.bracketPublication?.cutoff ?? tournamentState?.elimCutoff ?? tournamentState?.elimPlayers?.length ?? 2)))}
                     isAwaitingCutoff={isAwaitingCutoff}
                     format={config?.format}
                     isDark={isDark}
@@ -2040,6 +1770,7 @@ export default function TournamentPage() {
                     return (
                       <SwissStandingsPanel
                         standings={swissStandings}
+                    advancingPlayerIds={tournamentState?.bracketPublication?.playerIds ?? tournamentState?.elimPlayers?.map(player => player.id)}
                         cutoff={cutoff}
                         swissRounds={swissRounds}
                         isDark={isDark}
@@ -2152,6 +1883,7 @@ export default function TournamentPage() {
                   return (
                     <SwissStandingsPanel
                       standings={swissStandings}
+                    advancingPlayerIds={tournamentState?.bracketPublication?.playerIds ?? tournamentState?.elimPlayers?.map(player => player.id)}
                       cutoff={cutoff}
                       swissRounds={swissRounds}
                       isDark={isDark}
