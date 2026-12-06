@@ -51,7 +51,15 @@ export function PrepExportCard({ report, cardRef }: PrepExportCardProps) {
   const whiteWinRate = winRate(report.opponent.record.white);
   const blackWinRate = winRate(report.opponent.record.black);
   const colorSummary = `${whiteWinRate ?? "—"}% as White · ${blackWinRate ?? "—"}% as Black`;
-  const summaryStats = [["Opponent win rate", colorSummary], ["Avg rating", avgRating ?? "Not available"]] as const;
+  const combinedRecord = (["white", "black"] as const).reduce((total, color) => ({
+    w: total.w + report.opponent.record[color].w,
+    d: total.d + report.opponent.record[color].d,
+    l: total.l + report.opponent.record[color].l,
+  }), { w: 0, d: 0, l: 0 });
+  const combinedGames = combinedRecord.w + combinedRecord.d + combinedRecord.l;
+  const overallScore = combinedGames ? Math.round(((combinedRecord.w + combinedRecord.d * 0.5) / combinedGames) * 100) : null;
+  const scoreSummary = `${overallScore === null ? "Unavailable" : `${overallScore}%`} · ${combinedRecord.w}–${combinedRecord.d}–${combinedRecord.l} (W–D–L)`;
+  const summaryStats = [["Score %", scoreSummary], ["Avg rating", avgRating ?? "Not available"]] as const;
   const isPro = view.tier === "pro";
   const openingFrequencies = mostPlayedOpenings(view.openingSummary);
   const maxOpeningGames = Math.max(1, ...openingFrequencies.map(opening => opening.games));
@@ -67,6 +75,7 @@ export function PrepExportCard({ report, cardRef }: PrepExportCardProps) {
           <div>
             <p style={{ margin: 0, color: COLORS.tertiary, fontSize: 11, fontWeight: 700, letterSpacing: "0.13em", textTransform: "uppercase" }}>Matchup Prep · Scout Brief</p>
             <h1 style={{ margin: "5px 0 0", fontSize: 27, lineHeight: 1.1 }}>vs. {view.opponent.username}</h1>
+            <p style={{ margin: "7px 0 0", color: COLORS.secondary, fontSize: 13 }}>{colorSummary}</p>
           </div>
         </div>
         <div style={{ textAlign: "right" }}>
@@ -152,7 +161,7 @@ export function PrepExportCard({ report, cardRef }: PrepExportCardProps) {
           </div>
         ))}
         {summaryStats.map(([label, value]) => (
-          <div key={label} style={{ flex: 1 }}>
+          <div key={label} data-testid={label === "Score %" ? "scout-export-score-metric" : undefined} style={{ flex: 1 }}>
             <p style={{ margin: 0, color: COLORS.tertiary, fontSize: 10, textTransform: "uppercase", letterSpacing: "0.08em" }}>{label}</p>
             <p style={{ margin: "4px 0 0", color: COLORS.secondary, fontSize: 13, fontWeight: 700 }}>{value}</p>
           </div>

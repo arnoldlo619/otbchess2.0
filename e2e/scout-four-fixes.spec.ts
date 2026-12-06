@@ -36,7 +36,8 @@ async function submit(page: Page, filter: ScoutFormatFilter, provider?: Provider
   if (provider) await page.getByRole("menuitemradio", { name: provider === "lichess" ? "Lichess" : "Chess.com", exact: true }).click();
   await page.getByTestId(`tc-filter-${filter}`).click();
   await page.getByRole("button", { name: "Run scout", exact: true }).click();
-  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Scout opponent filters" })).toBeFocused();
 }
 
 function expectedFen(sans: string[]) { const chess = new Chess(); for (const san of sans) chess.move(san); return chess.fen(); }

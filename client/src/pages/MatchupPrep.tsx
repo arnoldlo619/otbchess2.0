@@ -321,6 +321,7 @@ export default function MatchupPrep() {
 
   // Draft controls are intentionally separate from the submitted immutable request.
   const [provider, setProvider] = useState<Provider>("chesscom");
+  const [scoutFiltersOpen, setScoutFiltersOpen] = useState(false);
   const [loadedReportV3, setReportV3] = useState<ScoutReportV3 | null>(null);
   const [activeScoutRequest, setActiveScoutRequest] = useState<ActiveScoutRequest | null>(null);
   // Also hide the old report in the render preceding the route effect.
@@ -644,6 +645,7 @@ export default function MatchupPrep() {
     const u = searchInput.trim();
     if (!u) return;
     const request = createActiveScoutRequest({ platform: provider, displayUsername: u, format: tcFilter });
+    setScoutFiltersOpen(false);
     submitScoutRequest(request);
   }
 
@@ -801,7 +803,7 @@ export default function MatchupPrep() {
                 autoCapitalize="none"
               />
             </div>
-            <DropdownMenu>
+            <DropdownMenu open={scoutFiltersOpen} onOpenChange={setScoutFiltersOpen}>
               <DropdownMenuTrigger asChild>
                 <button
                   type="button"

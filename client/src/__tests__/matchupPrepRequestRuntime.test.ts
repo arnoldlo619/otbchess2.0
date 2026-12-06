@@ -85,7 +85,8 @@ async function submit(format?: ScoutFormatFilter) {
   await user.click(screen.getByRole("button", { name: "Scout opponent filters" }));
   if (format) await user.click(screen.getByTestId(`tc-filter-${format}`));
   await user.click(screen.getByRole("button", { name: "Run scout" }));
-  await user.keyboard("{Escape}");
+  expect(screen.queryByRole("menu")).toBeNull();
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Scout opponent filters" }));
 }
 
 beforeEach(() => {

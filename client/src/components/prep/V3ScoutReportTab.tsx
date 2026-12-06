@@ -191,9 +191,9 @@ export function V3ScoutReportTab({ report, isDark, t, reportCacheKey }: Props) {
     <div className="space-y-5 sm:space-y-6">
       <section className={`${t.card} overflow-hidden p-4 sm:p-6`} aria-labelledby="scout-report-title">
         <header className="flex flex-wrap items-start justify-between gap-4">
-          <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+          <div className="flex w-full min-w-0 flex-col items-start gap-3 sm:w-auto sm:flex-row sm:items-center sm:gap-4">
             <OpponentProfileAvatar username={report.opponent.username} provider={report.provider} isDark={isDark} />
-            <div className="min-w-0">
+            <div className="w-full min-w-0 sm:w-auto">
               <p data-testid="scout-active-scope" className={`text-sm font-semibold ${isDark ? "text-[#aeea91]" : "text-[#315640]"}`}>{providerLabel} <span aria-hidden="true">·</span> {formatLabel}</p>
               <h1 id="scout-report-title" className={`mt-2 break-words text-3xl font-black uppercase italic tracking-[-0.05em] sm:text-5xl ${t.textPrimary}`} style={{ fontFamily: "'Clash Display', sans-serif" }}>{report.opponent.username}</h1>
               <p className={`mt-2 text-base sm:text-lg ${t.textSecondary}`}><strong className={t.textPrimary}>{whiteWinPercentage} as White</strong> <span aria-hidden="true">·</span> <strong className={t.textPrimary}>{blackWinPercentage} as Black</strong></p>
@@ -215,7 +215,7 @@ export function V3ScoutReportTab({ report, isDark, t, reportCacheKey }: Props) {
           <div className="border-b border-r border-current/10 p-4"><dt className={`text-[10px] font-bold uppercase tracking-[0.12em] ${t.textTertiary}`}>Games analyzed</dt><dd className={`mt-2 text-base font-bold ${t.textPrimary}`}>{view.gamesAnalyzed} eligible</dd></div>
           <div className="border-b border-r border-current/10 p-4"><dt className={`text-[10px] font-bold uppercase tracking-[0.12em] ${t.textTertiary}`}>Time controls</dt><dd className={`mt-2 text-sm font-bold leading-snug ${t.textPrimary}`}>{formatTimeControls(view.formatBreakdown)}</dd></div>
           <div className="border-b border-r border-current/10 p-4"><dt className={`text-[10px] font-bold uppercase tracking-[0.12em] ${t.textTertiary}`}>Date window</dt><dd className={`mt-2 text-sm font-bold leading-snug ${t.textPrimary}`}>{formatScoutDateWindowUtc(view.gameWindow.from, view.gameWindow.to)}</dd></div>
-          <div className="border-b border-r border-current/10 p-4"><dt className={`text-[10px] font-bold uppercase tracking-[0.12em] ${t.textTertiary}`}>Opponent win rate</dt><dd className={`mt-2 text-base font-bold ${t.textPrimary}`}>{overallScore === null ? "Unavailable" : `${overallScore}%`} <span className={`text-xs font-medium ${t.textTertiary}`}>· {combinedRecord.w}–{combinedRecord.d}–{combinedRecord.l}</span></dd></div>
+          <div data-testid="scout-score-metric" className="border-b border-r border-current/10 p-4"><dt className={`text-[10px] font-bold uppercase tracking-[0.12em] ${t.textTertiary}`}>Score %</dt><dd className={`mt-2 text-base font-bold ${t.textPrimary}`}>{overallScore === null ? "Unavailable" : `${overallScore}%`} <span className={`text-xs font-medium ${t.textTertiary}`}>· {combinedRecord.w}–{combinedRecord.d}–{combinedRecord.l} (W–D–L)</span></dd></div>
           <div className="p-4"><dt className={`text-[10px] font-bold uppercase tracking-[0.12em] ${t.textTertiary}`}>Report checked</dt><dd className={`mt-2 text-sm font-bold ${t.textPrimary}`}>{formatScoutDateUtc(report.generatedAt)}</dd></div>
         </dl>
       </section>

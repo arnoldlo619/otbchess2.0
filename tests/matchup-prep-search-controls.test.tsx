@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { scoutFixFixture } from "./fixtures/scout-four-fixes";
@@ -61,7 +61,7 @@ describe("Matchup Prep scout controls", () => {
     expect(screen.queryByText("Practice")).toBeNull();
   });
 
-  it("keeps filter choices keyboard-operable and submits the selected immutable scout route", () => {
+  it("keeps filter choices keyboard-operable and submits the selected immutable scout route", async () => {
     render(<MatchupPrep />);
 
     const input = screen.getByRole("textbox", { name: "Chess.com opponent username" });
@@ -82,6 +82,25 @@ describe("Matchup Prep scout controls", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Run scout" }));
     expect(testState.navigate).toHaveBeenCalledWith("/prep/PracticeOpponent?provider=lichess&tc=blitz");
+    expect(testState.navigate).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("menu")).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(trigger));
+  });
+
+  it.each(["{Enter}", " "])("closes the menu and submits once when Run scout is activated with %s", async (key) => {
+    render(<MatchupPrep />);
+    const user = userEvent.setup();
+    const trigger = screen.getByRole("button", { name: "Scout opponent filters" });
+    await user.type(screen.getByRole("textbox"), "humblelowkey");
+    await user.click(trigger);
+    await user.click(screen.getByTestId("tc-filter-rapid"));
+    act(() => screen.getByRole("button", { name: "Run scout" }).focus());
+    await user.keyboard(key);
+
+    expect(testState.navigate).toHaveBeenCalledTimes(1);
+    expect(testState.navigate).toHaveBeenCalledWith("/prep/humblelowkey?provider=chesscom&tc=rapid");
+    expect(screen.queryByRole("menu")).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(trigger));
   });
 
   it("dismisses the Scout Opponent menu with Escape and restores focus to its trigger", async () => {
