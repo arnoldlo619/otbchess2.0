@@ -75,6 +75,24 @@ describe("Command Center Status Strip", () => {
 // ── Check-In Roster Tests ───────────────────────────────────────────────────
 
 describe("Check-In Roster", () => {
+  it("shares the registration start footer between Home and Players without bypassing existing guards", () => {
+    const start = directorSource.indexOf("/* ── Start Tournament CTA");
+    const footer = directorSource.slice(start, directorSource.indexOf("{/* end flex gap-6 */}", start));
+    expect(footer).toContain('isRegistration && (activeTab === "home" || activeTab === "players")');
+    expect(footer).toContain("data-director-registration-start");
+    expect(footer).toContain("onClick={() => canStart && setShowStartConfirm(true)}");
+    expect(footer).toContain("disabled={!canStart}");
+    expect(footer).toContain("getPlayerCountError(state.format, state.players.length)");
+    expect(footer).toContain("isBracketParent && childBrackets.length === 0");
+    expect(footer).toContain('setActiveTab("home")');
+    expect(footer).toContain("document.getElementById(\"bracket-sort-panel\")");
+    expect(footer).toContain("min-h-11");
+    expect(footer).toContain("focus-visible:ring-2");
+    expect(directorSource.match(/data-director-registration-start/g)).toHaveLength(1);
+    expect(directorSource.match(/onClick=\{\(\) => canStart && setShowStartConfirm\(true\)\}/g)).toHaveLength(1);
+    expect(footer).not.toContain("startTournament()");
+  });
+
   describe("Check-in state management", () => {
     const STORAGE_KEY = "otb-checkin-test-123";
 
@@ -552,7 +570,7 @@ describe("Tournament withdrawal controls", () => {
 
   it("groups the Player-tab withdraw or reinstate control directly beside Bye across responsive rows", () => {
     const playerTabStart = directorSource.indexOf('activeTab === "players"');
-    const playerTabSource = directorSource.slice(playerTabStart, directorSource.indexOf("/* ── Start Tournament CTA", playerTabStart));
+    const playerTabSource = directorSource.slice(playerTabStart, directorSource.indexOf("/* ── Bracket Tab", playerTabStart));
     const actionGroupCount = (playerTabSource.match(/Pairing actions for \$\{p\.name\}/g) ?? []).length;
 
     expect(actionGroupCount).toBeGreaterThanOrEqual(2);

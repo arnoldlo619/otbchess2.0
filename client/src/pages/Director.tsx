@@ -6244,92 +6244,7 @@ export default function Director() {
               </div>
               )}
               </section>
-              {/* ── Start Tournament CTA (registration phase only) ─────────── */}
-              {isRegistration && (
-                <div
-                  className={`rounded-xl border p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 ${
-                    isBracketParent && childBrackets.length === 0
-                      ? isDark ? "bg-amber-500/08 border-amber-500/30" : "bg-amber-50 border-amber-300"
-                      : isDark
-                      ? "bg-[oklch(0.22_0.06_145)] border-[#4CAF50]/25"
-                      : "bg-[#F0FDF4] border-[#436850]/20"
-                  }`}
-                >
-                  <div className="flex items-center gap-3">
-                    <div
-                      className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0"
-                      style={{ background: isBracketParent && childBrackets.length === 0 ? "#d97706" : "#436850" }}
-                    >
-                      {isBracketParent && childBrackets.length === 0
-                        ? <BarChart3 className="w-5 h-5 text-white" />
-                        : <PlayCircle className="w-5 h-5 text-white" />}
-                    </div>
-                    <div>
-                      <p
-                        className={`text-base font-bold ${
-                          isDark ? "text-white" : "text-[#12372A]"
-                        }`}
-                        style={{ fontFamily: "'Clash Display', sans-serif" }}
-                      >
-                        {isBracketParent && childBrackets.length === 0
-                          ? (state.players.length < 2 ? "Add players first" : "Step 2: Assign Rating Brackets")
-                          : (canStart ? "Ready to start" : "Waiting for players")}
-                      </p>
-                      <p className={`text-sm ${
-                        isDark ? "text-white/40" : "text-[#436850]"
-                      }`}>
-                        {isBracketParent && childBrackets.length === 0
-                          ? (state.players.length < 2
-                              ? "Need at least 2 players to assign brackets"
-                              : `${state.players.length} players ready · Go to Players tab to auto-assign brackets`)
-                          : (canStart
-                              ? `${state.players.length} player${state.players.length !== 1 ? "s" : ""} registered · ${state.totalRounds} rounds`
-                              : getPlayerCountError(state.format, state.players.length) ?? "Check the player roster to start")}
-                      </p>
-                    </div>
-                  </div>
-                  {isBracketParent && childBrackets.length === 0 ? (
-                    <button
-                      onClick={() => {
-                        // Switch to Players tab so the BracketSortPanel is visible
-                        setActiveTab("players");
-                        setTimeout(() => {
-                          const el = document.getElementById("bracket-sort-panel");
-                          if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
-                        }, 100);
-                      }}
-                      disabled={state.players.length < 2}
-                      className="flex items-center gap-2 text-base font-bold rounded-xl transition-all duration-200 flex-shrink-0 w-full sm:w-auto justify-center"
-                      style={{
-                        padding: "11px 24px",
-                        background: state.players.length >= 2 ? "#d97706" : isDark ? "rgba(255,255,255,0.08)" : "#E5E7EB",
-                        color: state.players.length >= 2 ? "#FFFFFF" : isDark ? "rgba(255,255,255,0.25)" : "#9CA3AF",
-                        cursor: state.players.length >= 2 ? "pointer" : "not-allowed",
-                        boxShadow: state.players.length >= 2 ? "0 4px 16px rgba(217,119,6,0.35)" : "none",
-                      }}
-                    >
-                      <BarChart3 className="w-4 h-4" />
-                      Assign Brackets
-                    </button>
-                  ) : (
-                    <button
-                      onClick={() => canStart && setShowStartConfirm(true)}
-                      disabled={!canStart}
-                      className="flex items-center gap-2 text-base font-bold rounded-xl transition-all duration-200 flex-shrink-0 w-full sm:w-auto justify-center"
-                      style={{
-                        padding: "11px 24px",
-                        background: canStart ? "#436850" : isDark ? "rgba(255,255,255,0.08)" : "#E5E7EB",
-                        color: canStart ? "#FFFFFF" : isDark ? "rgba(255,255,255,0.25)" : "#9CA3AF",
-                        cursor: canStart ? "pointer" : "not-allowed",
-                        boxShadow: canStart ? "0 4px 16px rgba(61,107,71,0.35)" : "none",
-                      }}
-                    >
-                      <PlayCircle className="w-4 h-4" />
-                      Start Tournament
-                    </button>
-                  )}
-                </div>
-              )}
+
             </div>
           )}
           {/* ── Bracket Tab ─────────────────────────────────────────────────── */}
@@ -7162,6 +7077,95 @@ export default function Director() {
             )}
             </div>
           )}
+              {/* ── Start Tournament CTA (registration phase only) ─────────── */}
+              {isRegistration && (activeTab === "home" || activeTab === "players") && (
+                <div
+                  data-director-registration-start
+                  className={`mt-4 rounded-xl border p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 ${
+                    isBracketParent && childBrackets.length === 0
+                      ? isDark ? "bg-amber-500/08 border-amber-500/30" : "bg-amber-50 border-amber-300"
+                      : isDark
+                      ? "bg-[oklch(0.22_0.06_145)] border-[#4CAF50]/25"
+                      : "bg-[#F0FDF4] border-[#436850]/20"
+                  }`}
+                >
+                  <div className="flex items-center gap-3">
+                    <div
+                      className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0"
+                      style={{ background: isBracketParent && childBrackets.length === 0 ? "#d97706" : "#436850" }}
+                    >
+                      {isBracketParent && childBrackets.length === 0
+                        ? <BarChart3 className="w-5 h-5 text-white" />
+                        : <PlayCircle className="w-5 h-5 text-white" />}
+                    </div>
+                    <div>
+                      <p
+                        className={`text-base font-bold ${
+                          isDark ? "text-white" : "text-[#12372A]"
+                        }`}
+                        style={{ fontFamily: "'Clash Display', sans-serif" }}
+                      >
+                        {isBracketParent && childBrackets.length === 0
+                          ? (state.players.length < 2 ? "Add players first" : "Step 2: Assign Rating Brackets")
+                          : (canStart ? "Ready to start" : "Waiting for players")}
+                      </p>
+                      <p className={`text-sm ${
+                        isDark ? "text-white/40" : "text-[#436850]"
+                      }`}>
+                        {isBracketParent && childBrackets.length === 0
+                          ? (state.players.length < 2
+                              ? "Need at least 2 players to assign brackets"
+                              : `${state.players.length} players ready · Assign rating brackets before starting`)
+                          : (canStart
+                              ? `${state.players.length} player${state.players.length !== 1 ? "s" : ""} registered · ${state.totalRounds} rounds`
+                              : getPlayerCountError(state.format, state.players.length) ?? "Check the player roster to start")}
+                      </p>
+                    </div>
+                  </div>
+                  {isBracketParent && childBrackets.length === 0 ? (
+                    <button
+                      onClick={() => {
+                        // The existing rating-bracket assignment panel lives on Home.
+                        setActiveTab("home");
+                        setTimeout(() => {
+                          const el = document.getElementById("bracket-sort-panel");
+                          if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+                        }, 100);
+                      }}
+                      disabled={state.players.length < 2}
+                      type="button"
+                      className="flex min-h-11 items-center gap-2 text-base font-bold rounded-xl transition-all duration-200 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4CAF50] focus-visible:ring-offset-2 flex-shrink-0 w-full sm:w-auto justify-center"
+                      style={{
+                        padding: "11px 24px",
+                        background: state.players.length >= 2 ? "#d97706" : isDark ? "rgba(255,255,255,0.08)" : "#E5E7EB",
+                        color: state.players.length >= 2 ? "#FFFFFF" : isDark ? "rgba(255,255,255,0.25)" : "#9CA3AF",
+                        cursor: state.players.length >= 2 ? "pointer" : "not-allowed",
+                        boxShadow: state.players.length >= 2 ? "0 4px 16px rgba(217,119,6,0.35)" : "none",
+                      }}
+                    >
+                      <BarChart3 className="w-4 h-4" />
+                      Assign Brackets
+                    </button>
+                  ) : (
+                    <button
+                      onClick={() => canStart && setShowStartConfirm(true)}
+                      disabled={!canStart}
+                      type="button"
+                      className="flex min-h-11 items-center gap-2 text-base font-bold rounded-xl transition-all duration-200 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4CAF50] focus-visible:ring-offset-2 flex-shrink-0 w-full sm:w-auto justify-center"
+                      style={{
+                        padding: "11px 24px",
+                        background: canStart ? "#436850" : isDark ? "rgba(255,255,255,0.08)" : "#E5E7EB",
+                        color: canStart ? "#FFFFFF" : isDark ? "rgba(255,255,255,0.25)" : "#9CA3AF",
+                        cursor: canStart ? "pointer" : "not-allowed",
+                        boxShadow: canStart ? "0 4px 16px rgba(61,107,71,0.35)" : "none",
+                      }}
+                    >
+                      <PlayCircle className="w-4 h-4" />
+                      Start Tournament
+                    </button>
+                  )}
+                </div>
+              )}
           </div>
         </div>{/* end flex gap-6 */}
       </div>

@@ -27,8 +27,8 @@ const players: Player[] = [
 const nameOrder = ["Ada Lane", "Ben Cruz", "Mira Shah", "Zoe Reed"];
 const eloOrder = ["Zoe Reed", "Ben Cruz", "Mira Shah", "Ada Lane"];
 const playerNames = /^(Ada Lane|Ben Cruz|Mira Shah|Zoe Reed)$/;
-type Scenario = { name: string; width: number; theme: "light" | "dark"; empty?: boolean; active?: boolean; confirmAdd?: boolean };
-type Fixture = { page: Page; roster: Locator; header: Locator; intake: Locator; savedState: () => DirectorState };
+type Scenario = { name: string; width: number; theme: "light" | "dark"; empty?: boolean; active?: boolean; confirmAdd?: boolean; home?: boolean; start?: boolean };
+type Fixture = { page: Page; roster: Locator; header: Locator; intake: Locator; savedState: () => DirectorState; captures: Capture[] };
 type Capture = { method: string; pathname: string };
 
 function fixtureState(scenario: Scenario): DirectorState {
@@ -82,10 +82,17 @@ async function withFixture(browser: Browser, scenario: Scenario, run: (fixture: 
           const expected = { ...state, players: [...state.players, added] };
           if (scenario.confirmAdd && state.players.length === 0 && added?.username === "qa-confirm"
             && added.elo === 1720 && JSON.stringify(body.state) === JSON.stringify(expected)) state = body.state;
+          else if (scenario.start && state.status === "registration" && body.state.status === "in_progress"
+            && body.state.currentRound === 1 && body.state.rounds.length === 1
+            && body.state.rounds[0].games.length === players.length / 2
+            && JSON.stringify(body.state) === JSON.stringify({ ...state, rounds: body.state.rounds, currentRound: 1, status: "in_progress" })) state = body.state;
           else unexpectedWrites.push({ method, pathname });
         }
         return json({ ok: true, state, revision: ++revision, fixtureCapturedOnly: true });
       }
+    }
+    if (scenario.start && method === "POST" && pathname === `/api/tournament/${config.id}/start`) {
+      return json({ ok: true, fixtureCapturedOnly: true });
     }
     if (method !== "GET") {
       unexpectedWrites.push({ method, pathname });
@@ -121,13 +128,13 @@ async function withFixture(browser: Browser, scenario: Scenario, run: (fixture: 
   try {
     await page.goto(`/tournament/${config.id}/manage`);
     await expect(page.getByRole("heading", { name: config.name, exact: true })).toBeVisible();
-    await page.getByRole("button", { name: /^Players(?: \d+)?$/ }).filter({ visible: true }).click();
+    if (!scenario.home) await page.getByRole("button", { name: /^Players(?: \d+)?$/ }).filter({ visible: true }).click();
     if (scenario.theme === "dark") await expect(page.locator("html")).toHaveClass(/\bdark\b/);
     else await expect(page.locator("html")).not.toHaveClass(/\bdark\b/);
     const roster = page.locator("section[data-director-player-roster]");
     const header = roster.locator("header[data-director-player-roster-header]");
     const intake = page.locator("section[data-director-player-intake]");
-    await run({ page, roster, header, intake, savedState: () => state });
+    await run({ page, roster, header, intake, savedState: () => state, captures });
     await assertNoOverflow(page);
     // Exclude only the known local HMR error, with its exact message and stack.
     expect(errors.filter(error => !(error.message === "WebSocket closed without opened." && error.stack?.includes("/@vite/client:")))).toEqual([]);
@@ -145,6 +152,7 @@ async function assertNoOverflow(page: Page) {
   expect(await page.evaluate(() => ({ width: innerWidth, document: document.documentElement.scrollWidth, body: document.body.scrollWidth })))
     .toEqual({ width: page.viewportSize()!.width, document: page.viewportSize()!.width, body: page.viewportSize()!.width });
   for (const element of [page.locator("section[data-director-player-roster]"), page.locator("header[data-director-player-roster-header]")]) {
+    if (!await element.count()) continue;
     const box = (await element.boundingBox())!;
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width + 1);
@@ -383,5 +391,67 @@ test("Players roster header: mobile390-active-round-search-and-sort", async ({ b
     await expect(header.getByRole("group", { name: "Sort roster", exact: true }).getByRole("button", { name: /^ELO$/i })).toHaveAttribute("aria-pressed", "true");
     await header.scrollIntoViewIfNeeded();
     await page.screenshot({ path: `${evidenceDir}/${scenario.name}.png`, fullPage: true });
+  });
+});
+
+for (const [width, theme] of [[1440, "light"], [390, "dark"]] as const) {
+  test(`Home Start Tournament: ${width}px ${theme}`, async ({ browser }) => {
+    const scenario: Scenario = { name: `home-start-${width}-${theme}`, width, theme, home: true, start: true };
+    await withFixture(browser, scenario, async ({ page, savedState, captures }) => {
+      await expect(page.getByText("Check-In Roster", { exact: true })).toBeVisible();
+      const footer = page.locator("[data-director-registration-start]");
+      const start = footer.getByRole("button", { name: "Start Tournament", exact: true });
+      await expect(footer).toHaveCount(1);
+      await expect(start).toBeEnabled();
+      expect((await start.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      await assertNoOverflow(page);
+      await start.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: `${evidenceDir}/home-start-${width}-${theme}.png`, fullPage: true });
+      await start.focus();
+      await page.keyboard.press("Enter");
+      const dialog = page.getByRole("dialog", { name: "Start tournament confirmation", exact: true });
+      await expect(dialog).toBeVisible();
+      expect(savedState().status).toBe("registration");
+      expect(captures.filter(capture => capture.pathname.endsWith("/start"))).toHaveLength(0);
+      await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+      await expect(dialog).toHaveCount(0);
+      await expect(start).toBeEnabled();
+      await expect(start).toBeFocused();
+      if (width === 390) await start.tap();
+      else await start.click();
+      await expect(dialog).toBeVisible();
+      await dialog.getByRole("button", { name: "Start Tournament", exact: true }).click();
+      await expect(dialog).toHaveCount(0);
+      await expect(footer).toHaveCount(0);
+      await expect(page.getByRole("heading", { name: "Round 1 Pairings", exact: true })).toBeVisible();
+      await expect.poll(() => savedState().status).toBe("in_progress");
+      expect(savedState().currentRound).toBe(1);
+      const games = savedState().rounds[0].games;
+      expect(games).toHaveLength(2);
+      expect(games.flatMap(game => [game.whiteId, game.blackId]).sort()).toEqual(players.map(player => player.id).sort());
+      await page.getByRole("button", { name: /^Players(?: \d+)?$/ }).filter({ visible: true }).click();
+      await expect(page.locator("[data-director-registration-start]")).toHaveCount(0);
+    });
+  });
+}
+
+test("Home Start Tournament: empty roster and tab visibility guards", async ({ browser }) => {
+  const scenario: Scenario = { name: "home-start-empty", width: 390, theme: "light", home: true, empty: true };
+  await withFixture(browser, scenario, async ({ page }) => {
+    const footer = page.locator("[data-director-registration-start]");
+    await expect(footer.getByRole("button", { name: "Start Tournament", exact: true })).toBeDisabled();
+    await expect(footer.getByText("Waiting for players", { exact: true })).toBeVisible();
+    await expect(footer.getByText("Swiss requires at least 2 players.", { exact: true })).toBeVisible();
+    for (const tab of ["Standings", "Settings"]) {
+      await page.getByRole("button", { name: tab, exact: true }).filter({ visible: true }).click();
+      await expect(footer).toHaveCount(0);
+    }
+    await page.getByRole("button", { name: /^Players(?: \d+)?$/ }).filter({ visible: true }).click();
+    await expect(footer).toHaveCount(1);
+    await expect(footer.getByRole("button", { name: "Start Tournament", exact: true })).toBeDisabled();
+    // The primary tab and existing floating shortcut both have the Home label.
+    await page.getByRole("button", { name: "Home", exact: true }).filter({ visible: true }).first().click();
+    await expect(footer).toHaveCount(1);
+    await expect(footer.getByRole("button", { name: "Start Tournament", exact: true })).toBeDisabled();
   });
 });
