@@ -55,6 +55,7 @@ import { PlayerProfileSheet } from "@/components/PlayerProfileSheet";
 import type { Game, Player, Round } from "@/lib/tournamentData";
 import { getStandings } from "@/lib/tournamentData";
 import { TournamentCompleteScreen } from "./TournamentCompleteScreen";
+import { participantIdentityFromParams, participantIdentityQuery, participantPlayPath, resolveParticipant, type ParticipantIdentity } from "@/lib/participantIdentity";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 interface LivePayload extends Partial<Omit<DirectorState, "rounds">> {
@@ -84,9 +85,10 @@ type PlayerScreen =
 export function findMyBoard(
   username: string,
   games: Game[],
-  players: Player[]
+  players: Player[],
+  identity: Omit<ParticipantIdentity, "username"> = {},
 ): { game: Game; myColor: "white" | "black"; opponent: Player | undefined } | null {
-  const me = players.find((p) => p.username.toLowerCase() === username.toLowerCase());
+  const me = resolveParticipant(players, { username, ...identity });
   if (!me) return null;
   const game = games.find((g) => g.whiteId === me.id || g.blackId === me.id);
   if (!game) return null;
@@ -96,9 +98,9 @@ export function findMyBoard(
   return { game, myColor, opponent };
 }
 
-function myRank(username: string, players: Player[]): number {
+function myRank(playerId: string | undefined, players: Player[]): number {
   const standings = getStandings(players);
-  const idx = standings.findIndex((p) => p.username.toLowerCase() === username.toLowerCase());
+  const idx = standings.findIndex((p) => p.id === playerId);
   return idx === -1 ? 0 : idx + 1;
 }
 
@@ -120,9 +122,9 @@ function ConnectionBadge({ connected, isDark }: { connected: boolean; isDark: bo
 
 // ─── Live Standings Panel ─────────────────────────────────────────────────────
 function LiveStandingsPanel({
-  players, username, currentRound, totalRounds, isDark,
+  players, playerId, currentRound, totalRounds, isDark,
 }: {
-  players: Player[]; username: string; currentRound: number; totalRounds: number; isDark: boolean;
+  players: Player[]; playerId?: string; currentRound: number; totalRounds: number; isDark: boolean;
 }) {
   const standings = getStandings(players);
   const medals = ["🥇", "🥈", "🥉"];
@@ -156,7 +158,7 @@ function LiveStandingsPanel({
 
       <div className="space-y-2">
       {standings.map((p, i) => {
-        const isMe = p.username.toLowerCase() === username.toLowerCase();
+        const isMe = p.id === playerId;
         const isTop3 = i < 3;
         const rc = isTop3 ? rankColors[i] : null;
         return (
@@ -525,9 +527,10 @@ function LobbyScreen({
 }
 // ─── Waiting Between Rounds Screen ───────────────────────────────────────────
 function WaitingRoundScreen({
-  tournamentId, tournamentName, username, round, totalRounds, players, isDark, connected,
+  tournamentId, tournamentName, username, identity, round, totalRounds, players, isDark, connected,
 }: {
   tournamentId: string; tournamentName: string; username: string; round: number; totalRounds: number;
+  identity: ParticipantIdentity;
   players: Player[]; isDark: boolean; connected: boolean;
 }) {
   const [dots, setDots] = useState(".");
@@ -541,10 +544,9 @@ function WaitingRoundScreen({
   const textMuted = isDark ? "text-white/65" : "text-[#436850]";
   const accent = isDark ? "text-[#4CAF50]" : "text-[#436850]";
   const accentBg = isDark ? "bg-[#4CAF50]/10" : "bg-[#436850]/08";
-  const rank = myRank(username, players);
-  const myScore = getStandings(players).find(
-    (p) => p.username.toLowerCase() === username.toLowerCase()
-  )?.points ?? 0;
+  const me = resolveParticipant(players, identity);
+  const rank = myRank(me?.id, players);
+  const myScore = me?.points ?? 0;
 
   return (
     <div className={`min-h-screen ${bg} flex flex-col`}>
@@ -590,7 +592,7 @@ function WaitingRoundScreen({
       <div className={`mx-4 mt-3 mb-6 rounded-2xl ${isDark ? "bg-[#1a2e1e]" : "bg-[#FBFADA]"} px-4 py-4 flex-1 overflow-y-auto pb-safe`}>
         <LiveStandingsPanel
           players={players}
-          username={username}
+          playerId={me?.id}
           currentRound={round}
           totalRounds={totalRounds}
           isDark={isDark}
@@ -729,11 +731,13 @@ function PlayerTimerBanner({ snap, isDark }: { snap: TimerSnap; isDark: boolean 
 }
 
 function MyBoardScreen({
-  tournamentId, tournamentName, username, round, totalRounds,
-  game, stageLabel, myColor, opponent, players, allRounds, isDark, rejoinUrl, connected, timerSnapshot,
+  tournamentId, tournamentName, username, identity, round, totalRounds,
+  game, stageLabel, qualificationSummary, qualificationExplanation, myColor, opponent, players, allRounds, isDark, rejoinUrl, connected, timerSnapshot,
 }: {
   tournamentId: string; tournamentName: string; username: string;
+  identity: ParticipantIdentity;
   round: number; totalRounds: number; game: Game; stageLabel?: string; myColor: "white" | "black";
+  qualificationSummary?: string; qualificationExplanation?: string;
   opponent: Player | undefined; players: Player[]; allRounds: Round[]; isDark: boolean;
   rejoinUrl: string; connected: boolean; timerSnapshot: TimerSnap;
 }) {
@@ -845,7 +849,8 @@ function MyBoardScreen({
   const accentBg = isDark ? "bg-[#4CAF50]/10" : "bg-[#436850]/08";
   const divider = isDark ? "border-white/08" : "border-[#ADBC9F]/70";
   const bg = isDark ? "bg-[#0d1f12]" : "bg-white";
-  const rank = myRank(username, players);
+  const me = resolveParticipant(players, identity);
+  const rank = myRank(me?.id, players);
 
   // ── Opponent history derived from allRounds ─────────────────────────────
   // Build a list of per-round results for the opponent from completed rounds.
@@ -880,7 +885,7 @@ function MyBoardScreen({
   const oppLosses = opponent ? (opponentHistory.length > 0 ? opponentHistory.filter((h) => h.result === "L").length : opponent.losses) : 0;
   const oppPoints = opponent ? opponent.points : 0;
   // Tournament rank of opponent
-  const oppRank = opponent ? myRank(opponent.username, players) : 0;
+  const oppRank = opponent ? myRank(opponent.id, players) : 0;
   // Pairing/tournament rating to display
   const oppRating = opponent ? (opponent.pairingRating ?? opponent.elo) : 0;
 
@@ -1038,6 +1043,8 @@ function MyBoardScreen({
                 style={{ color: isDark ? "oklch(0.50 0.10 145)" : "oklch(0.44 0.10 145)" }}
               >Your Opponent</p>
               {stageLabel && <p className={`mb-3 text-sm font-bold ${textMain}`}>{stageLabel}</p>}
+              {qualificationSummary && <p className={`mb-3 text-sm ${textMain}`}>{qualificationSummary}</p>}
+              {qualificationExplanation && <p className={`mb-3 text-sm leading-relaxed ${textMain}`}>{qualificationExplanation}</p>}
               {opponent ? (
                 <div>
                   {/* Top row: avatar + name + rating */}
@@ -1250,7 +1257,7 @@ function MyBoardScreen({
           <div className="overflow-y-auto px-4 py-4 pb-safe" style={{ width: `${100 / TABS.length}%` }}>
             <LiveStandingsPanel
               players={players}
-              username={username}
+              playerId={me?.id}
               currentRound={round}
               totalRounds={totalRounds}
               isDark={isDark}
@@ -1272,7 +1279,7 @@ function MyBoardScreen({
               href={(() => {
                 const p1 = myColor === "white" ? username : (opponent?.username ?? "");
                 const p2 = myColor === "black" ? username : (opponent?.username ?? "");
-                const base = `/tournament/${tournamentId}/clock?from=player&username=${encodeURIComponent(username)}`;
+                const base = `/tournament/${tournamentId}/clock?from=player&${participantIdentityQuery(identity)}`;
                 if (!p1 || !p2) return base;
                 return `${base}&p1=${encodeURIComponent(p1)}&p2=${encodeURIComponent(p2)}&myColor=${myColor}`;
               })()}
@@ -1484,7 +1491,7 @@ export default function PlayerView() {
   const { id: tournamentId } = useParams<{ id: string }>();
   const search = useSearch();
   const params = new URLSearchParams(search);
-  const username = params.get("username") ?? "";
+  const identity = participantIdentityFromParams(params);
   const playerDisplayName = params.get("name") ?? "";
   const [, navigate] = useLocation();
   const { theme } = useTheme();
@@ -1511,9 +1518,12 @@ export default function PlayerView() {
 
   const tournamentName =
     publishedState?.tournamentName ?? resolveTournament(tournamentId ?? "")?.name ?? "Tournament";
+  const me = resolveParticipant(publishedState?.players ?? [], identity);
+  const username = me?.username ?? identity.username;
+  const canonicalIdentity = me ? { username: me.username, playerId: me.id, platform: me.platform } : identity;
   const rejoinUrl =
-    tournamentId && username
-      ? `${window.location.origin}/tournament/${tournamentId}/play?username=${encodeURIComponent(username)}`
+    tournamentId && (username || identity.playerId != null)
+      ? `${window.location.origin}${participantPlayPath(tournamentId, canonicalIdentity)}`
       : "";
 
   // Catch-up on mount: fetch timer snapshot
@@ -1632,7 +1642,7 @@ export default function PlayerView() {
   }, [tournamentId, navigate, applyLiveState, refreshPublishedState]);
 
   // ── Guard ─────────────────────────────────────────────────────────────────
-  if (!tournamentId || !username) {
+  if (!tournamentId || (!username && identity.playerId == null)) {
     return (
       <div className="min-h-screen flex items-center justify-center p-6 text-center">
         <div className="space-y-3">
@@ -1643,11 +1653,19 @@ export default function PlayerView() {
     );
   }
 
-  const me = publishedState?.players.find(player => player.username?.toLowerCase() === username.toLowerCase());
+  if (publishedState && !me) {
+    return (
+      <div className={`min-h-screen flex flex-col items-center justify-center p-6 text-center gap-3 ${isDark ? "bg-[#0d1f12] text-white" : "bg-white text-[#12372A]"}`}>
+        <h1 className="text-xl font-bold">Participant not identified</h1>
+        <p>Open your saved registration link or ask the director to check your registration. This link does not uniquely identify a participant.</p>
+        <Link href={`/tournament/${tournamentId}`} className="underline">View standings</Link>
+      </div>
+    );
+  }
   const swissComplete = publishedState && publishedState.currentRound >= (publishedState.swissRounds ?? publishedState.totalRounds) && publishedState.rounds.filter(round => round.number <= (publishedState.swissRounds ?? publishedState.totalRounds)).every(round => round.games.every(game => game.result !== "*"));
   const next = publishedState?.format === "swiss_elim" && me && (swissComplete || me.withdrawn || publishedState.elimPhase === "elimination") ? getLargeEventPlayerStatus(publishedState, me) : null;
   if (next && screen !== "tournament_complete" && !["assigned", "third_place"].includes(next.kind)) {
-    return <main className={`min-h-screen p-6 ${isDark ? "bg-[#0d1f12] text-white" : "bg-white text-[#12372A]"}`}><ConnectionBadge connected={connected} isDark={isDark} /><h1 className="mt-6 text-xl font-bold">{next.title}</h1><p className="mt-3 leading-relaxed">{next.description}</p>{next.kind !== "outside_cut" && <p className="mt-3 text-sm">Swiss finish #{next.swissRank}{next.cutoff ? ` · Top ${next.cutoff} advance` : ""}</p>}{next.game && <p className="mt-3 text-sm">{publishedState?.players.find(player => player.id === next.game!.whiteId)?.name ?? next.game.whiteId} vs {publishedState?.players.find(player => player.id === next.game!.blackId)?.name ?? next.game.blackId}{next.game.result === "½-½" ? " · Recorded draw ½–½" : ""}</p>}<Link className="mt-5 inline-flex min-h-11 items-center rounded-xl bg-[#436850] px-4 font-semibold text-white" href={`/tournament/${tournamentId}`}>View bracket</Link><button onClick={() => { void refreshPublishedState(); }} className="ml-3 mt-5 min-h-11 rounded-xl border px-4">Refresh state</button><p className="mt-5 text-sm">Qualification ranking: {SWISS_QUALIFICATION_ORDER}</p></main>;
+    return <main className={`min-h-screen p-6 ${isDark ? "bg-[#0d1f12] text-white" : "bg-white text-[#12372A]"}`}><ConnectionBadge connected={connected} isDark={isDark} /><h1 className="mt-6 text-xl font-bold">{next.title}</h1><p className="mt-3 leading-relaxed">{next.description}</p>{next.kind !== "outside_cut" && <><p className="mt-3 text-sm">{next.qualificationSummary}</p>{next.qualificationExplanation && <p className="mt-3 text-sm">{next.qualificationExplanation}</p>}</>}{next.game && <p className="mt-3 text-sm">{publishedState?.players.find(player => player.id === next.game!.whiteId)?.name ?? next.game.whiteId} vs {publishedState?.players.find(player => player.id === next.game!.blackId)?.name ?? next.game.blackId}{next.game.result === "½-½" ? " · Recorded draw ½–½" : ""}</p>}<Link className="mt-5 inline-flex min-h-11 items-center rounded-xl bg-[#436850] px-4 font-semibold text-white" href={`/tournament/${tournamentId}`}>View bracket</Link><button onClick={() => { void refreshPublishedState(); }} className="ml-3 mt-5 min-h-11 rounded-xl border px-4">Refresh state</button><p className="mt-5 text-sm">Qualification ranking: {SWISS_QUALIFICATION_ORDER}</p></main>;
   }
 
   // ── Screens ───────────────────────────────────────────────────────────────
@@ -1657,7 +1675,9 @@ export default function PlayerView() {
         tournamentId={tournamentId}
         tournamentName={endedPayload.tournamentName || tournamentName}
         username={username}
-        playerDisplayName={playerDisplayName}
+        playerId={canonicalIdentity.playerId}
+        platform={canonicalIdentity.platform}
+        playerDisplayName={me?.name ?? playerDisplayName}
         players={endedPayload.players}
         state={endedPayload.state}
         isDark={isDark}
@@ -1695,6 +1715,7 @@ export default function PlayerView() {
         tournamentId={tournamentId}
         tournamentName={tournamentName}
         username={username}
+        identity={canonicalIdentity}
         round={liveRound}
         totalRounds={totalRounds}
         players={livePlayers}
@@ -1726,7 +1747,7 @@ export default function PlayerView() {
   }
 
   if (screen === "my_board" && livePayload) {
-    const boardInfo = findMyBoard(username, livePayload.games, livePayload.players);
+    const boardInfo = findMyBoard(username, livePayload.games, livePayload.players, canonicalIdentity);
     if (!boardInfo) {
       const bg = isDark ? "bg-[#0d1f12]" : "bg-white";
       return (
@@ -1746,10 +1767,13 @@ export default function PlayerView() {
         tournamentId={tournamentId}
         tournamentName={tournamentName}
         username={username}
+        identity={canonicalIdentity}
         round={livePayload.round}
         totalRounds={totalRounds}
         game={boardInfo.game}
         stageLabel={next?.title}
+        qualificationSummary={next?.qualificationSummary}
+        qualificationExplanation={next?.qualificationExplanation}
         myColor={boardInfo.myColor}
         opponent={boardInfo.opponent}
         players={livePlayers.length > 0 ? livePlayers : livePayload.players}

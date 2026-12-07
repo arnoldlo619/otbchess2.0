@@ -20,6 +20,7 @@ import { addPlayerToTournament } from "@/lib/directorState";
 import { getTournamentFormatLabel } from "@/lib/formatRegistry";
 import { acknowledgeRegistration, getRegistrationAttempt, getOrCreateRegistrationAttempt, saveRegistrationAttempt, startAnotherRegistration, type RegistrationAcknowledgment, type RegistrationAttempt } from "@/lib/registrationStore";
 import { configFromServerResolution, createManualJoinProfile, formatJoinDate, getRegistrationIssuePresentation, parseManualRating, pickRating, postPlayerToServer, type ServerJoinResolution } from "@/lib/joinRegistrationFlow";
+import { participantPlayPath } from "@/lib/participantIdentity";
 
 // Retain public helper imports used by existing callers and regression tests.
 export { createManualJoinProfile, createManualJoinUsername, encodeEmbeddedMeta, formatJoinDate, getRegistrationIssuePresentation, isRateLimitError, parseManualRating, postPlayerToServer, type RegistrationIssue } from "@/lib/joinRegistrationFlow";
@@ -73,7 +74,10 @@ export default function JoinPage() {
   const { code: urlCode } = useParams<{ code: string }>();
   const [, navigate] = useLocation();
   const search = useSearch();
-  const rejoinUsername = new URLSearchParams(search).get("u") ?? "";
+  const rejoinParams = new URLSearchParams(search);
+  const rejoinUsername = rejoinParams.get("u") ?? "";
+  const rejoinPlayerId = rejoinParams.get("playerId");
+  const rejoinPlatform = rejoinParams.get("platform");
   const [viewportHeight, setViewportHeight] = useState<number | undefined>(undefined);
   const { theme } = useTheme();
   const isDark = theme === "dark";
@@ -135,9 +139,9 @@ export default function JoinPage() {
   // canonical resolution. Ordinary registration always stops on confirmation.
   useEffect(() => {
     if (event && urlCode && rejoinUsername) {
-      navigate(`/tournament/${event.config.id}/play?username=${encodeURIComponent(rejoinUsername)}`);
+      navigate(participantPlayPath(event.config.id, { username: rejoinUsername, playerId: rejoinPlayerId, platform: rejoinPlatform }));
     }
-  }, [event, urlCode, rejoinUsername, navigate]);
+  }, [event, urlCode, rejoinUsername, rejoinPlayerId, rejoinPlatform, navigate]);
 
   useEffect(() => {
     if (previousUrlCode.current === urlCode) return;
@@ -520,7 +524,7 @@ export default function JoinPage() {
                   <div className={`space-y-2 text-sm ${textMuted}`}><h3 className={`font-semibold ${textMain}`}>{boardReady ? "Your board is ready" : "Waiting for pairings"}</h3><p>{ack.registrationStatus === "registered" ? "Check in with the director when you arrive." : "You are checked in. Follow the director’s round announcements."}</p><p>Round timing is announced by the director. Open the tournament dashboard to find your board and pairings.</p></div>
                   {refreshingReceipt && <p role="status" className={`text-sm ${textMuted}`}>Refreshing saved check-in and board status…</p>}
                   {storageWarning && <div className="space-y-2"><p role="status" className={`text-sm ${textMuted}`}>{storageWarning}</p><Button type="button" variant="outline" className="min-h-11 w-full" onClick={() => setBootstrapAttempt(value => value + 1)}>Refresh confirmation</Button></div>}
-                  <Button type="button" className="mobile-cta w-full" onClick={() => navigate(`/tournament/${config.id}/play?username=${encodeURIComponent(ack.player.username)}&name=${encodeURIComponent(ack.player.name)}`)}>{boardReady ? "View my board" : "Waiting for pairings"}<ArrowRight /></Button>
+                  <Button type="button" className="mobile-cta w-full" onClick={() => navigate(`${participantPlayPath(config.id, { username: ack.player.username, playerId: ack.player.id, platform: ack.player.platform })}&name=${encodeURIComponent(ack.player.name)}`)}>{boardReady ? "View my board" : "Waiting for pairings"}<ArrowRight /></Button>
                   <Button type="button" variant="outline" className="min-h-12 w-full" disabled={refreshingReceipt} onClick={registerAnotherPerson}>Register another person</Button>
                   <Button type="button" variant="ghost" className="min-h-11 w-full" onClick={() => { setShareCopied(false); setShowShare(true); }}><Share2 />Share registration</Button>
                   {error && <div ref={errorRef} role="alert" className="text-sm text-red-700 dark:text-red-300">{error}</div>}

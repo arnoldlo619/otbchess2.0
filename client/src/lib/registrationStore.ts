@@ -1,4 +1,5 @@
 import type { Player } from "./tournamentData";
+import { resolveParticipant, type ParticipantIdentity } from "./participantIdentity";
 
 /**
  * registrationStore — lightweight localStorage helper for tracking
@@ -27,6 +28,7 @@ export interface RegistrationEntry {
   registeredAt: string;
   registrationKey?: string;
   playerId?: string;
+  platform?: Player["platform"];
   registrationStatus?: "registered" | "checked_in";
   nextAction?: string;
 }
@@ -54,14 +56,19 @@ function writeAll(entries: RegistrationEntry[]): void {
 
 /**
  * Persist a new registration. If an entry for the same
- * (tournamentId, username) already exists it is updated in-place.
+ * canonical player (or provider-qualified legacy handle) exists, update it.
  */
 export function saveRegistration(entry: RegistrationEntry): void {
   const entries = readAll();
   const idx = entries.findIndex(
     (e) =>
       e.tournamentId === entry.tournamentId &&
-      e.username.toLowerCase() === entry.username.toLowerCase()
+      (entry.playerId
+        ? e.playerId === entry.playerId
+        : !e.playerId && (entry.registrationKey
+          ? e.registrationKey === entry.registrationKey
+          : !e.registrationKey && e.username.toLowerCase() === entry.username.toLowerCase()
+            && (e.platform ?? "chesscom") === (entry.platform ?? "chesscom")))
   );
   if (idx >= 0) {
     entries[idx] = entry;
@@ -77,18 +84,15 @@ export function saveRegistration(entry: RegistrationEntry): void {
  */
 export function getRegistration(
   tournamentId: string,
-  username?: string
+  username?: string,
+  identity: Omit<ParticipantIdentity, "username"> = {},
 ): RegistrationEntry | null {
-  const entries = readAll();
-  // If username is provided, match exactly; otherwise return the newest entry
+  const entries = readAll().filter(entry => entry.tournamentId === tournamentId);
+  // A supplied identity must resolve uniquely; otherwise return the newest entry
   // so registering another person opens that participant's board on this device.
-  const match = username
-    ? entries.find(
-        (e) =>
-          e.tournamentId === tournamentId &&
-          e.username.toLowerCase() === username.toLowerCase()
-      )
-    : [...entries].reverse().find((e) => e.tournamentId === tournamentId);
+  const match = username || identity.playerId != null || identity.platform != null
+    ? resolveParticipant(entries.map(entry => ({ ...entry, id: entry.playerId })), { username: username ?? "", ...identity })
+    : entries[entries.length - 1];
   return match ?? null;
 }
 
@@ -98,13 +102,19 @@ export function getRegistration(
  */
 export function clearRegistration(
   tournamentId: string,
-  username: string
+  username: string,
+  identity: Omit<ParticipantIdentity, "username"> = {},
 ): void {
+  const match = getRegistration(tournamentId, username, identity);
+  if (!match) return;
   const entries = readAll().filter(
     (e) =>
       !(
         e.tournamentId === tournamentId &&
-        e.username.toLowerCase() === username.toLowerCase()
+        (match.playerId ? e.playerId === match.playerId
+          : match.registrationKey ? e.registrationKey === match.registrationKey
+          : !e.playerId && !e.registrationKey && e.username.toLowerCase() === match.username.toLowerCase()
+            && (e.platform ?? "chesscom") === (match.platform ?? "chesscom"))
       )
   );
   writeAll(entries);
@@ -230,6 +240,7 @@ export function acknowledgeRegistration(
     registeredAt: new Date().toISOString(),
     registrationKey: attempt.registrationKey,
     playerId: acknowledgment.player.id,
+    platform: acknowledgment.player.platform,
     registrationStatus: acknowledgment.registrationStatus,
     nextAction: acknowledgment.nextAction,
   });

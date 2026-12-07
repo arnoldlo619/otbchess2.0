@@ -7,6 +7,7 @@ import {
   saveRegistration,
   getRegistration,
   clearRegistration,
+  getAllRegistrations,
   pruneOldRegistrations,
   type RegistrationEntry,
 } from "../registrationStore";
@@ -40,6 +41,31 @@ beforeEach(() => {
 
 // ── saveRegistration ──────────────────────────────────────────────────────────
 describe("saveRegistration", () => {
+  it("preserves cross-provider receipts and updates only the same canonical ID", () => {
+    saveRegistration(makeEntry({ playerId: "p1", platform: "chesscom" }));
+    saveRegistration(makeEntry({ playerId: "p3", platform: "lichess" }));
+    saveRegistration(makeEntry({ playerId: "p3", platform: "lichess", name: "Updated Lichess" }));
+    expect(getAllRegistrations()).toHaveLength(2);
+    expect(getRegistration("ABC123", "hikaru")).toBeNull();
+    expect(getRegistration("ABC123", "hikaru", { platform: "lichess" })?.playerId).toBe("p3");
+    expect(getRegistration("ABC123", "old-handle", { playerId: "p3" })?.name).toBe("Updated Lichess");
+    expect(getRegistration("ABC123", "hikaru", { playerId: "missing" })).toBeNull();
+    clearRegistration("ABC123", "hikaru", { playerId: "p3" });
+    expect(getAllRegistrations().map(entry => entry.playerId)).toEqual(["p1"]);
+  });
+
+  it("does not collapse provider-qualified legacy receipts or erase canonical receipts", () => {
+    saveRegistration(makeEntry({ platform: "chesscom" }));
+    saveRegistration(makeEntry({ platform: "lichess" }));
+    expect(getAllRegistrations()).toHaveLength(2);
+    expect(getRegistration("ABC123", "hikaru")).toBeNull();
+    clearRegistration("ABC123", "hikaru");
+    expect(getAllRegistrations()).toHaveLength(2);
+    saveRegistration(makeEntry({ playerId: "p3", platform: "lichess" }));
+    expect(getAllRegistrations()).toHaveLength(3);
+    expect(getRegistration("ABC123")?.playerId).toBe("p3");
+  });
+
   it("persists a new entry to localStorage", () => {
     const entry = makeEntry();
     saveRegistration(entry);

@@ -184,7 +184,8 @@ describe("Report performance and participant copy integration contracts", () => 
 
   it("suppresses only the duplicated outside-cut metadata while preserving the status description", () => {
     const playerView = source("client/src/pages/PlayerView.tsx");
-    expect(playerView).toContain('{next.description}</p>{next.kind !== "outside_cut" && <p className="mt-3 text-sm">Swiss finish #');
+    expect(playerView).toContain('{next.description}</p>{next.kind !== "outside_cut" && <><p className="mt-3 text-sm">{next.qualificationSummary}');
+    expect(playerView).toContain('qualificationExplanation={next?.qualificationExplanation}');
     expect(playerView).toContain('href={`/tournament/${tournamentId}`}>View bracket</Link>');
   });
 });

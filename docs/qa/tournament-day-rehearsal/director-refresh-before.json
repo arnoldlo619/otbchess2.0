@@ -1,0 +1,269 @@
+{
+  "run": "td-dec07-h",
+  "transport": "real Express + SQL + browser reload",
+  "reproduction": "All four QF results were individually saved and verified by authoritative GET. Director and both players refreshed; ruling on the drawn QF then sent stale cached fourth result at latest revision. Generate Round 7 was blocked.",
+  "hypothesis": "Client savedAt versus coarse SQL updatedAt timestamp ordering ignored newer canonical state while adopting its revision.",
+  "savedResponses": [
+    {
+      "httpStatus": 200,
+      "baseRevision": 1,
+      "savedRevision": 2,
+      "alreadyPublished": false,
+      "updatedAt": null,
+      "quarterfinals": [
+        {
+          "id": "r6b1",
+          "result": "*",
+          "advancingPlayerId": null
+        },
+        {
+          "id": "r6b2",
+          "result": "*",
+          "advancingPlayerId": null
+        },
+        {
+          "id": "r6b3",
+          "result": "*",
+          "advancingPlayerId": null
+        },
+        {
+          "id": "r6b4",
+          "result": "*",
+          "advancingPlayerId": null
+        }
+      ]
+    },
+    {
+      "httpStatus": 200,
+      "baseRevision": 2,
+      "savedRevision": 2,
+      "alreadyPublished": true,
+      "updatedAt": null,
+      "quarterfinals": [
+        {
+          "id": "r6b1",
+          "result": "*",
+          "advancingPlayerId": null
+        },
+        {
+          "id": "r6b2",
+          "result": "*",
+          "advancingPlayerId": null
+        },
+        {
+          "id": "r6b3",
+          "result": "*",
+          "advancingPlayerId": null
+        },
+        {
+          "id": "r6b4",
+          "result": "*",
+          "advancingPlayerId": null
+        }
+      ]
+    },
+    {
+      "httpStatus": 200,
+      "baseRevision": 2,
+      "savedRevision": 3,
+      "alreadyPublished": false,
+      "updatedAt": null,
+      "quarterfinals": [
+        {
+          "id": "r6b1",
+          "result": "\u00bd-\u00bd",
+          "advancingPlayerId": null
+        },
+        {
+          "id": "r6b2",
+          "result": "*",
+          "advancingPlayerId": null
+        },
+        {
+          "id": "r6b3",
+          "result": "*",
+          "advancingPlayerId": null
+        },
+        {
+          "id": "r6b4",
+          "result": "*",
+          "advancingPlayerId": null
+        }
+      ]
+    },
+    {
+      "httpStatus": 200,
+      "baseRevision": 3,
+      "savedRevision": 4,
+      "alreadyPublished": false,
+      "updatedAt": null,
+      "quarterfinals": [
+        {
+          "id": "r6b1",
+          "result": "\u00bd-\u00bd",
+          "advancingPlayerId": null
+        },
+        {
+          "id": "r6b2",
+          "result": "1-0",
+          "advancingPlayerId": null
+        },
+        {
+          "id": "r6b3",
+          "result": "*",
+          "advancingPlayerId": null
+        },
+        {
+          "id": "r6b4",
+          "result": "*",
+          "advancingPlayerId": null
+        }
+      ]
+    },
+    {
+      "httpStatus": 200,
+      "baseRevision": 4,
+      "savedRevision": 5,
+      "alreadyPublished": false,
+      "updatedAt": null,
+      "quarterfinals": [
+        {
+          "id": "r6b1",
+          "result": "\u00bd-\u00bd",
+          "advancingPlayerId": null
+        },
+        {
+          "id": "r6b2",
+          "result": "1-0",
+          "advancingPlayerId": null
+        },
+        {
+          "id": "r6b3",
+          "result": "1-0",
+          "advancingPlayerId": null
+        },
+        {
+          "id": "r6b4",
+          "result": "*",
+          "advancingPlayerId": null
+        }
+      ]
+    },
+    {
+      "httpStatus": 200,
+      "baseRevision": 5,
+      "savedRevision": 6,
+      "alreadyPublished": false,
+      "updatedAt": null,
+      "quarterfinals": [
+        {
+          "id": "r6b1",
+          "result": "\u00bd-\u00bd",
+          "advancingPlayerId": null
+        },
+        {
+          "id": "r6b2",
+          "result": "1-0",
+          "advancingPlayerId": null
+        },
+        {
+          "id": "r6b3",
+          "result": "1-0",
+          "advancingPlayerId": null
+        },
+        {
+          "id": "r6b4",
+          "result": "1-0",
+          "advancingPlayerId": null
+        }
+      ]
+    },
+    {
+      "httpStatus": 200,
+      "baseRevision": 6,
+      "savedRevision": 7,
+      "alreadyPublished": false,
+      "updatedAt": null,
+      "quarterfinals": [
+        {
+          "id": "r6b1",
+          "result": "\u00bd-\u00bd",
+          "advancingPlayerId": "qa-p1"
+        },
+        {
+          "id": "r6b2",
+          "result": "1-0",
+          "advancingPlayerId": null
+        },
+        {
+          "id": "r6b3",
+          "result": "1-0",
+          "advancingPlayerId": null
+        },
+        {
+          "id": "r6b4",
+          "result": "*",
+          "advancingPlayerId": null
+        }
+      ]
+    },
+    {
+      "httpStatus": 200,
+      "baseRevision": 6,
+      "savedRevision": 7,
+      "alreadyPublished": true,
+      "updatedAt": null,
+      "quarterfinals": [
+        {
+          "id": "r6b1",
+          "result": "\u00bd-\u00bd",
+          "advancingPlayerId": "qa-p1"
+        },
+        {
+          "id": "r6b2",
+          "result": "1-0",
+          "advancingPlayerId": null
+        },
+        {
+          "id": "r6b3",
+          "result": "1-0",
+          "advancingPlayerId": null
+        },
+        {
+          "id": "r6b4",
+          "result": "*",
+          "advancingPlayerId": null
+        }
+      ]
+    },
+    {
+      "httpStatus": 200,
+      "baseRevision": 7,
+      "savedRevision": 7,
+      "alreadyPublished": true,
+      "updatedAt": null,
+      "quarterfinals": [
+        {
+          "id": "r6b1",
+          "result": "\u00bd-\u00bd",
+          "advancingPlayerId": "qa-p1"
+        },
+        {
+          "id": "r6b2",
+          "result": "1-0",
+          "advancingPlayerId": null
+        },
+        {
+          "id": "r6b3",
+          "result": "1-0",
+          "advancingPlayerId": null
+        },
+        {
+          "id": "r6b4",
+          "result": "*",
+          "advancingPlayerId": null
+        }
+      ]
+    }
+  ]
+}

@@ -4908,7 +4908,8 @@ export function TournamentWizard({ open, onClose, initialClubId, initialClubName
       if (!saveAttempt(pending)) throw new Error("Your browser could not save this creation attempt. Free some storage or allow site storage, then retry. No tournament request was sent.");
       // loginAsGuest stores the token before it resolves. Do not authenticate
       // merely by opening the wizard, changing a mode, or restoring a draft.
-      if (!user && !guestUserRef.current) guestUserRef.current = await loginAsGuest(data.name);
+      // Only the derived guest identity has a 30-character limit, not the event title.
+      if (!user && !guestUserRef.current) guestUserRef.current = await loginAsGuest(data.name.trim().slice(0, 30));
       const controller = new AbortController();
       const timeout = window.setTimeout(() => controller.abort(), 30000);
       let response: Response;

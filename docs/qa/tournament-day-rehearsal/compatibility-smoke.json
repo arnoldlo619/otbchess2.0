@@ -1,0 +1,94 @@
+{
+  "run": "td-dec07-i",
+  "transport": "real Express + SQL + SSE",
+  "id": "td-dec07-i-quads",
+  "format": "quads",
+  "saved": {
+    "state": {
+      "tournamentId": "td-dec07-i-quads",
+      "tournamentName": "Private rehearsal td-dec07-i-quads",
+      "format": "quads",
+      "totalRounds": 3,
+      "players": [
+        {
+          "username": "manual-5873fb046e50cf210ea026542c567221",
+          "id": "player-e93e5896-0fad-408c-945a-d3a234073ace",
+          "elo": 1650,
+          "pairingRating": 1650,
+          "manualPairingRating": 1650,
+          "name": "Quads rehearsal player",
+          "country": "",
+          "ratingSource": "manual",
+          "points": 0,
+          "wins": 0,
+          "draws": 0,
+          "losses": 0,
+          "buchholz": 0,
+          "colorHistory": [],
+          "joinedAt": 1796604326788,
+          "registrationKey": "[REDACTED]",
+          "withdrawn": false,
+          "checkedIn": false,
+          "registrationStatus": "registered"
+        }
+      ],
+      "rounds": [],
+      "currentRound": 0,
+      "status": "registration",
+      "roundMinutes": 25,
+      "config": {
+        "id": "td-dec07-i-quads",
+        "inviteCode": "R-7-i-quads_A",
+        "entryMode": "quads",
+        "directorCode": "[REDACTED]",
+        "name": "Private rehearsal td-dec07-i-quads",
+        "venue": "Private synthetic rehearsal",
+        "date": "2026-12-07",
+        "description": "Private integration rehearsal; synthetic players, no real attendees",
+        "format": "quads",
+        "rounds": 3,
+        "maxPlayers": 16,
+        "timeBase": 10,
+        "timeIncrement": 5,
+        "timePreset": "10+5",
+        "ratingSystem": "chess.com",
+        "ratingType": "rapid",
+        "createdAt": "2026-12-07T00:45:24.677Z",
+        "quadRatingSource": "rapid",
+        "ownerId": null
+      },
+      "timeBase": 10,
+      "timeIncrement": 5,
+      "timePreset": "10+5",
+      "ratingSystem": "chess.com",
+      "ratingType": "rapid",
+      "maxPlayers": 16,
+      "quadSettings": {
+        "ratingSource": "rapid",
+        "ratingType": "rapid",
+        "remainderHandling": "bottom_swiss",
+        "colorAssignment": "deterministic"
+      }
+    },
+    "updatedAt": "2026-12-07T00:45:27.000Z",
+    "revision": 1
+  },
+  "participantUrl": "/tournament/td-dec07-i-quads/play?username=manual-5873fb046e50cf210ea026542c567221&playerId=player-e93e5896-0fad-408c-945a-d3a234073ace&name=Quads%20rehearsal%20player",
+  "existingSwiss": {
+    "tournamentId": "private-door-rehearsal-td-dec07-g-2026-uQVJ5HoC2_",
+    "playerId": "player-58f4fdca-7571-4ea4-ba02-e7e6cebacc06",
+    "username": "humblelowkey",
+    "sourceRun": "td-dec07-g",
+    "readOnly": true,
+    "assignment": {
+      "playerId": "player-58f4fdca-7571-4ea4-ba02-e7e6cebacc06",
+      "opponentId": "player-40a0ff67-cea9-4d79-948d-078db74125be",
+      "color": "black",
+      "board": 1,
+      "round": 1
+    },
+    "reloadPassed": true,
+    "writes": 0
+  },
+  "savedSwissCoveredBy": "scenario-1 returning receipt plus read-only earlier-run saved event/reload"
+}

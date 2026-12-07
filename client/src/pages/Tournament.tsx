@@ -41,6 +41,7 @@ import { getTournamentStatusDisplay } from "@/lib/tournamentUtils";
 import { shouldAutoSwitchToSwissEliminationBracket } from "@/lib/swissEliminationNavigation";
 import { useAuthContext } from "@/context/AuthContext";
 import { getRegistration } from "@/lib/registrationStore";
+import { participantPlayPath, resolveParticipant } from "@/lib/participantIdentity";
 import { useVisibilitySync } from "@/lib/useVisibilitySync";
 import { useSwipeGesture } from "@/hooks/useSwipeGesture";
 import { usePollTournament } from "@/hooks/usePollTournament";
@@ -1056,7 +1057,7 @@ function RegistrationState({ tournamentName, playerCount, tournamentId }: { tour
         {reg && (
           <div className="mt-2">
             <Link
-              href={`/tournament/${tournamentId}/play?username=${encodeURIComponent(reg.username)}`}
+              href={participantPlayPath(tournamentId, reg)}
               className={`inline-flex items-center gap-2 px-5 py-3 rounded-2xl text-sm font-semibold transition-all active:scale-95 ${
                 isDark
                   ? "bg-[#436850] text-white hover:bg-[#4CAF50]"
@@ -1385,11 +1386,7 @@ export default function TournamentPage() {
   const myPlayerId = useMemo(() => {
     const reg = getRegistration(tournamentId);
     if (!reg) return undefined;
-    // Match by username (case-insensitive) against the player list
-    const match = displayState.players.find(
-      (p) => p.username?.toLowerCase() === reg.username.toLowerCase()
-    );
-    return match?.id;
+    return resolveParticipant(displayState.players, reg)?.id;
   }, [tournamentId, displayState.players]);
 
   // ── Auto-navigate to bracket when swiss phase completes (swiss_elim only) ──
@@ -1694,7 +1691,7 @@ export default function TournamentPage() {
             const player = tournamentState.players.find(candidate => candidate.id === myPlayerId);
             if (!player) return null;
             const next = getLargeEventPlayerStatus(tournamentState, player);
-            return <section className={`container my-3 rounded-xl border p-4 ${isDark ? "border-white/15 text-white" : "border-[#ADBC9F] text-[#12372A]"}`} aria-label="Your next action"><h2 className="font-bold">{next.title}</h2><p className="mt-1 text-sm">{next.description}</p><p className="mt-1 text-sm">Swiss finish #{next.swissRank}{next.cutoff ? ` · Top ${next.cutoff} advance` : ""}</p>{next.game && <p className="mt-1 text-sm">Board {next.game.board} · {next.game.whiteId === player.id ? "White" : "Black"} · Opponent: {tournamentState.players.find(candidate => candidate.id === (next.game!.whiteId === player.id ? next.game!.blackId : next.game!.whiteId))?.name ?? (next.kind === "bye" ? "Bye" : "Awaiting assignment")}</p>}<button className="mt-2 min-h-11 rounded-lg bg-[#436850] px-4 text-sm font-bold text-white" onClick={() => { setMobileTab("bracket"); document.getElementById("bracket-section")?.scrollIntoView({ behavior: "smooth" }); }}>View bracket</button></section>;
+            return <section className={`container my-3 rounded-xl border p-4 ${isDark ? "border-white/15 text-white" : "border-[#ADBC9F] text-[#12372A]"}`} aria-label="Your next action"><h2 className="font-bold">{next.title}</h2><p className="mt-1 text-sm">{next.description}</p>{next.kind !== "outside_cut" && <><p className="mt-1 text-sm">{next.qualificationSummary}</p>{next.qualificationExplanation && <p className="mt-1 text-sm">{next.qualificationExplanation}</p>}</>}{next.game && <p className="mt-1 text-sm">Board {next.game.board} · {next.game.whiteId === player.id ? "White" : "Black"} · Opponent: {tournamentState.players.find(candidate => candidate.id === (next.game!.whiteId === player.id ? next.game!.blackId : next.game!.whiteId))?.name ?? (next.kind === "bye" ? "Bye" : "Awaiting assignment")}</p>}<button className="mt-2 min-h-11 rounded-lg bg-[#436850] px-4 text-sm font-bold text-white" onClick={() => { setMobileTab("bracket"); document.getElementById("bracket-section")?.scrollIntoView({ behavior: "smooth" }); }}>View bracket</button></section>;
           })()}
 
 

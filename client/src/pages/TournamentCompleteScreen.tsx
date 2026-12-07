@@ -12,6 +12,7 @@ import AuthModal from "@/components/AuthModal";
 import type { Player } from "@/lib/tournamentData";
 import type { DirectorState } from "@/lib/directorState";
 import { getLargeEventOfficialResults, getOfficialTournamentStandings } from "@/lib/largeEvent";
+import { resolveParticipant, type ParticipantIdentity } from "@/lib/participantIdentity";
 
 /** Shown only to unauthenticated (guest) players after the tournament ends. */
 function GuestAccountPrompt({
@@ -86,6 +87,8 @@ interface TournamentCompleteProps {
   tournamentId: string;
   tournamentName: string;
   username: string;
+  playerId?: ParticipantIdentity["playerId"];
+  platform?: ParticipantIdentity["platform"];
   playerDisplayName?: string;
   players: Player[];
   state?: DirectorState;
@@ -102,6 +105,8 @@ export function TournamentCompleteScreen({
   tournamentId,
   tournamentName,
   username,
+  playerId,
+  platform,
   playerDisplayName = "",
   players,
   state,
@@ -124,10 +129,8 @@ export function TournamentCompleteScreen({
     return b.elo - a.elo;
   });
 
-  const myRank =
-    sorted.findIndex(
-      (p) => p.username.toLowerCase() === username.toLowerCase()
-    ) + 1;
+  const me = resolveParticipant(players, { username, playerId, platform });
+  const myRank = sorted.findIndex(p => p.id === me?.id) + 1;
 
   const rankSuffix = (r: number) => {
     if (r === 1) return "🥇";
@@ -194,7 +197,7 @@ export function TournamentCompleteScreen({
             {podiumPlayers.map((player, idx) => {
               const rank = PODIUM_RANKS[idx];
               const isMe =
-                player.username.toLowerCase() === username.toLowerCase();
+                player.id === me?.id;
               return (
                 <div
                   key={player.id}
@@ -244,7 +247,7 @@ export function TournamentCompleteScreen({
           {sorted.map((player, idx) => {
             const rank = idx + 1;
             const isMe =
-              player.username.toLowerCase() === username.toLowerCase();
+              player.id === me?.id;
             return (
               <div
                 key={player.id}

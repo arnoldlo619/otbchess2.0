@@ -1,0 +1,74 @@
+{
+  "startingRevision": "4ca79d4507445378b149ffce4109ab8fdbd4460f",
+  "browserRun": "td-dec07-i",
+  "finalFocusedTests": {
+    "passed": 252,
+    "suites": 22,
+    "log": "/home/ubuntu/tournament-day-final-regressions.log"
+  },
+  "realBrowserTests": {
+    "passed": 6,
+    "failed": 0,
+    "log": "final-browser.log"
+  },
+  "checks": {
+    "typescript": "PASS",
+    "productionBuild": "PASS",
+    "projectLint": {
+      "errors": 0,
+      "establishedWarnings": 212
+    },
+    "harnessLint": "PASS",
+    "strictE2ETypes": "PASS",
+    "diffIntegrity": "PASS"
+  },
+  "broadSuiteBaseline": {
+    "passed": 7851,
+    "failed": 30,
+    "skipped": 2,
+    "all30FailuresReproducedAtStartingRevision": true,
+    "rerunAfterFinalHydrationChange": false
+  },
+  "managedRestart": {
+    "status": "PASS",
+    "http": [
+      {
+        "url": "http://127.0.0.1:3000/",
+        "status": 200
+      },
+      {
+        "url": "http://127.0.0.1:3000/join",
+        "status": 200
+      },
+      {
+        "url": "https://3000-ibd355kuh7f8jmwvo01y0-f795af34.us3.manus.computer/",
+        "status": 200
+      }
+    ],
+    "sqlRecovery": {
+      "officialPlacementIds": [
+        "qa-p2",
+        "qa-p1",
+        "qa-p4",
+        "qa-p3"
+      ],
+      "completedStatus": "completed",
+      "savedRevision": 16,
+      "punctuationInviteResolvedCorrectly": true,
+      "timingPlayers": 100,
+      "timingCurrentRound": 3
+    }
+  },
+  "productionFileHashes": {
+    "client/src/components/TournamentWizard.tsx": "b623e331fff5af934d858eaeda9097b1566a5f9730c2e3c766dcd830b4111b29",
+    "client/src/lib/directorState.ts": "96cdb9413f405f99c5913ae2a8936870a099dc290fbbda90a8b444b46eb6138b",
+    "client/src/lib/largeEvent.ts": "7efd40a129495c313115f7971c53575d3c76d3b95fd1ad3ca0b41902319f5dd1",
+    "client/src/lib/registrationStore.ts": "33789bead398ffff4f9219a568527fe54e74ccf0c9f417985ecbb0bfbe75cd87",
+    "client/src/pages/ChessClock.tsx": "6440290f5ddc6665653ff2d006390122ea897eb25664ada9d7836aabfabc35d5",
+    "client/src/pages/Join.tsx": "a684510bd45612b5c457203e7c53bf9906d855bfef1c378cdab233739b4561c5",
+    "client/src/pages/PlayerView.tsx": "60bd350e8bc3e79df7506f5d587ea6c0fb5171534ecb01fa93f4b3de247174c1",
+    "client/src/pages/Tournament.tsx": "29537508dbde64105569a5504b01147c4e073e5153ba95a2486c6a345c4d9fcd",
+    "client/src/pages/TournamentCompleteScreen.tsx": "dc2e0e135a92ef40d539882668abb123c5748baa8b5b0e0612d7d3c7e3a6561a",
+    "client/src/lib/participantIdentity.ts": "94516ce916edfa8882afbbeb023204041b8721592b8cd87f91a9b892b98f3f5d"
+  }
+}

@@ -1,0 +1,135 @@
+{
+  "run": "td-dec07-b",
+  "transport": "real Express + SQL + SSE",
+  "id": "td-dec07-b-identity",
+  "expected": {
+    "playerId": "qa-p3",
+    "board": 2,
+    "color": "Black",
+    "opponentId": "qa-p4"
+  },
+  "observed": "Playing as White",
+  "live": {
+    "state": {
+      "tournamentId": "td-dec07-b-identity",
+      "tournamentName": "Private rehearsal td-dec07-b-identity",
+      "format": "swiss",
+      "totalRounds": 5,
+      "players": [
+        {
+          "id": "qa-p1",
+          "name": "Chess.com same handle",
+          "username": "samehandle",
+          "elo": 2400,
+          "pairingRating": 2400,
+          "country": "US",
+          "points": 0,
+          "wins": 0,
+          "draws": 0,
+          "losses": 0,
+          "buchholz": 0,
+          "colorHistory": [],
+          "platform": "chesscom"
+        },
+        {
+          "id": "qa-p2",
+          "name": "Opponent one",
+          "username": "qa_player_2",
+          "elo": 2391,
+          "pairingRating": 2391,
+          "country": "US",
+          "points": 0,
+          "wins": 0,
+          "draws": 0,
+          "losses": 0,
+          "buchholz": 0,
+          "colorHistory": [],
+          "platform": "chesscom"
+        },
+        {
+          "id": "qa-p3",
+          "name": "Lichess same handle",
+          "username": "samehandle",
+          "elo": 2382,
+          "pairingRating": 2382,
+          "country": "US",
+          "points": 0,
+          "wins": 0,
+          "draws": 0,
+          "losses": 0,
+          "buchholz": 0,
+          "colorHistory": [],
+          "platform": "lichess"
+        },
+        {
+          "id": "qa-p4",
+          "name": "Opponent two",
+          "username": "qa_player_4",
+          "elo": 2373,
+          "pairingRating": 2373,
+          "country": "US",
+          "points": 0,
+          "wins": 0,
+          "draws": 0,
+          "losses": 0,
+          "buchholz": 0,
+          "colorHistory": [],
+          "platform": "chesscom"
+        }
+      ],
+      "rounds": [
+        {
+          "number": 1,
+          "status": "in_progress",
+          "games": [
+            {
+              "id": "td-dec07-b-identity-b1",
+              "board": 1,
+              "whiteId": "qa-p1",
+              "blackId": "qa-p2",
+              "result": "*"
+            },
+            {
+              "id": "td-dec07-b-identity-b2",
+              "board": 2,
+              "whiteId": "qa-p4",
+              "blackId": "qa-p3",
+              "result": "*"
+            }
+          ]
+        }
+      ],
+      "currentRound": 1,
+      "status": "in_progress",
+      "roundMinutes": 25,
+      "config": {
+        "id": "td-dec07-b-identity",
+        "inviteCode": "R--identity_A",
+        "entryMode": "quickstart",
+        "directorCode": "[REDACTED]",
+        "name": "Private rehearsal td-dec07-b-identity",
+        "venue": "Private synthetic rehearsal",
+        "date": "2026-12-07",
+        "description": "Private integration rehearsal; synthetic players, no real attendees",
+        "format": "swiss",
+        "rounds": 5,
+        "maxPlayers": 16,
+        "timeBase": 10,
+        "timeIncrement": 5,
+        "timePreset": "10+5",
+        "ratingSystem": "chess.com",
+        "ratingType": "rapid",
+        "createdAt": "2026-12-07T00:19:13.794Z",
+        "ownerId": null
+      },
+      "timeBase": 10,
+      "timeIncrement": 5,
+      "timePreset": "10+5",
+      "ratingSystem": "chess.com",
+      "ratingType": "rapid",
+      "maxPlayers": 16
+    },
+    "updatedAt": "2026-12-07T00:19:15.000Z",
+    "revision": 1
+  }
+}

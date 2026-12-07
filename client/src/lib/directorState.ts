@@ -468,6 +468,8 @@ interface PersistedState {
   savedAt: string;
   state: DirectorState;
   serverRevision?: number;
+  /** Local edits not yet acknowledged at serverRevision; never rebase these on GET/409. */
+  pendingServerSave?: boolean;
 }
 
 type ServerStateResponse = {
@@ -547,7 +549,7 @@ function getUnresolvedInitialState(tournamentId: string): DirectorState {
   };
 }
 
-function loadFromStorage(tournamentId: string): DirectorState | null {
+function loadPersistedState(tournamentId: string): PersistedState | null {
   try {
     const raw = localStorage.getItem(storageKey(tournamentId));
     if (!raw) return null;
@@ -560,18 +562,32 @@ function loadFromStorage(tournamentId: string): DirectorState | null {
     if (typeof parsed.state.roundMinutes !== "number") {
       parsed.state.roundMinutes = 25;
     }
-    return parsed.state;
+    return parsed;
   } catch {
     return null;
   }
 }
 
-function saveToStorage(tournamentId: string, state: DirectorState): void {
+function loadFromStorage(tournamentId: string): DirectorState | null {
+  return loadPersistedState(tournamentId)?.state ?? null;
+}
+
+function sameDirectorState(left: DirectorState, right: DirectorState): boolean {
+  return left === right || JSON.stringify(left) === JSON.stringify(right);
+}
+
+function saveToStorage(
+  tournamentId: string,
+  state: DirectorState,
+  sync?: { serverRevision: number | null; pendingServerSave: boolean },
+): void {
   try {
     const persisted: PersistedState = {
       schemaVersion: SCHEMA_VERSION,
       savedAt: new Date().toISOString(),
       state,
+      serverRevision: sync ? sync.serverRevision ?? undefined : loadPersistedState(tournamentId)?.serverRevision,
+      pendingServerSave: sync?.pendingServerSave ?? true,
     };
     localStorage.setItem(storageKey(tournamentId), JSON.stringify(persisted));
   } catch {
@@ -786,7 +802,9 @@ export function useDirectorState(
   const [lastSaved, setLastSaved] = useState<string | null>(() => getSavedAt(tournamentId));
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const serverSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const serverRevisionRef = useRef<number | null>(null);
+  const initialStateRef = useRef(state);
+  const initialPendingRef = useRef(loadPersistedState(tournamentId)?.pendingServerSave === true);
+  const serverRevisionRef = useRef<number | null>(loadPersistedState(tournamentId)?.serverRevision ?? null);
   const serverWriteQueueRef = useRef<Promise<boolean>>(Promise.resolve(true));
   const serverCommittedStateRef = useRef<DirectorState | null>(null);
   const [publishingBracket, setPublishingBracket] = useState(false);
@@ -796,27 +814,34 @@ export function useDirectorState(
   // Hydrate from server on first mount (recovers from page refresh / device switch)
   useEffect(() => {
     if (isDemo) return;
+    let cancelled = false;
     fetch(`/api/tournament/${tournamentId}/state`)
       .then((r) => (r.ok ? r.json() : null))
       .then((data: ServerStateResponse | null) => {
-        if (!data?.state) return;
+        if (cancelled || !data?.state || data.state.tournamentId !== tournamentId) return;
         const serverState = data.state as DirectorState;
-        serverRevisionRef.current = typeof data.revision === "number" ? data.revision : null;
-        // Only hydrate if the server state is newer than what's in localStorage
-        const localRaw = localStorage.getItem(storageKey(tournamentId));
-        if (localRaw) {
-          try {
-            const local: PersistedState = JSON.parse(localRaw);
-            const localTime = new Date(local.savedAt).getTime();
-            const serverTime = new Date(data.updatedAt as string).getTime();
-            if (localTime >= serverTime) return; // local is at least as fresh
-          } catch { /* fall through and use server state */ }
+        const revision = typeof data.revision === "number" ? data.revision : null;
+        // An in-flight GET must not roll back a write acknowledged after it began.
+        if (revision !== null && serverRevisionRef.current !== null && revision < serverRevisionRef.current) return;
+        const local = loadPersistedState(tournamentId);
+        const pending = local?.pendingServerSave === true || !sameDirectorState(stateRef.current, initialStateRef.current);
+        serverCommittedStateRef.current = serverState;
+        if (pending && !sameDirectorState(stateRef.current, serverState)) {
+          // Preserve offline/in-flight edits AND their original CAS base. Adopting
+          // only the newer revision would authorize overwriting unseen results.
+          saveToStorage(tournamentId, stateRef.current, { serverRevision: serverRevisionRef.current, pendingServerSave: true });
+          return;
         }
+        // Timestamps are display metadata, not ordering: browser clocks and SQL's
+        // second-precision updatedAt cannot decide which tournament is canonical.
+        serverRevisionRef.current = revision ?? serverRevisionRef.current;
+        stateRef.current = serverState;
         setState(serverState);
-        saveToStorage(tournamentId, serverState);
+        saveToStorage(tournamentId, serverState, { serverRevision: serverRevisionRef.current, pendingServerSave: false });
         setLastSaved(data.updatedAt as string);
       })
       .catch(() => { /* network unavailable — stay with localStorage */ });
+    return () => { cancelled = true; };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tournamentId]);
 
@@ -824,7 +849,11 @@ export function useDirectorState(
   useEffect(() => {
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
     saveTimerRef.current = setTimeout(() => {
-      saveToStorage(tournamentId, state);
+      const committed = serverCommittedStateRef.current;
+      const pendingServerSave = committed
+        ? !sameDirectorState(state, committed)
+        : initialPendingRef.current || !sameDirectorState(state, initialStateRef.current);
+      saveToStorage(tournamentId, state, { serverRevision: serverRevisionRef.current, pendingServerSave });
       setLastSaved(new Date().toISOString());
     }, 300);
     return () => {
@@ -849,15 +878,27 @@ export function useDirectorState(
         });
         if (!response.ok) {
           if (response.status === 409) {
-            const conflict = await response.json().catch(() => null) as ServerStateResponse | null;
-            if (typeof conflict?.currentRevision === "number") serverRevisionRef.current = conflict.currentRevision;
-            console.warn("[director-state] Stale tournament state save rejected; keeping local state until reload.");
+            // A rejection is not an acknowledgement of our content. Keep the
+            // original base so another queued/autosave cannot overwrite it.
+            saveToStorage(tournamentId, stateRef.current, { serverRevision: serverRevisionRef.current, pendingServerSave: true });
+            console.warn("[director-state] Stale tournament state save rejected; keeping pending local edits without advancing their base revision.");
           }
           return false;
         }
         const saved = await response.json().catch(() => null) as { revision?: number; state?: DirectorState } | null;
-        if (saved?.state?.tournamentId === tournamentId) serverCommittedStateRef.current = saved.state;
+        const committed = saved?.state?.tournamentId === tournamentId ? saved.state : nextState;
+        serverCommittedStateRef.current = committed;
         if (typeof saved?.revision === "number") serverRevisionRef.current = saved.revision;
+        // Persist the ACK immediately, not after the 300ms cache debounce. If
+        // another edit arrived during this request, keep it explicitly pending.
+        if (sameDirectorState(stateRef.current, nextState) && !sameDirectorState(stateRef.current, committed)) {
+          stateRef.current = committed;
+          setState(committed);
+        }
+        saveToStorage(tournamentId, stateRef.current, {
+          serverRevision: serverRevisionRef.current,
+          pendingServerSave: !sameDirectorState(stateRef.current, committed),
+        });
         return true;
       } catch { return false; }
     };
@@ -881,7 +922,7 @@ export function useDirectorState(
     serverCommittedStateRef.current = committed;
     stateRef.current = committed;
     setState(committed);
-    saveToStorage(tournamentId, committed);
+    saveToStorage(tournamentId, committed, { serverRevision: serverRevisionRef.current, pendingServerSave: false });
   }, [tournamentId]);
 
   const commitTournamentCompletion = useCallback((nextState: DirectorState): Promise<boolean> => {
@@ -1307,7 +1348,7 @@ export function useDirectorState(
         ? serverCommittedStateRef.current : transition.state;
       stateRef.current = committed;
       setState(committed);
-      saveToStorage(tournamentId, committed);
+      saveToStorage(tournamentId, committed, { serverRevision: serverRevisionRef.current, pendingServerSave: false });
       return { ...transition, state: committed };
     } finally {
       publicationPendingRef.current = false;

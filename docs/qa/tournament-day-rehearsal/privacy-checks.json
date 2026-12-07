@@ -1,0 +1,38 @@
+{
+  "run": "td-dec07-i",
+  "checks": [
+    {
+      "tournamentId": "private-door-rehearsal-td-dec07-i-2026-KkDC0Qrqog",
+      "publicListingStatus": 404
+    },
+    {
+      "tournamentId": "td-dec07-i-cut",
+      "publicListingStatus": 404
+    },
+    {
+      "tournamentId": "td-dec07-i-final",
+      "publicListingStatus": 404
+    },
+    {
+      "tournamentId": "td-dec07-i-favorites",
+      "publicListingStatus": 404
+    },
+    {
+      "tournamentId": "td-dec07-i-quads",
+      "publicListingStatus": 404
+    },
+    {
+      "tournamentId": "td-dec07-i-timing-foreground",
+      "publicListingStatus": 404
+    },
+    {
+      "tournamentId": "td-dec07-i-timing-background-resume",
+      "publicListingStatus": 404
+    },
+    {
+      "tournamentId": "td-dec07-i-timing-short-offline-reconnect",
+      "publicListingStatus": 404
+    }
+  ],
+  "note": "Public discovery/live listing unavailable for these private rehearsal events; normal invite/results routes intentionally remain accessible by event identity."
+}

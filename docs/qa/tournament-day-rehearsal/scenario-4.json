@@ -1,0 +1,210 @@
+{
+  "run": "td-dec07-i",
+  "transport": "real Express + SQL + SSE",
+  "resultSamples": [
+    {
+      "condition": "foreground",
+      "sample": 1,
+      "elapsedMs": 326.1136259999912,
+      "revision": 4,
+      "authoritativeRevision": 4
+    },
+    {
+      "condition": "foreground",
+      "sample": 2,
+      "elapsedMs": 302.0665969999973,
+      "revision": 8,
+      "authoritativeRevision": 8
+    },
+    {
+      "condition": "foreground",
+      "sample": 3,
+      "elapsedMs": 373.1680819999892,
+      "revision": 11,
+      "authoritativeRevision": 11
+    },
+    {
+      "condition": "background-resume",
+      "sample": 1,
+      "elapsedMs": 315.83999900000344,
+      "revision": 4,
+      "authoritativeRevision": 4
+    },
+    {
+      "condition": "background-resume",
+      "sample": 2,
+      "elapsedMs": 321.46144600000116,
+      "revision": 7,
+      "authoritativeRevision": 7
+    },
+    {
+      "condition": "background-resume",
+      "sample": 3,
+      "elapsedMs": 600.9540770000021,
+      "revision": 10,
+      "authoritativeRevision": 10
+    },
+    {
+      "condition": "short-offline-reconnect",
+      "sample": 1,
+      "elapsedMs": 296.15677300002426,
+      "revision": 5,
+      "authoritativeRevision": 5
+    },
+    {
+      "condition": "short-offline-reconnect",
+      "sample": 2,
+      "elapsedMs": 319.8977169999853,
+      "revision": 8,
+      "authoritativeRevision": 8
+    },
+    {
+      "condition": "short-offline-reconnect",
+      "sample": 3,
+      "elapsedMs": 376.13795300002676,
+      "revision": 11,
+      "authoritativeRevision": 11
+    }
+  ],
+  "publicationSamples": [
+    {
+      "condition": "foreground",
+      "sample": 1,
+      "elapsedMs": 5302.280402000004,
+      "serverCommitVerifiedMs": 5032.546815000009,
+      "revision": 3,
+      "assignment": {
+        "playerId": "qa-p1",
+        "opponentId": "qa-p51",
+        "color": "white",
+        "board": 1,
+        "round": 1
+      },
+      "includesAuthoritativeReadVerification": true
+    },
+    {
+      "condition": "foreground",
+      "sample": 2,
+      "elapsedMs": 2843.5081489999866,
+      "serverCommitVerifiedMs": 663.1201949999959,
+      "revision": 6,
+      "assignment": {
+        "playerId": "qa-p1",
+        "opponentId": "qa-p2",
+        "color": "white",
+        "board": 1,
+        "round": 2
+      },
+      "includesAuthoritativeReadVerification": true
+    },
+    {
+      "condition": "foreground",
+      "sample": 3,
+      "elapsedMs": 758.6861570000037,
+      "serverCommitVerifiedMs": 631.8021420000005,
+      "revision": 10,
+      "assignment": {
+        "playerId": "qa-p1",
+        "opponentId": "qa-p3",
+        "color": "white",
+        "board": 1,
+        "round": 3
+      },
+      "includesAuthoritativeReadVerification": true
+    },
+    {
+      "condition": "background-resume",
+      "sample": 1,
+      "elapsedMs": 2448.8221849999973,
+      "serverCommitVerifiedMs": 2148.4297640000004,
+      "revision": 3,
+      "assignment": {
+        "playerId": "qa-p1",
+        "opponentId": "qa-p51",
+        "color": "white",
+        "board": 1,
+        "round": 1
+      },
+      "includesAuthoritativeReadVerification": true
+    },
+    {
+      "condition": "background-resume",
+      "sample": 2,
+      "elapsedMs": 599.0530109999963,
+      "serverCommitVerifiedMs": 361.0320219999994,
+      "revision": 6,
+      "assignment": {
+        "playerId": "qa-p1",
+        "opponentId": "qa-p2",
+        "color": "white",
+        "board": 1,
+        "round": 2
+      },
+      "includesAuthoritativeReadVerification": true
+    },
+    {
+      "condition": "background-resume",
+      "sample": 3,
+      "elapsedMs": 829.0231389999972,
+      "serverCommitVerifiedMs": 666.3164889999898,
+      "revision": 9,
+      "assignment": {
+        "playerId": "qa-p1",
+        "opponentId": "qa-p3",
+        "color": "white",
+        "board": 1,
+        "round": 3
+      },
+      "includesAuthoritativeReadVerification": true
+    },
+    {
+      "condition": "short-offline-reconnect",
+      "sample": 1,
+      "elapsedMs": 2275.797692000022,
+      "serverCommitVerifiedMs": 1932.832395000005,
+      "revision": 3,
+      "assignment": {
+        "playerId": "qa-p1",
+        "opponentId": "qa-p51",
+        "color": "white",
+        "board": 1,
+        "round": 1
+      },
+      "includesAuthoritativeReadVerification": true
+    },
+    {
+      "condition": "short-offline-reconnect",
+      "sample": 2,
+      "elapsedMs": 700.5885049999924,
+      "serverCommitVerifiedMs": 383.2145620000083,
+      "revision": 7,
+      "assignment": {
+        "playerId": "qa-p1",
+        "opponentId": "qa-p2",
+        "color": "white",
+        "board": 1,
+        "round": 2
+      },
+      "includesAuthoritativeReadVerification": true
+    },
+    {
+      "condition": "short-offline-reconnect",
+      "sample": 3,
+      "elapsedMs": 914.0858040000021,
+      "serverCommitVerifiedMs": 661.2753420000081,
+      "revision": 10,
+      "assignment": {
+        "playerId": "qa-p1",
+        "opponentId": "qa-p3",
+        "color": "white",
+        "board": 1,
+        "round": 3
+      },
+      "includesAuthoritativeReadVerification": true
+    }
+  ],
+  "device": "Chromium desktop host1440x1000; touch participant390x844",
+  "network": "Unthrottled sandbox-to-localExpress, real remoteSQL.1.2s offline and visibility simulations, no physicaldevice",
+  "errors": [],
+  "p95": "Not supported by n=3 per condition"
+}

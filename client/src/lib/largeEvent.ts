@@ -16,6 +16,10 @@ export interface BracketPublication {
   id: string;
   cutoff: number;
   playerIds: string[];
+  /** Complete reviewed eligible order, including players outside the cut. Absent on older publications. */
+  eligiblePlayerIds?: string[];
+  /** Frozen explanation of the actual comparison at the cut, not just the comparison policy. */
+  qualificationExplanation?: string;
   swissRounds: number;
   fingerprint: string;
   publishedAt: string;
@@ -310,6 +314,8 @@ export function publishLargeEventBracket(
     id: `${state.tournamentId}:bracket`,
     cutoff: current.cutoff,
     playerIds: current.playerIds,
+    eligiblePlayerIds: current.standings.map(row => row.player.id),
+    qualificationExplanation: current.explanation,
     swissRounds,
     fingerprint: current.fingerprint,
     publishedAt: now.toISOString(),
@@ -541,6 +547,80 @@ export function resolveLargeEventTiebreak(
   };
 }
 
+/** Publication ranks are eligibility/ruling ranks, never replacements for game-based Swiss ranks. */
+export function getLargeEventQualificationStatus(
+  state: DirectorState,
+  player: Player
+): {
+  swissRank: number;
+  qualificationRank?: number;
+  cutoff?: number;
+  qualificationSummary: string;
+  qualificationExplanation?: string;
+} {
+  const standings = getSwissQualificationStandings(state);
+  const swissRank =
+    standings.find(row => row.player.id === player.id)?.rank ?? 0;
+  const publication = state.bracketPublication;
+  const qualifyingIds =
+    publication?.playerIds ??
+    state.elimPlayers?.map(candidate => candidate.id) ??
+    [];
+  const cutoff = publication?.cutoff ?? state.elimCutoff;
+  // Legacy publications record seeds, but cannot establish an outside player's resolved rank.
+  const order = publication?.eligiblePlayerIds ?? qualifyingIds;
+  const index = order.indexOf(player.id);
+  const qualificationRank = index >= 0 ? index + 1 : undefined;
+  const qualificationSummary = player.withdrawn
+    ? "Withdrawn · Your Swiss games remain recorded."
+    : state.elimPhase !== "elimination"
+      ? `Swiss standings #${swissRank} · Awaiting published qualification.`
+      : qualificationRank !== undefined
+        ? `Swiss finish #${qualificationRank} · Top ${cutoff ?? qualifyingIds.length} advance (published qualification order).`
+        : "Outside the published qualifying field · Resolved qualification rank was not recorded in this older publication.";
+  let qualificationExplanation = publication?.qualificationExplanation;
+  const resolutionReason = publication?.resolutionReason?.trim();
+  if (
+    !qualificationExplanation &&
+    state.elimPhase === "elimination" &&
+    !resolutionReason
+  ) {
+    const last = standings.find(row => row.player.id === qualifyingIds.at(-1));
+    const below = standings.find(
+      row => !row.player.withdrawn && !qualifyingIds.includes(row.player.id)
+    );
+    const criterion =
+      last &&
+      below &&
+      comparisons.find(
+        comparison => comparison.value(last) !== comparison.value(below)
+      );
+    if (last && below && criterion) {
+      qualificationExplanation = `${last.player.name} qualifies ahead of ${below.player.name} on ${criterion.label}: ${criterion.value(last)} vs ${criterion.value(below)}. Earlier comparisons are equal.`;
+    }
+  }
+  if (
+    resolutionReason &&
+    !qualificationExplanation?.includes(
+      `Director resolution: ${resolutionReason}`
+    )
+  ) {
+    qualificationExplanation = [
+      qualificationExplanation,
+      `Director resolution: ${resolutionReason}`,
+    ]
+      .filter(Boolean)
+      .join(" ");
+  }
+  return {
+    swissRank,
+    qualificationRank,
+    cutoff,
+    qualificationSummary,
+    qualificationExplanation,
+  };
+}
+
 export function getLargeEventPlayerStatus(
   state: DirectorState,
   player: Player
@@ -550,14 +630,12 @@ export function getLargeEventPlayerStatus(
   description: string;
   game?: Game;
   swissRank: number;
+  qualificationRank?: number;
   cutoff?: number;
+  qualificationSummary: string;
+  qualificationExplanation?: string;
 } {
-  const swissRank =
-    getSwissQualificationStandings(state).find(
-      row => row.player.id === player.id
-    )?.rank ?? 0;
-  const cutoff = state.bracketPublication?.cutoff ?? state.elimCutoff;
-  const base = { swissRank, cutoff };
+  const base = getLargeEventQualificationStatus(state, player);
   if (player.withdrawn)
     return {
       ...base,
@@ -582,7 +660,7 @@ export function getLargeEventPlayerStatus(
       ...base,
       kind: "outside_cut",
       title: "Swiss qualification complete",
-      description: `Swiss finish #${swissRank} · Top ${cutoff ?? qualifyingIds.length} advance. View bracket to follow the knockout stage.`,
+      description: `${base.qualificationSummary} ${base.qualificationExplanation ?? ""} View bracket to follow the knockout stage.`,
     };
   const current = state.rounds
     .find(round => round.number === state.currentRound)

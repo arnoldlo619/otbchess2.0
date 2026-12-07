@@ -1,0 +1,249 @@
+{
+  "baselineRevision": "4ca79d4507445378b149ffce4109ab8fdbd4460f",
+  "baselineFailures": [
+    [
+      "tests/club-tournament-event.test.ts",
+      "Tournament-as-Club-Event integration tournament startAt date is used correctly (not current time)"
+    ],
+    [
+      "tests/cutoff-override.test.tsx",
+      "Cutoff override regenerates an untouched Swiss-elimination bracket from the selected cutoff"
+    ],
+    [
+      "tests/otb-loader-contract.test.ts",
+      "OTBLoader has a full-page surface, a local asset, and a legacy failure-safe fallback"
+    ],
+    [
+      "tests/production-community-integrity.test.ts",
+      "production community and content integrity reserves the initial Clubs layout and promotes only the first visible banner"
+    ],
+    [
+      "tests/production-community-integrity.test.ts",
+      "production community and content integrity uses native buttons for Clubs creation and media-upload activation"
+    ],
+    [
+      "tests/service-worker-prep-network-contract.test.ts",
+      "service worker Matchup Prep network policy keeps provider-backed report generation network-only and ahead of generic API caching"
+    ],
+    [
+      "tests/tournament-format-card-redesign.test.ts",
+      "tournament format card editorial illustration redesign uses optimized WebP editorial illustration assets"
+    ],
+    [
+      "tests/tournament-format-card-redesign.test.ts",
+      "tournament format card editorial illustration redesign uses a warm paper background instead of dark green cards"
+    ],
+    [
+      "tests/tournament-format-card-redesign.test.ts",
+      "tournament format card editorial illustration redesign uses dark forest-green text on warm paper for readability"
+    ],
+    [
+      "tests/tournament-format-card-redesign.test.ts",
+      "tournament format card editorial illustration redesign shows a short, motion-safe green border glow after format selection"
+    ],
+    [
+      "tests/tournament-format-card-redesign.test.ts",
+      "tournament format card editorial illustration redesign requires hosts to preview and confirm their selected format before setup"
+    ],
+    [
+      "tests/tournament-format-card-redesign.test.ts",
+      "tournament format card editorial illustration redesign preserves existing setup routing only after preview confirmation and supports returning to format options"
+    ],
+    [
+      "client/src/__tests__/accessibleOverlayInvariant.test.ts",
+      "principal custom overlay accessibility covers every complex multi-surface file with the expected shared-hook count"
+    ],
+    [
+      "client/src/__tests__/canonicalFormatLabels.test.ts",
+      "canonical tournament format label adoption keeps all six formats available and correctly described in the wizard"
+    ],
+    [
+      "client/src/__tests__/clubAnnouncementComposer.test.ts",
+      "club announcement composer exposes a fully functional, accessible formatting toolbar in the expanded composer"
+    ],
+    [
+      "client/src/__tests__/clubDashboardLazyLoading.test.ts",
+      "ClubDashboard route code splitting loads heavy owner workflows through dynamic imports"
+    ],
+    [
+      "client/src/__tests__/clubDashboardLazyLoading.test.ts",
+      "ClubDashboard route code splitting keeps local content visible with scoped loading feedback"
+    ],
+    [
+      "client/src/__tests__/clubDashboardSocialHeader.test.ts",
+      "Club Dashboard social header preserves owner banner upload, drag-and-drop, and Album-specific rendering"
+    ],
+    [
+      "client/src/__tests__/clubLinkedTournamentEventSync.test.ts",
+      "club-linked tournament event synchronization persists a canonical Club Event from every linked Tournament Wizard creation"
+    ],
+    [
+      "client/src/__tests__/dualRatingFlow.test.ts",
+      "dual rapid and blitz ingestion parses both Chess.com categories and stores them on imported players"
+    ],
+    [
+      "client/src/__tests__/globalAccessibilityBaseline.test.ts",
+      "global accessibility baseline keeps exactly one main landmark in the routed application shell"
+    ],
+    [
+      "client/src/__tests__/landmarkSemantics.test.ts",
+      "application landmark semantics keeps one application-level main landmark and no page-level nested mains"
+    ],
+    [
+      "client/src/__tests__/mobileTournamentClubRefinement.test.ts",
+      "mobile tournament and club dashboard refinements replaces the Club Dashboard mobile footer and owner More sheet with one accessible drawer"
+    ],
+    [
+      "client/src/__tests__/routeInventoryAudit.test.ts",
+      "canonical route inventory documents every explicit application route"
+    ],
+    [
+      "client/src/__tests__/tableSemantics.test.ts",
+      "repository table semantics gives every data table a caption, sections, and scoped row and column headers"
+    ],
+    [
+      "client/src/__tests__/tournamentResultFeedTitle.test.ts",
+      "automated tournament-result feed titles keeps a completed result card to one title and one date marker"
+    ],
+    [
+      "client/src/__tests__/tournamentResultFeedTitle.test.ts",
+      "automated tournament-result feed titles uses the same responsive h2 scale as Club Overview activity titles"
+    ],
+    [
+      "client/src/__tests__/tournamentWizardFormatCards.test.ts",
+      "Tournament Wizard format-card appearance uses legible supporting-text tokens in both dark and light Wizard appearances"
+    ],
+    [
+      "client/src/__tests__/tournamentWizardPaymentToggle.test.ts",
+      "Tournament Wizard payment-method toggle layout uses contained flex switch geometry instead of an unanchored absolute thumb"
+    ],
+    [
+      "client/src/components/tournament/DirectorLifecycleBand.test.tsx",
+      "Director lifecycle integration routes automatic and manual completion through one retryable publishing path"
+    ]
+  ],
+  "currentFailures": [
+    [
+      "tests/club-tournament-event.test.ts",
+      "Tournament-as-Club-Event integration > tournament startAt date is used correctly (not current time)"
+    ],
+    [
+      "tests/cutoff-override.test.tsx",
+      "Cutoff override > regenerates an untouched Swiss-elimination bracket from the selected cutoff"
+    ],
+    [
+      "tests/otb-loader-contract.test.ts",
+      "OTBLoader > has a full-page surface, a local asset, and a legacy failure-safe fallback"
+    ],
+    [
+      "tests/production-community-integrity.test.ts",
+      "production community and content integrity > reserves the initial Clubs layout and promotes only the first visible banner"
+    ],
+    [
+      "tests/production-community-integrity.test.ts",
+      "production community and content integrity > uses native buttons for Clubs creation and media-upload activation"
+    ],
+    [
+      "tests/service-worker-prep-network-contract.test.ts",
+      "service worker Matchup Prep network policy > keeps provider-backed report generation network-only and ahead of generic API caching"
+    ],
+    [
+      "tests/tournament-format-card-redesign.test.ts",
+      "tournament format card editorial illustration redesign > uses optimized WebP editorial illustration assets"
+    ],
+    [
+      "tests/tournament-format-card-redesign.test.ts",
+      "tournament format card editorial illustration redesign > uses a warm paper background instead of dark green cards"
+    ],
+    [
+      "tests/tournament-format-card-redesign.test.ts",
+      "tournament format card editorial illustration redesign > uses dark forest-green text on warm paper for readability"
+    ],
+    [
+      "tests/tournament-format-card-redesign.test.ts",
+      "tournament format card editorial illustration redesign > shows a short, motion-safe green border glow after format selection"
+    ],
+    [
+      "tests/tournament-format-card-redesign.test.ts",
+      "tournament format card editorial illustration redesign > requires hosts to preview and confirm their selected format before setup"
+    ],
+    [
+      "tests/tournament-format-card-redesign.test.ts",
+      "tournament format card editorial illustration redesign > preserves existing setup routing only after preview confirmation and supports returning to format options"
+    ],
+    [
+      "client/src/__tests__/accessibleOverlayInvariant.test.ts",
+      "principal custom overlay accessibility > covers every complex multi-surface file with the expected shared-hook count"
+    ],
+    [
+      "client/src/__tests__/canonicalFormatLabels.test.ts",
+      "canonical tournament format label adoption > keeps all six formats available and correctly described in the wizard"
+    ],
+    [
+      "client/src/__tests__/clubAnnouncementComposer.test.ts",
+      "club announcement composer > exposes a fully functional, accessible formatting toolbar in the expanded composer"
+    ],
+    [
+      "client/src/__tests__/clubDashboardLazyLoading.test.ts",
+      "ClubDashboard route code splitting > loads heavy owner workflows through dynamic imports"
+    ],
+    [
+      "client/src/__tests__/clubDashboardLazyLoading.test.ts",
+      "ClubDashboard route code splitting > keeps local content visible with scoped loading feedback"
+    ],
+    [
+      "client/src/__tests__/clubDashboardSocialHeader.test.ts",
+      "Club Dashboard social header > preserves owner banner upload, drag-and-drop, and Album-specific rendering"
+    ],
+    [
+      "client/src/__tests__/clubLinkedTournamentEventSync.test.ts",
+      "club-linked tournament event synchronization > persists a canonical Club Event from every linked Tournament Wizard creation"
+    ],
+    [
+      "client/src/__tests__/dualRatingFlow.test.ts",
+      "dual rapid and blitz ingestion > parses both Chess.com categories and stores them on imported players"
+    ],
+    [
+      "client/src/__tests__/globalAccessibilityBaseline.test.ts",
+      "global accessibility baseline > keeps exactly one main landmark in the routed application shell"
+    ],
+    [
+      "client/src/__tests__/landmarkSemantics.test.ts",
+      "application landmark semantics > keeps one application-level main landmark and no page-level nested mains"
+    ],
+    [
+      "client/src/__tests__/mobileTournamentClubRefinement.test.ts",
+      "mobile tournament and club dashboard refinements > replaces the Club Dashboard mobile footer and owner More sheet with one accessible drawer"
+    ],
+    [
+      "client/src/__tests__/routeInventoryAudit.test.ts",
+      "canonical route inventory > documents every explicit application route"
+    ],
+    [
+      "client/src/__tests__/tableSemantics.test.ts",
+      "repository table semantics > gives every data table a caption, sections, and scoped row and column headers"
+    ],
+    [
+      "client/src/__tests__/tournamentResultFeedTitle.test.ts",
+      "automated tournament-result feed titles > keeps a completed result card to one title and one date marker"
+    ],
+    [
+      "client/src/__tests__/tournamentResultFeedTitle.test.ts",
+      "automated tournament-result feed titles > uses the same responsive h2 scale as Club Overview activity titles"
+    ],
+    [
+      "client/src/__tests__/tournamentWizardFormatCards.test.ts",
+      "Tournament Wizard format-card appearance > uses legible supporting-text tokens in both dark and light Wizard appearances"
+    ],
+    [
+      "client/src/__tests__/tournamentWizardPaymentToggle.test.ts",
+      "Tournament Wizard payment-method toggle layout > uses contained flex switch geometry instead of an unanchored absolute thumb"
+    ],
+    [
+      "client/src/components/tournament/DirectorLifecycleBand.test.tsx",
+      "Director lifecycle integration > routes automatic and manual completion through one retryable publishing path"
+    ]
+  ],
+  "newFailures": [],
+  "baselineOnly": []
+}

@@ -2,14 +2,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { getTournamentRegistrationPolicy } from "../shared/tournamentRegistration";
-import { getRegistrationAttempt } from "../client/src/lib/registrationStore";
+import { getRegistration, getRegistrationAttempt } from "../client/src/lib/registrationStore";
 import { getTournamentConfig, registerTournament } from "../client/src/lib/tournamentRegistry";
 import JoinPage from "../client/src/pages/Join";
 
-const runtime = vi.hoisted(() => ({ urlCode: undefined as string | undefined, theme: "light", navigate: vi.fn(), localRoster: vi.fn() }));
+const runtime = vi.hoisted(() => ({ urlCode: undefined as string | undefined, search: "", theme: "light", navigate: vi.fn(), localRoster: vi.fn() }));
 vi.mock("wouter", () => ({
   useParams: () => ({ code: runtime.urlCode }),
-  useSearch: () => "",
+  useSearch: () => runtime.search,
   useLocation: () => ["/join", runtime.navigate],
   Link: ({ href, children, ...props }: React.ComponentProps<"a">) => <a href={href} {...props}>{children}</a>,
 }));
@@ -34,7 +34,7 @@ function resolution() { return { tournamentId: "canonical-event", inviteCode: "A
 
 beforeEach(() => {
   localStorage.clear(); sessionStorage.clear();
-  runtime.urlCode = "AB-CD_E7"; runtime.theme = "light"; runtime.navigate.mockReset(); runtime.localRoster.mockReset();
+  runtime.urlCode = "AB-CD_E7"; runtime.search = ""; runtime.theme = "light"; runtime.navigate.mockReset(); runtime.localRoster.mockReset();
   system = "chess.com"; status = "registration"; count = 3; nextAction = "waiting_for_pairings"; savedStatus = "registered"; failure = null; lookupResult = "success";
   lookupName = `preview${Math.random().toString(36).slice(2)}`;
   posts = [];
@@ -147,6 +147,31 @@ describe("one canonical event and form for every invite entry", () => {
 });
 
 describe("atomic request identity and durable saved confirmation", () => {
+  it("carries the canonical acknowledgment ID, not the submitted ID, to the board", async () => {
+    const base = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (url: string, options?: RequestInit) => {
+      const response = await base(url, options);
+      if (options?.method !== "POST") return response;
+      const data = await response.json();
+      return json({ ...data, player: { ...data.player, id: "canonical-player", platform: "lichess" } });
+    });
+    render(<JoinPage />); await chooseManual(); await confirm();
+    fireEvent.click(screen.getByRole("button", { name: "Waiting for pairings" }));
+    const target = new URL(runtime.navigate.mock.calls.at(-1)![0], "https://chessotb.club");
+    expect(target.pathname).toBe("/tournament/canonical-event/play");
+    expect(target.searchParams.get("playerId")).toBe("canonical-player");
+    expect(target.searchParams.get("playerId")).not.toBe(posts[0].player.id);
+    expect(target.searchParams.get("platform")).toBe("lichess");
+    expect(target.searchParams.get("username")).toBe(`manual-server-${posts[0].registrationKey}`);
+    expect(getRegistration("canonical-event")).toMatchObject({ playerId: "canonical-player", platform: "lichess" });
+  });
+
+  it("preserves explicit player ID and provider through legacy Join rejoin shortcuts", async () => {
+    runtime.search = "?u=samehandle&playerId=qa-p3&platform=lichess";
+    render(<JoinPage />);
+    await waitFor(() => expect(runtime.navigate).toHaveBeenCalledWith("/tournament/canonical-event/play?username=samehandle&playerId=qa-p3&platform=lichess"));
+    expect(posts).toHaveLength(0);
+  });
 
   it("uses the keyboard visual viewport and retains a reachable in-flow primary action", async () => {
     const listeners = new Map<string, () => void>();

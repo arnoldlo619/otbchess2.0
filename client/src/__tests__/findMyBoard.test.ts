@@ -40,6 +40,36 @@ const games: Game[] = [
 // ─── Tests ────────────────────────────────────────────────────────────────────
 
 describe("findMyBoard", () => {
+  const sameHandlePlayers = players.map(player => player.id === "p1" || player.id === "p4"
+    ? { ...player, username: "samehandle", platform: player.id === "p4" ? "lichess" as const : "chesscom" as const }
+    : player);
+
+  it("uses the canonical ID for the Lichess same-handle player on board 2 Black", () => {
+    const result = findMyBoard("samehandle", games, sameHandlePlayers, { playerId: "p4", platform: "lichess" });
+    expect(result?.game.board).toBe(2);
+    expect(result?.myColor).toBe("black");
+    expect(result?.opponent?.id).toBe("p3");
+  });
+
+  it("rejects an ambiguous legacy handle instead of choosing board 1", () => {
+    expect(findMyBoard("SAMEHANDLE", games, sameHandlePlayers)).toBeNull();
+  });
+
+  it("disambiguates a legacy handle with its provider", () => {
+    expect(findMyBoard("samehandle", games, sameHandlePlayers, { platform: "lichess" })?.myColor).toBe("black");
+    expect(findMyBoard("samehandle", games, sameHandlePlayers, { platform: "chesscom" })?.game.board).toBe(1);
+  });
+
+  it("never falls back from an unknown explicit ID, even to a unique handle", () => {
+    expect(findMyBoard("magnus", games, players, { playerId: "missing" })).toBeNull();
+    expect(findMyBoard("samehandle", games, sameHandlePlayers, { playerId: "missing", platform: "lichess" })).toBeNull();
+    expect(findMyBoard("magnus", games, players, { playerId: "" })).toBeNull();
+  });
+
+  it("keeps ID authoritative if the legacy handle changed", () => {
+    expect(findMyBoard("old-handle", games, sameHandlePlayers, { playerId: "p4" })?.myColor).toBe("black");
+  });
+
   it("returns the correct game and color for the white player", () => {
     const result = findMyBoard("magnus", games, players);
     expect(result).not.toBeNull();

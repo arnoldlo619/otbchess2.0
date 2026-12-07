@@ -1,0 +1,2543 @@
+{
+  "run": "td-dec07-c",
+  "transport": "real Express + SQL + SSE",
+  "round3": {
+    "state": {
+      "tournamentId": "td-dec07-c-cut",
+      "tournamentName": "Private rehearsal td-dec07-c-cut",
+      "format": "swiss_elim",
+      "totalRounds": 5,
+      "players": [
+        {
+          "id": "qa-p1",
+          "name": "Test Player 1",
+          "username": "qa_player_1",
+          "elo": 1200,
+          "pairingRating": 1200,
+          "country": "US",
+          "points": 1.5,
+          "wins": 0,
+          "draws": 3,
+          "losses": 0,
+          "buchholz": 4.5,
+          "colorHistory": [
+            "W",
+            "W",
+            "W"
+          ]
+        },
+        {
+          "id": "qa-p2",
+          "name": "Test Player 2",
+          "username": "qa_player_2",
+          "elo": 1200,
+          "pairingRating": 1200,
+          "country": "US",
+          "points": 1.5,
+          "wins": 0,
+          "draws": 3,
+          "losses": 0,
+          "buchholz": 4.5,
+          "colorHistory": [
+            "W",
+            "B",
+            "W"
+          ]
+        },
+        {
+          "id": "qa-p3",
+          "name": "Test Player 3",
+          "username": "qa_player_3",
+          "elo": 1200,
+          "pairingRating": 1200,
+          "country": "US",
+          "points": 1.5,
+          "wins": 0,
+          "draws": 3,
+          "losses": 0,
+          "buchholz": 4.5,
+          "colorHistory": [
+            "W",
+            "W",
+            "B"
+          ]
+        },
+        {
+          "id": "qa-p4",
+          "name": "Test Player 4",
+          "username": "qa_player_4",
+          "elo": 1200,
+          "pairingRating": 1200,
+          "country": "US",
+          "points": 1.5,
+          "wins": 0,
+          "draws": 3,
+          "losses": 0,
+          "buchholz": 4.5,
+          "colorHistory": [
+            "W",
+            "B",
+            "W"
+          ]
+        },
+        {
+          "id": "qa-p5",
+          "name": "Test Player 5",
+          "username": "qa_player_5",
+          "elo": 1200,
+          "pairingRating": 1200,
+          "country": "US",
+          "points": 1.5,
+          "wins": 0,
+          "draws": 3,
+          "losses": 0,
+          "buchholz": 4.5,
+          "colorHistory": [
+            "W",
+            "W",
+            "W"
+          ]
+        },
+        {
+          "id": "qa-p6",
+          "name": "Test Player 6",
+          "username": "qa_player_6",
+          "elo": 1200,
+          "pairingRating": 1200,
+          "country": "US",
+          "points": 1.5,
+          "wins": 0,
+          "draws": 3,
+          "losses": 0,
+          "buchholz": 4.5,
+          "colorHistory": [
+            "W",
+            "B",
+            "B"
+          ]
+        },
+        {
+          "id": "qa-p7",
+          "name": "Test Player 7",
+          "username": "qa_player_7",
+          "elo": 1200,
+          "pairingRating": 1200,
+          "country": "US",
+          "points": 1.5,
+          "wins": 0,
+          "draws": 3,
+          "losses": 0,
+          "buchholz": 4.5,
+          "colorHistory": [
+            "W",
+            "W",
+            "B"
+          ]
+        },
+        {
+          "id": "player-2dfbaa51-7b3d-44c2-a154-5ab1a90c5664",
+          "name": "Test Player 8",
+          "username": "manual-a032c9d14f107ef73cb84fb4e2c09283",
+          "elo": 1200,
+          "pairingRating": 1200,
+          "country": "",
+          "points": 0,
+          "wins": 0,
+          "draws": 0,
+          "losses": 0,
+          "buchholz": 0,
+          "colorHistory": [],
+          "manualPairingRating": 1200,
+          "ratingSource": "manual",
+          "joinedAt": 1796602809940,
+          "registrationKey": "[REDACTED]",
+          "withdrawn": false,
+          "checkedIn": false,
+          "registrationStatus": "registered"
+        },
+        {
+          "id": "qa-p9",
+          "name": "Test Player 9",
+          "username": "qa_player_9",
+          "elo": 1200,
+          "pairingRating": 1200,
+          "country": "US",
+          "points": 1.5,
+          "wins": 0,
+          "draws": 3,
+          "losses": 0,
+          "buchholz": 4.5,
+          "colorHistory": [
+            "B",
+            "W",
+            "W"
+          ]
+        },
+        {
+          "id": "player-3508cef1-37b6-4279-b541-212dc0f7daec",
+          "name": "Test Player 10",
+          "username": "manual-fd4a1f61aeb2fa342a92c53cfe225dbc",
+          "elo": 1200,
+          "pairingRating": 1200,
+          "country": "",
+          "points": 0,
+          "wins": 0,
+          "draws": 0,
+          "losses": 0,
+          "buchholz": 0,
+          "colorHistory": [],
+          "manualPairingRating": 1200,
+          "ratingSource": "manual",
+          "joinedAt": 1796602805499,
+          "registrationKey": "[REDACTED]",
+          "withdrawn": false,
+          "checkedIn": false,
+          "registrationStatus": "registered"
+        },
+        {
+          "id": "qa-p11",
+          "name": "Test Player 11",
+          "username": "qa_player_11",
+          "elo": 1200,
+          "pairingRating": 1200,
+          "country": "US",
+          "points": 1.5,
+          "wins": 0,
+          "draws": 3,
+          "losses": 0,
+          "buchholz": 4.5,
+          "colorHistory": [
+            "B",
+            "W",
+            "W"
+          ]
+        },
+        {
+          "id": "qa-p12",
+          "name": "Test Player 12",
+          "username": "qa_player_12",
+          "elo": 1200,
+          "pairingRating": 1200,
+          "country": "US",
+          "points": 1.5,
+          "wins": 0,
+          "draws": 3,
+          "losses": 0,
+          "buchholz": 4.5,
+          "colorHistory": [
+            "B",
+            "B",
+            "B"
+          ]
+        },
+        {
+          "id": "qa-p13",
+          "name": "Test Player 13",
+          "username": "qa_player_13",
+          "elo": 1200,
+          "pairingRating": 1200,
+          "country": "US",
+          "points": 1.5,
+          "wins": 0,
+          "draws": 3,
+          "losses": 0,
+          "buchholz": 4.5,
+          "colorHistory": [
+            "B",
+            "W",
+            "B"
+          ]
+        },
+        {
+          "id": "qa-p14",
+          "name": "Test Player 14",
+          "username": "qa_player_14",
+          "elo": 1200,
+          "pairingRating": 1200,
+          "country": "US",
+          "points": 1.5,
+          "wins": 0,
+          "draws": 3,
+          "losses": 0,
+          "buchholz": 4.5,
+          "colorHistory": [
+            "B",
+            "B",
+            "W"
+          ]
+        },
+        {
+          "id": "qa-p15",
+          "name": "Test Player 15",
+          "username": "qa_player_15",
+          "elo": 1200,
+          "pairingRating": 1200,
+          "country": "US",
+          "points": 1.5,
+          "wins": 0,
+          "draws": 3,
+          "losses": 0,
+          "buchholz": 4.5,
+          "colorHistory": [
+            "B",
+            "W",
+            "B"
+          ]
+        },
+        {
+          "id": "qa-p16",
+          "name": "Test Player 16",
+          "username": "qa_player_16",
+          "elo": 1200,
+          "pairingRating": 1200,
+          "country": "US",
+          "points": 1.5,
+          "wins": 0,
+          "draws": 3,
+          "losses": 0,
+          "buchholz": 4.5,
+          "colorHistory": [
+            "B",
+            "B",
+            "B"
+          ]
+        }
+      ],
+      "rounds": [
+        {
+          "number": 1,
+          "status": "completed",
+          "games": [
+            {
+              "id": "r1b1",
+              "round": 1,
+              "board": 1,
+              "whiteId": "qa-p1",
+              "blackId": "qa-p9",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r1b2",
+              "round": 1,
+              "board": 2,
+              "whiteId": "qa-p2",
+              "blackId": "player-3508cef1-37b6-4279-b541-212dc0f7daec",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r1b3",
+              "round": 1,
+              "board": 3,
+              "whiteId": "qa-p3",
+              "blackId": "qa-p11",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r1b4",
+              "round": 1,
+              "board": 4,
+              "whiteId": "qa-p4",
+              "blackId": "qa-p12",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r1b5",
+              "round": 1,
+              "board": 5,
+              "whiteId": "qa-p5",
+              "blackId": "qa-p13",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r1b6",
+              "round": 1,
+              "board": 6,
+              "whiteId": "qa-p6",
+              "blackId": "qa-p14",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r1b7",
+              "round": 1,
+              "board": 7,
+              "whiteId": "qa-p7",
+              "blackId": "qa-p15",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r1b8",
+              "round": 1,
+              "board": 8,
+              "whiteId": "player-2dfbaa51-7b3d-44c2-a154-5ab1a90c5664",
+              "blackId": "qa-p16",
+              "result": "\u00bd-\u00bd"
+            }
+          ]
+        },
+        {
+          "number": 2,
+          "status": "completed",
+          "games": [
+            {
+              "id": "r2b1",
+              "round": 2,
+              "board": 1,
+              "whiteId": "qa-p1",
+              "blackId": "qa-p2",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r2b2",
+              "round": 2,
+              "board": 2,
+              "whiteId": "qa-p3",
+              "blackId": "qa-p4",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r2b3",
+              "round": 2,
+              "board": 3,
+              "whiteId": "qa-p5",
+              "blackId": "qa-p6",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r2b4",
+              "round": 2,
+              "board": 4,
+              "whiteId": "qa-p7",
+              "blackId": "player-2dfbaa51-7b3d-44c2-a154-5ab1a90c5664",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r2b5",
+              "round": 2,
+              "board": 5,
+              "whiteId": "qa-p9",
+              "blackId": "player-3508cef1-37b6-4279-b541-212dc0f7daec",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r2b6",
+              "round": 2,
+              "board": 6,
+              "whiteId": "qa-p11",
+              "blackId": "qa-p12",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r2b7",
+              "round": 2,
+              "board": 7,
+              "whiteId": "qa-p13",
+              "blackId": "qa-p14",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r2b8",
+              "round": 2,
+              "board": 8,
+              "whiteId": "qa-p15",
+              "blackId": "qa-p16",
+              "result": "\u00bd-\u00bd"
+            }
+          ]
+        },
+        {
+          "number": 3,
+          "status": "completed",
+          "games": [
+            {
+              "id": "r3b1",
+              "round": 3,
+              "board": 1,
+              "whiteId": "qa-p1",
+              "blackId": "qa-p3",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r3b2",
+              "round": 3,
+              "board": 2,
+              "whiteId": "qa-p5",
+              "blackId": "qa-p7",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r3b3",
+              "round": 3,
+              "board": 3,
+              "whiteId": "qa-p2",
+              "blackId": "qa-p6",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r3b4",
+              "round": 3,
+              "board": 4,
+              "whiteId": "qa-p4",
+              "blackId": "player-2dfbaa51-7b3d-44c2-a154-5ab1a90c5664",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r3b5",
+              "round": 3,
+              "board": 5,
+              "whiteId": "qa-p9",
+              "blackId": "qa-p13",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r3b6",
+              "round": 3,
+              "board": 6,
+              "whiteId": "qa-p11",
+              "blackId": "qa-p15",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r3b7",
+              "round": 3,
+              "board": 7,
+              "whiteId": "player-3508cef1-37b6-4279-b541-212dc0f7daec",
+              "blackId": "qa-p12",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r3b8",
+              "round": 3,
+              "board": 8,
+              "whiteId": "qa-p14",
+              "blackId": "qa-p16",
+              "result": "\u00bd-\u00bd"
+            }
+          ]
+        }
+      ],
+      "currentRound": 3,
+      "status": "in_progress",
+      "roundMinutes": 25,
+      "config": {
+        "id": "td-dec07-c-cut",
+        "inviteCode": "R-c07-c-cut_A",
+        "entryMode": "large_event",
+        "directorCode": "[REDACTED]",
+        "name": "Private rehearsal td-dec07-c-cut",
+        "venue": "Private synthetic rehearsal",
+        "date": "2026-12-07",
+        "description": "Private integration rehearsal; synthetic players, no real attendees",
+        "format": "swiss_elim",
+        "rounds": 5,
+        "swissPhaseRounds": 5,
+        "swissRounds": 5,
+        "elimCutoff": 8,
+        "maxPlayers": 100,
+        "timeBase": 10,
+        "timeIncrement": 5,
+        "timePreset": "10+5",
+        "ratingSystem": "chess.com",
+        "ratingType": "rapid",
+        "createdAt": "2026-12-07T00:19:59.747Z",
+        "ownerId": null
+      },
+      "timeBase": 10,
+      "timeIncrement": 5,
+      "timePreset": "10+5",
+      "ratingSystem": "chess.com",
+      "ratingType": "rapid",
+      "maxPlayers": 100,
+      "swissRounds": 5,
+      "elimPhase": "swiss",
+      "elimCutoff": 8
+    },
+    "updatedAt": "2026-12-07T00:20:11.000Z",
+    "revision": 3
+  },
+  "reviewed": [
+    {
+      "id": "qa-p2",
+      "seed": 1
+    },
+    {
+      "id": "qa-p3",
+      "seed": 2
+    },
+    {
+      "id": "qa-p4",
+      "seed": 3
+    },
+    {
+      "id": "qa-p5",
+      "seed": 4
+    },
+    {
+      "id": "qa-p6",
+      "seed": 5
+    },
+    {
+      "id": "qa-p7",
+      "seed": 6
+    },
+    {
+      "id": "qa-p9",
+      "seed": 7
+    },
+    {
+      "id": "player-3508cef1-37b6-4279-b541-212dc0f7daec",
+      "seed": 8
+    }
+  ],
+  "ruling": "Rehearsal playoff: Player 10 qualifies; Player 8 finishes ninth",
+  "withdrawn": {
+    "state": {
+      "tournamentId": "td-dec07-c-cut",
+      "tournamentName": "Private rehearsal td-dec07-c-cut",
+      "format": "swiss_elim",
+      "totalRounds": 5,
+      "players": [
+        {
+          "id": "qa-p1",
+          "name": "Test Player 1",
+          "username": "qa_player_1",
+          "elo": 1200,
+          "pairingRating": 1200,
+          "country": "US",
+          "points": 2.5,
+          "wins": 0,
+          "draws": 5,
+          "losses": 0,
+          "buchholz": 12.5,
+          "colorHistory": [
+            "W",
+            "W",
+            "W",
+            "B",
+            "W",
+            "W"
+          ],
+          "withdrawn": true,
+          "withdrawnAt": "2026-12-07T00:20:20.752Z"
+        },
+        {
+          "id": "qa-p2",
+          "name": "Test Player 2",
+          "username": "qa_player_2",
+          "elo": 1200,
+          "pairingRating": 1200,
+          "country": "US",
+          "points": 2.5,
+          "wins": 0,
+          "draws": 5,
+          "losses": 0,
+          "buchholz": 12.5,
+          "colorHistory": [
+            "W",
+            "B",
+            "W",
+            "W",
+            "W",
+            "W"
+          ]
+        },
+        {
+          "id": "qa-p3",
+          "name": "Test Player 3",
+          "username": "qa_player_3",
+          "elo": 1200,
+          "pairingRating": 1200,
+          "country": "US",
+          "points": 2.5,
+          "wins": 0,
+          "draws": 5,
+          "losses": 0,
+          "buchholz": 12.5,
+          "colorHistory": [
+            "W",
+            "W",
+            "B",
+            "B",
+            "W",
+            "W"
+          ]
+        },
+        {
+          "id": "qa-p4",
+          "name": "Test Player 4",
+          "username": "qa_player_4",
+          "elo": 1200,
+          "pairingRating": 1200,
+          "country": "US",
+          "points": 2.5,
+          "wins": 0,
+          "draws": 5,
+          "losses": 0,
+          "buchholz": 12.5,
+          "colorHistory": [
+            "W",
+            "B",
+            "W",
+            "W",
+            "B",
+            "B"
+          ]
+        },
+        {
+          "id": "qa-p5",
+          "name": "Test Player 5",
+          "username": "qa_player_5",
+          "elo": 1200,
+          "pairingRating": 1200,
+          "country": "US",
+          "points": 2.5,
+          "wins": 0,
+          "draws": 5,
+          "losses": 0,
+          "buchholz": 12.5,
+          "colorHistory": [
+            "W",
+            "W",
+            "W",
+            "W",
+            "B",
+            "B"
+          ]
+        },
+        {
+          "id": "qa-p6",
+          "name": "Test Player 6",
+          "username": "qa_player_6",
+          "elo": 1200,
+          "pairingRating": 1200,
+          "country": "US",
+          "points": 2.5,
+          "wins": 0,
+          "draws": 5,
+          "losses": 0,
+          "buchholz": 12.5,
+          "colorHistory": [
+            "W",
+            "B",
+            "B",
+            "W",
+            "B",
+            "B"
+          ]
+        },
+        {
+          "id": "qa-p7",
+          "name": "Test Player 7",
+          "username": "qa_player_7",
+          "elo": 1200,
+          "pairingRating": 1200,
+          "country": "US",
+          "points": 2.5,
+          "wins": 0,
+          "draws": 5,
+          "losses": 0,
+          "buchholz": 12.5,
+          "colorHistory": [
+            "W",
+            "W",
+            "B",
+            "B",
+            "W",
+            "W"
+          ]
+        },
+        {
+          "id": "player-2dfbaa51-7b3d-44c2-a154-5ab1a90c5664",
+          "name": "Test Player 8",
+          "username": "manual-a032c9d14f107ef73cb84fb4e2c09283",
+          "elo": 1200,
+          "pairingRating": 1200,
+          "country": "",
+          "points": 2.5,
+          "wins": 0,
+          "draws": 5,
+          "losses": 0,
+          "buchholz": 12.5,
+          "colorHistory": [
+            "W"
+          ],
+          "manualPairingRating": 1200,
+          "ratingSource": "manual",
+          "joinedAt": 1796602809940,
+          "registrationKey": "[REDACTED]",
+          "withdrawn": false,
+          "checkedIn": false,
+          "registrationStatus": "registered"
+        },
+        {
+          "id": "qa-p9",
+          "name": "Test Player 9",
+          "username": "qa_player_9",
+          "elo": 1200,
+          "pairingRating": 1200,
+          "country": "US",
+          "points": 2.5,
+          "wins": 0,
+          "draws": 5,
+          "losses": 0,
+          "buchholz": 12.5,
+          "colorHistory": [
+            "B",
+            "W",
+            "W",
+            "B",
+            "B",
+            "B"
+          ]
+        },
+        {
+          "id": "player-3508cef1-37b6-4279-b541-212dc0f7daec",
+          "name": "Test Player 10",
+          "username": "manual-fd4a1f61aeb2fa342a92c53cfe225dbc",
+          "elo": 1200,
+          "pairingRating": 1200,
+          "country": "",
+          "points": 2.5,
+          "wins": 0,
+          "draws": 5,
+          "losses": 0,
+          "buchholz": 12.5,
+          "colorHistory": [
+            "B"
+          ],
+          "manualPairingRating": 1200,
+          "ratingSource": "manual",
+          "joinedAt": 1796602805499,
+          "registrationKey": "[REDACTED]",
+          "withdrawn": false,
+          "checkedIn": false,
+          "registrationStatus": "registered"
+        },
+        {
+          "id": "qa-p11",
+          "name": "Test Player 11",
+          "username": "qa_player_11",
+          "elo": 1200,
+          "pairingRating": 1200,
+          "country": "US",
+          "points": 2.5,
+          "wins": 0,
+          "draws": 5,
+          "losses": 0,
+          "buchholz": 12.5,
+          "colorHistory": [
+            "B",
+            "W",
+            "W",
+            "B",
+            "W",
+            "W"
+          ]
+        },
+        {
+          "id": "qa-p12",
+          "name": "Test Player 12",
+          "username": "qa_player_12",
+          "elo": 1200,
+          "pairingRating": 1200,
+          "country": "US",
+          "points": 2.5,
+          "wins": 0,
+          "draws": 5,
+          "losses": 0,
+          "buchholz": 12.5,
+          "colorHistory": [
+            "B",
+            "B",
+            "B",
+            "W",
+            "W",
+            "W"
+          ]
+        },
+        {
+          "id": "qa-p13",
+          "name": "Test Player 13",
+          "username": "qa_player_13",
+          "elo": 1200,
+          "pairingRating": 1200,
+          "country": "US",
+          "points": 2.5,
+          "wins": 0,
+          "draws": 5,
+          "losses": 0,
+          "buchholz": 12.5,
+          "colorHistory": [
+            "B",
+            "W",
+            "B",
+            "B",
+            "B",
+            "B"
+          ]
+        },
+        {
+          "id": "qa-p14",
+          "name": "Test Player 14",
+          "username": "qa_player_14",
+          "elo": 1200,
+          "pairingRating": 1200,
+          "country": "US",
+          "points": 2.5,
+          "wins": 0,
+          "draws": 5,
+          "losses": 0,
+          "buchholz": 12.5,
+          "colorHistory": [
+            "B",
+            "B",
+            "W",
+            "W",
+            "B",
+            "B"
+          ]
+        },
+        {
+          "id": "qa-p15",
+          "name": "Test Player 15",
+          "username": "qa_player_15",
+          "elo": 1200,
+          "pairingRating": 1200,
+          "country": "US",
+          "points": 2.5,
+          "wins": 0,
+          "draws": 5,
+          "losses": 0,
+          "buchholz": 12.5,
+          "colorHistory": [
+            "B",
+            "W",
+            "B",
+            "B",
+            "B",
+            "B"
+          ]
+        },
+        {
+          "id": "qa-p16",
+          "name": "Test Player 16",
+          "username": "qa_player_16",
+          "elo": 1200,
+          "pairingRating": 1200,
+          "country": "US",
+          "points": 2.5,
+          "wins": 0,
+          "draws": 5,
+          "losses": 0,
+          "buchholz": 12.5,
+          "colorHistory": [
+            "B",
+            "B",
+            "B",
+            "B",
+            "W",
+            "W"
+          ]
+        }
+      ],
+      "rounds": [
+        {
+          "number": 1,
+          "status": "completed",
+          "games": [
+            {
+              "id": "r1b1",
+              "round": 1,
+              "board": 1,
+              "whiteId": "qa-p1",
+              "blackId": "qa-p9",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r1b2",
+              "round": 1,
+              "board": 2,
+              "whiteId": "qa-p2",
+              "blackId": "player-3508cef1-37b6-4279-b541-212dc0f7daec",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r1b3",
+              "round": 1,
+              "board": 3,
+              "whiteId": "qa-p3",
+              "blackId": "qa-p11",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r1b4",
+              "round": 1,
+              "board": 4,
+              "whiteId": "qa-p4",
+              "blackId": "qa-p12",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r1b5",
+              "round": 1,
+              "board": 5,
+              "whiteId": "qa-p5",
+              "blackId": "qa-p13",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r1b6",
+              "round": 1,
+              "board": 6,
+              "whiteId": "qa-p6",
+              "blackId": "qa-p14",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r1b7",
+              "round": 1,
+              "board": 7,
+              "whiteId": "qa-p7",
+              "blackId": "qa-p15",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r1b8",
+              "round": 1,
+              "board": 8,
+              "whiteId": "player-2dfbaa51-7b3d-44c2-a154-5ab1a90c5664",
+              "blackId": "qa-p16",
+              "result": "\u00bd-\u00bd"
+            }
+          ]
+        },
+        {
+          "number": 2,
+          "status": "completed",
+          "games": [
+            {
+              "id": "r2b1",
+              "round": 2,
+              "board": 1,
+              "whiteId": "qa-p1",
+              "blackId": "qa-p2",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r2b2",
+              "round": 2,
+              "board": 2,
+              "whiteId": "qa-p3",
+              "blackId": "qa-p4",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r2b3",
+              "round": 2,
+              "board": 3,
+              "whiteId": "qa-p5",
+              "blackId": "qa-p6",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r2b4",
+              "round": 2,
+              "board": 4,
+              "whiteId": "qa-p7",
+              "blackId": "player-2dfbaa51-7b3d-44c2-a154-5ab1a90c5664",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r2b5",
+              "round": 2,
+              "board": 5,
+              "whiteId": "qa-p9",
+              "blackId": "player-3508cef1-37b6-4279-b541-212dc0f7daec",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r2b6",
+              "round": 2,
+              "board": 6,
+              "whiteId": "qa-p11",
+              "blackId": "qa-p12",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r2b7",
+              "round": 2,
+              "board": 7,
+              "whiteId": "qa-p13",
+              "blackId": "qa-p14",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r2b8",
+              "round": 2,
+              "board": 8,
+              "whiteId": "qa-p15",
+              "blackId": "qa-p16",
+              "result": "\u00bd-\u00bd"
+            }
+          ]
+        },
+        {
+          "number": 3,
+          "status": "completed",
+          "games": [
+            {
+              "id": "r3b1",
+              "round": 3,
+              "board": 1,
+              "whiteId": "qa-p1",
+              "blackId": "qa-p3",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r3b2",
+              "round": 3,
+              "board": 2,
+              "whiteId": "qa-p5",
+              "blackId": "qa-p7",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r3b3",
+              "round": 3,
+              "board": 3,
+              "whiteId": "qa-p2",
+              "blackId": "qa-p6",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r3b4",
+              "round": 3,
+              "board": 4,
+              "whiteId": "qa-p4",
+              "blackId": "player-2dfbaa51-7b3d-44c2-a154-5ab1a90c5664",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r3b5",
+              "round": 3,
+              "board": 5,
+              "whiteId": "qa-p9",
+              "blackId": "qa-p13",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r3b6",
+              "round": 3,
+              "board": 6,
+              "whiteId": "qa-p11",
+              "blackId": "qa-p15",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r3b7",
+              "round": 3,
+              "board": 7,
+              "whiteId": "player-3508cef1-37b6-4279-b541-212dc0f7daec",
+              "blackId": "qa-p12",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r3b8",
+              "round": 3,
+              "board": 8,
+              "whiteId": "qa-p14",
+              "blackId": "qa-p16",
+              "result": "\u00bd-\u00bd"
+            }
+          ]
+        },
+        {
+          "number": 4,
+          "status": "completed",
+          "games": [
+            {
+              "id": "r4b1",
+              "round": 4,
+              "board": 1,
+              "whiteId": "qa-p5",
+              "blackId": "qa-p1",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r4b2",
+              "round": 4,
+              "board": 2,
+              "whiteId": "qa-p2",
+              "blackId": "qa-p3",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r4b3",
+              "round": 4,
+              "board": 3,
+              "whiteId": "qa-p4",
+              "blackId": "qa-p7",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r4b4",
+              "round": 4,
+              "board": 4,
+              "whiteId": "qa-p6",
+              "blackId": "qa-p9",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r4b5",
+              "round": 4,
+              "board": 5,
+              "whiteId": "player-2dfbaa51-7b3d-44c2-a154-5ab1a90c5664",
+              "blackId": "qa-p11",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r4b6",
+              "round": 4,
+              "board": 6,
+              "whiteId": "player-3508cef1-37b6-4279-b541-212dc0f7daec",
+              "blackId": "qa-p13",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r4b7",
+              "round": 4,
+              "board": 7,
+              "whiteId": "qa-p14",
+              "blackId": "qa-p15",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r4b8",
+              "round": 4,
+              "board": 8,
+              "whiteId": "qa-p12",
+              "blackId": "qa-p16",
+              "result": "\u00bd-\u00bd"
+            }
+          ]
+        },
+        {
+          "number": 5,
+          "status": "completed",
+          "games": [
+            {
+              "id": "r5b1",
+              "round": 5,
+              "board": 1,
+              "whiteId": "qa-p1",
+              "blackId": "qa-p4",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r5b2",
+              "round": 5,
+              "board": 2,
+              "whiteId": "qa-p2",
+              "blackId": "qa-p5",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r5b3",
+              "round": 5,
+              "board": 3,
+              "whiteId": "qa-p3",
+              "blackId": "qa-p6",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r5b4",
+              "round": 5,
+              "board": 4,
+              "whiteId": "qa-p7",
+              "blackId": "qa-p9",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r5b5",
+              "round": 5,
+              "board": 5,
+              "whiteId": "player-2dfbaa51-7b3d-44c2-a154-5ab1a90c5664",
+              "blackId": "player-3508cef1-37b6-4279-b541-212dc0f7daec",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r5b6",
+              "round": 5,
+              "board": 6,
+              "whiteId": "qa-p11",
+              "blackId": "qa-p14",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r5b7",
+              "round": 5,
+              "board": 7,
+              "whiteId": "qa-p12",
+              "blackId": "qa-p13",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r5b8",
+              "round": 5,
+              "board": 8,
+              "whiteId": "qa-p16",
+              "blackId": "qa-p15",
+              "result": "\u00bd-\u00bd"
+            }
+          ]
+        }
+      ],
+      "currentRound": 5,
+      "status": "in_progress",
+      "roundMinutes": 25,
+      "config": {
+        "id": "td-dec07-c-cut",
+        "inviteCode": "R-c07-c-cut_A",
+        "entryMode": "large_event",
+        "directorCode": "[REDACTED]",
+        "name": "Private rehearsal td-dec07-c-cut",
+        "venue": "Private synthetic rehearsal",
+        "date": "2026-12-07",
+        "description": "Private integration rehearsal; synthetic players, no real attendees",
+        "format": "swiss_elim",
+        "rounds": 5,
+        "swissPhaseRounds": 5,
+        "swissRounds": 5,
+        "elimCutoff": 8,
+        "maxPlayers": 100,
+        "timeBase": 10,
+        "timeIncrement": 5,
+        "timePreset": "10+5",
+        "ratingSystem": "chess.com",
+        "ratingType": "rapid",
+        "createdAt": "2026-12-07T00:19:59.747Z",
+        "ownerId": null
+      },
+      "timeBase": 10,
+      "timeIncrement": 5,
+      "timePreset": "10+5",
+      "ratingSystem": "chess.com",
+      "ratingType": "rapid",
+      "maxPlayers": 100,
+      "swissRounds": 5,
+      "elimPhase": "swiss",
+      "elimCutoff": 8,
+      "resultHistory": [
+        {
+          "id": "1796602816480-r5b1-0",
+          "timestamp": "2026-12-07T00:20:16.480Z",
+          "gameId": "r5b1",
+          "round": 5,
+          "board": 1,
+          "whiteId": "qa-p1",
+          "blackId": "qa-p4",
+          "previousResult": null,
+          "newResult": "\u00bd-\u00bd",
+          "action": "recorded",
+          "actorId": "MgdG3g4Qnyr7VVMqcu2DY",
+          "actorName": "Private rehearsal director"
+        },
+        {
+          "id": "1796602816967-r5b2-1",
+          "timestamp": "2026-12-07T00:20:16.967Z",
+          "gameId": "r5b2",
+          "round": 5,
+          "board": 2,
+          "whiteId": "qa-p2",
+          "blackId": "qa-p5",
+          "previousResult": null,
+          "newResult": "\u00bd-\u00bd",
+          "action": "recorded",
+          "actorId": "MgdG3g4Qnyr7VVMqcu2DY",
+          "actorName": "Private rehearsal director"
+        },
+        {
+          "id": "1796602817487-r5b3-2",
+          "timestamp": "2026-12-07T00:20:17.487Z",
+          "gameId": "r5b3",
+          "round": 5,
+          "board": 3,
+          "whiteId": "qa-p3",
+          "blackId": "qa-p6",
+          "previousResult": null,
+          "newResult": "\u00bd-\u00bd",
+          "action": "recorded",
+          "actorId": "MgdG3g4Qnyr7VVMqcu2DY",
+          "actorName": "Private rehearsal director"
+        },
+        {
+          "id": "1796602818001-r5b4-3",
+          "timestamp": "2026-12-07T00:20:18.001Z",
+          "gameId": "r5b4",
+          "round": 5,
+          "board": 4,
+          "whiteId": "qa-p7",
+          "blackId": "qa-p9",
+          "previousResult": null,
+          "newResult": "\u00bd-\u00bd",
+          "action": "recorded",
+          "actorId": "MgdG3g4Qnyr7VVMqcu2DY",
+          "actorName": "Private rehearsal director"
+        },
+        {
+          "id": "1796602818533-r5b5-4",
+          "timestamp": "2026-12-07T00:20:18.533Z",
+          "gameId": "r5b5",
+          "round": 5,
+          "board": 5,
+          "whiteId": "player-2dfbaa51-7b3d-44c2-a154-5ab1a90c5664",
+          "blackId": "player-3508cef1-37b6-4279-b541-212dc0f7daec",
+          "previousResult": null,
+          "newResult": "\u00bd-\u00bd",
+          "action": "recorded",
+          "actorId": "MgdG3g4Qnyr7VVMqcu2DY",
+          "actorName": "Private rehearsal director"
+        },
+        {
+          "id": "1796602819019-r5b6-5",
+          "timestamp": "2026-12-07T00:20:19.019Z",
+          "gameId": "r5b6",
+          "round": 5,
+          "board": 6,
+          "whiteId": "qa-p11",
+          "blackId": "qa-p14",
+          "previousResult": null,
+          "newResult": "\u00bd-\u00bd",
+          "action": "recorded",
+          "actorId": "MgdG3g4Qnyr7VVMqcu2DY",
+          "actorName": "Private rehearsal director"
+        },
+        {
+          "id": "1796602819449-r5b7-6",
+          "timestamp": "2026-12-07T00:20:19.449Z",
+          "gameId": "r5b7",
+          "round": 5,
+          "board": 7,
+          "whiteId": "qa-p12",
+          "blackId": "qa-p13",
+          "previousResult": null,
+          "newResult": "\u00bd-\u00bd",
+          "action": "recorded",
+          "actorId": "MgdG3g4Qnyr7VVMqcu2DY",
+          "actorName": "Private rehearsal director"
+        },
+        {
+          "id": "1796602819899-r5b8-7",
+          "timestamp": "2026-12-07T00:20:19.899Z",
+          "gameId": "r5b8",
+          "round": 5,
+          "board": 8,
+          "whiteId": "qa-p16",
+          "blackId": "qa-p15",
+          "previousResult": null,
+          "newResult": "\u00bd-\u00bd",
+          "action": "recorded",
+          "actorId": "MgdG3g4Qnyr7VVMqcu2DY",
+          "actorName": "Private rehearsal director"
+        }
+      ]
+    },
+    "updatedAt": "2026-12-07T00:20:22.000Z",
+    "revision": 13
+  },
+  "publication": {
+    "state": {
+      "tournamentId": "td-dec07-c-cut",
+      "tournamentName": "Private rehearsal td-dec07-c-cut",
+      "format": "swiss_elim",
+      "totalRounds": 8,
+      "players": [
+        {
+          "id": "qa-p1",
+          "name": "Test Player 1",
+          "username": "qa_player_1",
+          "elo": 1200,
+          "pairingRating": 1200,
+          "country": "US",
+          "points": 2.5,
+          "wins": 0,
+          "draws": 5,
+          "losses": 0,
+          "buchholz": 12.5,
+          "colorHistory": [
+            "W",
+            "W",
+            "W",
+            "B",
+            "W",
+            "W"
+          ],
+          "withdrawn": true,
+          "withdrawnAt": "2026-12-07T00:20:20.752Z"
+        },
+        {
+          "id": "qa-p2",
+          "name": "Test Player 2",
+          "username": "qa_player_2",
+          "elo": 1200,
+          "pairingRating": 1200,
+          "country": "US",
+          "points": 2.5,
+          "wins": 0,
+          "draws": 5,
+          "losses": 0,
+          "buchholz": 12.5,
+          "colorHistory": [
+            "W",
+            "B",
+            "W",
+            "W",
+            "W",
+            "W"
+          ]
+        },
+        {
+          "id": "qa-p3",
+          "name": "Test Player 3",
+          "username": "qa_player_3",
+          "elo": 1200,
+          "pairingRating": 1200,
+          "country": "US",
+          "points": 2.5,
+          "wins": 0,
+          "draws": 5,
+          "losses": 0,
+          "buchholz": 12.5,
+          "colorHistory": [
+            "W",
+            "W",
+            "B",
+            "B",
+            "W",
+            "W"
+          ]
+        },
+        {
+          "id": "qa-p4",
+          "name": "Test Player 4",
+          "username": "qa_player_4",
+          "elo": 1200,
+          "pairingRating": 1200,
+          "country": "US",
+          "points": 2.5,
+          "wins": 0,
+          "draws": 5,
+          "losses": 0,
+          "buchholz": 12.5,
+          "colorHistory": [
+            "W",
+            "B",
+            "W",
+            "W",
+            "B",
+            "B"
+          ]
+        },
+        {
+          "id": "qa-p5",
+          "name": "Test Player 5",
+          "username": "qa_player_5",
+          "elo": 1200,
+          "pairingRating": 1200,
+          "country": "US",
+          "points": 2.5,
+          "wins": 0,
+          "draws": 5,
+          "losses": 0,
+          "buchholz": 12.5,
+          "colorHistory": [
+            "W",
+            "W",
+            "W",
+            "W",
+            "B",
+            "B"
+          ]
+        },
+        {
+          "id": "qa-p6",
+          "name": "Test Player 6",
+          "username": "qa_player_6",
+          "elo": 1200,
+          "pairingRating": 1200,
+          "country": "US",
+          "points": 2.5,
+          "wins": 0,
+          "draws": 5,
+          "losses": 0,
+          "buchholz": 12.5,
+          "colorHistory": [
+            "W",
+            "B",
+            "B",
+            "W",
+            "B",
+            "B"
+          ]
+        },
+        {
+          "id": "qa-p7",
+          "name": "Test Player 7",
+          "username": "qa_player_7",
+          "elo": 1200,
+          "pairingRating": 1200,
+          "country": "US",
+          "points": 2.5,
+          "wins": 0,
+          "draws": 5,
+          "losses": 0,
+          "buchholz": 12.5,
+          "colorHistory": [
+            "W",
+            "W",
+            "B",
+            "B",
+            "W",
+            "W"
+          ]
+        },
+        {
+          "id": "player-2dfbaa51-7b3d-44c2-a154-5ab1a90c5664",
+          "name": "Test Player 8",
+          "username": "manual-a032c9d14f107ef73cb84fb4e2c09283",
+          "elo": 1200,
+          "pairingRating": 1200,
+          "country": "",
+          "points": 2.5,
+          "wins": 0,
+          "draws": 5,
+          "losses": 0,
+          "buchholz": 12.5,
+          "colorHistory": [
+            "W"
+          ],
+          "manualPairingRating": 1200,
+          "ratingSource": "manual",
+          "joinedAt": 1796602809940,
+          "registrationKey": "[REDACTED]",
+          "withdrawn": false,
+          "checkedIn": false,
+          "registrationStatus": "registered"
+        },
+        {
+          "id": "qa-p9",
+          "name": "Test Player 9",
+          "username": "qa_player_9",
+          "elo": 1200,
+          "pairingRating": 1200,
+          "country": "US",
+          "points": 2.5,
+          "wins": 0,
+          "draws": 5,
+          "losses": 0,
+          "buchholz": 12.5,
+          "colorHistory": [
+            "B",
+            "W",
+            "W",
+            "B",
+            "B",
+            "B"
+          ]
+        },
+        {
+          "id": "player-3508cef1-37b6-4279-b541-212dc0f7daec",
+          "name": "Test Player 10",
+          "username": "manual-fd4a1f61aeb2fa342a92c53cfe225dbc",
+          "elo": 1200,
+          "pairingRating": 1200,
+          "country": "",
+          "points": 2.5,
+          "wins": 0,
+          "draws": 5,
+          "losses": 0,
+          "buchholz": 12.5,
+          "colorHistory": [
+            "B"
+          ],
+          "manualPairingRating": 1200,
+          "ratingSource": "manual",
+          "joinedAt": 1796602805499,
+          "registrationKey": "[REDACTED]",
+          "withdrawn": false,
+          "checkedIn": false,
+          "registrationStatus": "registered"
+        },
+        {
+          "id": "qa-p11",
+          "name": "Test Player 11",
+          "username": "qa_player_11",
+          "elo": 1200,
+          "pairingRating": 1200,
+          "country": "US",
+          "points": 2.5,
+          "wins": 0,
+          "draws": 5,
+          "losses": 0,
+          "buchholz": 12.5,
+          "colorHistory": [
+            "B",
+            "W",
+            "W",
+            "B",
+            "W",
+            "W"
+          ]
+        },
+        {
+          "id": "qa-p12",
+          "name": "Test Player 12",
+          "username": "qa_player_12",
+          "elo": 1200,
+          "pairingRating": 1200,
+          "country": "US",
+          "points": 2.5,
+          "wins": 0,
+          "draws": 5,
+          "losses": 0,
+          "buchholz": 12.5,
+          "colorHistory": [
+            "B",
+            "B",
+            "B",
+            "W",
+            "W",
+            "W"
+          ]
+        },
+        {
+          "id": "qa-p13",
+          "name": "Test Player 13",
+          "username": "qa_player_13",
+          "elo": 1200,
+          "pairingRating": 1200,
+          "country": "US",
+          "points": 2.5,
+          "wins": 0,
+          "draws": 5,
+          "losses": 0,
+          "buchholz": 12.5,
+          "colorHistory": [
+            "B",
+            "W",
+            "B",
+            "B",
+            "B",
+            "B"
+          ]
+        },
+        {
+          "id": "qa-p14",
+          "name": "Test Player 14",
+          "username": "qa_player_14",
+          "elo": 1200,
+          "pairingRating": 1200,
+          "country": "US",
+          "points": 2.5,
+          "wins": 0,
+          "draws": 5,
+          "losses": 0,
+          "buchholz": 12.5,
+          "colorHistory": [
+            "B",
+            "B",
+            "W",
+            "W",
+            "B",
+            "B"
+          ]
+        },
+        {
+          "id": "qa-p15",
+          "name": "Test Player 15",
+          "username": "qa_player_15",
+          "elo": 1200,
+          "pairingRating": 1200,
+          "country": "US",
+          "points": 2.5,
+          "wins": 0,
+          "draws": 5,
+          "losses": 0,
+          "buchholz": 12.5,
+          "colorHistory": [
+            "B",
+            "W",
+            "B",
+            "B",
+            "B",
+            "B"
+          ]
+        },
+        {
+          "id": "qa-p16",
+          "name": "Test Player 16",
+          "username": "qa_player_16",
+          "elo": 1200,
+          "pairingRating": 1200,
+          "country": "US",
+          "points": 2.5,
+          "wins": 0,
+          "draws": 5,
+          "losses": 0,
+          "buchholz": 12.5,
+          "colorHistory": [
+            "B",
+            "B",
+            "B",
+            "B",
+            "W",
+            "W"
+          ]
+        }
+      ],
+      "rounds": [
+        {
+          "number": 1,
+          "status": "completed",
+          "games": [
+            {
+              "id": "r1b1",
+              "round": 1,
+              "board": 1,
+              "whiteId": "qa-p1",
+              "blackId": "qa-p9",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r1b2",
+              "round": 1,
+              "board": 2,
+              "whiteId": "qa-p2",
+              "blackId": "player-3508cef1-37b6-4279-b541-212dc0f7daec",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r1b3",
+              "round": 1,
+              "board": 3,
+              "whiteId": "qa-p3",
+              "blackId": "qa-p11",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r1b4",
+              "round": 1,
+              "board": 4,
+              "whiteId": "qa-p4",
+              "blackId": "qa-p12",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r1b5",
+              "round": 1,
+              "board": 5,
+              "whiteId": "qa-p5",
+              "blackId": "qa-p13",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r1b6",
+              "round": 1,
+              "board": 6,
+              "whiteId": "qa-p6",
+              "blackId": "qa-p14",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r1b7",
+              "round": 1,
+              "board": 7,
+              "whiteId": "qa-p7",
+              "blackId": "qa-p15",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r1b8",
+              "round": 1,
+              "board": 8,
+              "whiteId": "player-2dfbaa51-7b3d-44c2-a154-5ab1a90c5664",
+              "blackId": "qa-p16",
+              "result": "\u00bd-\u00bd"
+            }
+          ]
+        },
+        {
+          "number": 2,
+          "status": "completed",
+          "games": [
+            {
+              "id": "r2b1",
+              "round": 2,
+              "board": 1,
+              "whiteId": "qa-p1",
+              "blackId": "qa-p2",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r2b2",
+              "round": 2,
+              "board": 2,
+              "whiteId": "qa-p3",
+              "blackId": "qa-p4",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r2b3",
+              "round": 2,
+              "board": 3,
+              "whiteId": "qa-p5",
+              "blackId": "qa-p6",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r2b4",
+              "round": 2,
+              "board": 4,
+              "whiteId": "qa-p7",
+              "blackId": "player-2dfbaa51-7b3d-44c2-a154-5ab1a90c5664",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r2b5",
+              "round": 2,
+              "board": 5,
+              "whiteId": "qa-p9",
+              "blackId": "player-3508cef1-37b6-4279-b541-212dc0f7daec",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r2b6",
+              "round": 2,
+              "board": 6,
+              "whiteId": "qa-p11",
+              "blackId": "qa-p12",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r2b7",
+              "round": 2,
+              "board": 7,
+              "whiteId": "qa-p13",
+              "blackId": "qa-p14",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r2b8",
+              "round": 2,
+              "board": 8,
+              "whiteId": "qa-p15",
+              "blackId": "qa-p16",
+              "result": "\u00bd-\u00bd"
+            }
+          ]
+        },
+        {
+          "number": 3,
+          "status": "completed",
+          "games": [
+            {
+              "id": "r3b1",
+              "round": 3,
+              "board": 1,
+              "whiteId": "qa-p1",
+              "blackId": "qa-p3",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r3b2",
+              "round": 3,
+              "board": 2,
+              "whiteId": "qa-p5",
+              "blackId": "qa-p7",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r3b3",
+              "round": 3,
+              "board": 3,
+              "whiteId": "qa-p2",
+              "blackId": "qa-p6",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r3b4",
+              "round": 3,
+              "board": 4,
+              "whiteId": "qa-p4",
+              "blackId": "player-2dfbaa51-7b3d-44c2-a154-5ab1a90c5664",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r3b5",
+              "round": 3,
+              "board": 5,
+              "whiteId": "qa-p9",
+              "blackId": "qa-p13",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r3b6",
+              "round": 3,
+              "board": 6,
+              "whiteId": "qa-p11",
+              "blackId": "qa-p15",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r3b7",
+              "round": 3,
+              "board": 7,
+              "whiteId": "player-3508cef1-37b6-4279-b541-212dc0f7daec",
+              "blackId": "qa-p12",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r3b8",
+              "round": 3,
+              "board": 8,
+              "whiteId": "qa-p14",
+              "blackId": "qa-p16",
+              "result": "\u00bd-\u00bd"
+            }
+          ]
+        },
+        {
+          "number": 4,
+          "status": "completed",
+          "games": [
+            {
+              "id": "r4b1",
+              "round": 4,
+              "board": 1,
+              "whiteId": "qa-p5",
+              "blackId": "qa-p1",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r4b2",
+              "round": 4,
+              "board": 2,
+              "whiteId": "qa-p2",
+              "blackId": "qa-p3",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r4b3",
+              "round": 4,
+              "board": 3,
+              "whiteId": "qa-p4",
+              "blackId": "qa-p7",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r4b4",
+              "round": 4,
+              "board": 4,
+              "whiteId": "qa-p6",
+              "blackId": "qa-p9",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r4b5",
+              "round": 4,
+              "board": 5,
+              "whiteId": "player-2dfbaa51-7b3d-44c2-a154-5ab1a90c5664",
+              "blackId": "qa-p11",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r4b6",
+              "round": 4,
+              "board": 6,
+              "whiteId": "player-3508cef1-37b6-4279-b541-212dc0f7daec",
+              "blackId": "qa-p13",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r4b7",
+              "round": 4,
+              "board": 7,
+              "whiteId": "qa-p14",
+              "blackId": "qa-p15",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r4b8",
+              "round": 4,
+              "board": 8,
+              "whiteId": "qa-p12",
+              "blackId": "qa-p16",
+              "result": "\u00bd-\u00bd"
+            }
+          ]
+        },
+        {
+          "number": 5,
+          "status": "completed",
+          "games": [
+            {
+              "id": "r5b1",
+              "round": 5,
+              "board": 1,
+              "whiteId": "qa-p1",
+              "blackId": "qa-p4",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r5b2",
+              "round": 5,
+              "board": 2,
+              "whiteId": "qa-p2",
+              "blackId": "qa-p5",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r5b3",
+              "round": 5,
+              "board": 3,
+              "whiteId": "qa-p3",
+              "blackId": "qa-p6",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r5b4",
+              "round": 5,
+              "board": 4,
+              "whiteId": "qa-p7",
+              "blackId": "qa-p9",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r5b5",
+              "round": 5,
+              "board": 5,
+              "whiteId": "player-2dfbaa51-7b3d-44c2-a154-5ab1a90c5664",
+              "blackId": "player-3508cef1-37b6-4279-b541-212dc0f7daec",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r5b6",
+              "round": 5,
+              "board": 6,
+              "whiteId": "qa-p11",
+              "blackId": "qa-p14",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r5b7",
+              "round": 5,
+              "board": 7,
+              "whiteId": "qa-p12",
+              "blackId": "qa-p13",
+              "result": "\u00bd-\u00bd"
+            },
+            {
+              "id": "r5b8",
+              "round": 5,
+              "board": 8,
+              "whiteId": "qa-p16",
+              "blackId": "qa-p15",
+              "result": "\u00bd-\u00bd"
+            }
+          ]
+        },
+        {
+          "number": 6,
+          "status": "in_progress",
+          "games": [
+            {
+              "id": "r6b1",
+              "round": 6,
+              "board": 1,
+              "bracketSlot": 0,
+              "whiteId": "qa-p2",
+              "blackId": "player-3508cef1-37b6-4279-b541-212dc0f7daec",
+              "result": "*"
+            },
+            {
+              "id": "r6b2",
+              "round": 6,
+              "board": 2,
+              "bracketSlot": 1,
+              "whiteId": "qa-p5",
+              "blackId": "qa-p6",
+              "result": "*"
+            },
+            {
+              "id": "r6b3",
+              "round": 6,
+              "board": 3,
+              "bracketSlot": 2,
+              "whiteId": "qa-p3",
+              "blackId": "qa-p9",
+              "result": "*"
+            },
+            {
+              "id": "r6b4",
+              "round": 6,
+              "board": 4,
+              "bracketSlot": 3,
+              "whiteId": "qa-p4",
+              "blackId": "qa-p7",
+              "result": "*"
+            }
+          ]
+        }
+      ],
+      "currentRound": 6,
+      "status": "in_progress",
+      "roundMinutes": 25,
+      "config": {
+        "id": "td-dec07-c-cut",
+        "inviteCode": "R-c07-c-cut_A",
+        "entryMode": "large_event",
+        "directorCode": "[REDACTED]",
+        "name": "Private rehearsal td-dec07-c-cut",
+        "venue": "Private synthetic rehearsal",
+        "date": "2026-12-07",
+        "description": "Private integration rehearsal; synthetic players, no real attendees",
+        "format": "swiss_elim",
+        "rounds": 5,
+        "swissPhaseRounds": 5,
+        "swissRounds": 5,
+        "elimCutoff": 8,
+        "maxPlayers": 100,
+        "timeBase": 10,
+        "timeIncrement": 5,
+        "timePreset": "10+5",
+        "ratingSystem": "chess.com",
+        "ratingType": "rapid",
+        "createdAt": "2026-12-07T00:19:59.747Z",
+        "ownerId": null
+      },
+      "timeBase": 10,
+      "timeIncrement": 5,
+      "timePreset": "10+5",
+      "ratingSystem": "chess.com",
+      "ratingType": "rapid",
+      "maxPlayers": 100,
+      "swissRounds": 5,
+      "elimPhase": "elimination",
+      "elimCutoff": 8,
+      "resultHistory": [
+        {
+          "id": "1796602816480-r5b1-0",
+          "timestamp": "2026-12-07T00:20:16.480Z",
+          "gameId": "r5b1",
+          "round": 5,
+          "board": 1,
+          "whiteId": "qa-p1",
+          "blackId": "qa-p4",
+          "previousResult": null,
+          "newResult": "\u00bd-\u00bd",
+          "action": "recorded",
+          "actorId": "MgdG3g4Qnyr7VVMqcu2DY",
+          "actorName": "Private rehearsal director"
+        },
+        {
+          "id": "1796602816967-r5b2-1",
+          "timestamp": "2026-12-07T00:20:16.967Z",
+          "gameId": "r5b2",
+          "round": 5,
+          "board": 2,
+          "whiteId": "qa-p2",
+          "blackId": "qa-p5",
+          "previousResult": null,
+          "newResult": "\u00bd-\u00bd",
+          "action": "recorded",
+          "actorId": "MgdG3g4Qnyr7VVMqcu2DY",
+          "actorName": "Private rehearsal director"
+        },
+        {
+          "id": "1796602817487-r5b3-2",
+          "timestamp": "2026-12-07T00:20:17.487Z",
+          "gameId": "r5b3",
+          "round": 5,
+          "board": 3,
+          "whiteId": "qa-p3",
+          "blackId": "qa-p6",
+          "previousResult": null,
+          "newResult": "\u00bd-\u00bd",
+          "action": "recorded",
+          "actorId": "MgdG3g4Qnyr7VVMqcu2DY",
+          "actorName": "Private rehearsal director"
+        },
+        {
+          "id": "1796602818001-r5b4-3",
+          "timestamp": "2026-12-07T00:20:18.001Z",
+          "gameId": "r5b4",
+          "round": 5,
+          "board": 4,
+          "whiteId": "qa-p7",
+          "blackId": "qa-p9",
+          "previousResult": null,
+          "newResult": "\u00bd-\u00bd",
+          "action": "recorded",
+          "actorId": "MgdG3g4Qnyr7VVMqcu2DY",
+          "actorName": "Private rehearsal director"
+        },
+        {
+          "id": "1796602818533-r5b5-4",
+          "timestamp": "2026-12-07T00:20:18.533Z",
+          "gameId": "r5b5",
+          "round": 5,
+          "board": 5,
+          "whiteId": "player-2dfbaa51-7b3d-44c2-a154-5ab1a90c5664",
+          "blackId": "player-3508cef1-37b6-4279-b541-212dc0f7daec",
+          "previousResult": null,
+          "newResult": "\u00bd-\u00bd",
+          "action": "recorded",
+          "actorId": "MgdG3g4Qnyr7VVMqcu2DY",
+          "actorName": "Private rehearsal director"
+        },
+        {
+          "id": "1796602819019-r5b6-5",
+          "timestamp": "2026-12-07T00:20:19.019Z",
+          "gameId": "r5b6",
+          "round": 5,
+          "board": 6,
+          "whiteId": "qa-p11",
+          "blackId": "qa-p14",
+          "previousResult": null,
+          "newResult": "\u00bd-\u00bd",
+          "action": "recorded",
+          "actorId": "MgdG3g4Qnyr7VVMqcu2DY",
+          "actorName": "Private rehearsal director"
+        },
+        {
+          "id": "1796602819449-r5b7-6",
+          "timestamp": "2026-12-07T00:20:19.449Z",
+          "gameId": "r5b7",
+          "round": 5,
+          "board": 7,
+          "whiteId": "qa-p12",
+          "blackId": "qa-p13",
+          "previousResult": null,
+          "newResult": "\u00bd-\u00bd",
+          "action": "recorded",
+          "actorId": "MgdG3g4Qnyr7VVMqcu2DY",
+          "actorName": "Private rehearsal director"
+        },
+        {
+          "id": "1796602819899-r5b8-7",
+          "timestamp": "2026-12-07T00:20:19.899Z",
+          "gameId": "r5b8",
+          "round": 5,
+          "board": 8,
+          "whiteId": "qa-p16",
+          "blackId": "qa-p15",
+          "previousResult": null,
+          "newResult": "\u00bd-\u00bd",
+          "action": "recorded",
+          "actorId": "MgdG3g4Qnyr7VVMqcu2DY",
+          "actorName": "Private rehearsal director"
+        }
+      ],
+      "elimPlayers": [
+        {
+          "id": "qa-p2",
+          "name": "Test Player 2",
+          "username": "qa_player_2",
+          "elo": 1200,
+          "pairingRating": 1200,
+          "country": "US",
+          "points": 2.5,
+          "wins": 0,
+          "draws": 5,
+          "losses": 0,
+          "buchholz": 12.5,
+          "colorHistory": [
+            "W",
+            "B",
+            "W",
+            "W",
+            "W",
+            "W"
+          ]
+        },
+        {
+          "id": "qa-p3",
+          "name": "Test Player 3",
+          "username": "qa_player_3",
+          "elo": 1200,
+          "pairingRating": 1200,
+          "country": "US",
+          "points": 2.5,
+          "wins": 0,
+          "draws": 5,
+          "losses": 0,
+          "buchholz": 12.5,
+          "colorHistory": [
+            "W",
+            "W",
+            "B",
+            "B",
+            "W",
+            "W"
+          ]
+        },
+        {
+          "id": "qa-p4",
+          "name": "Test Player 4",
+          "username": "qa_player_4",
+          "elo": 1200,
+          "pairingRating": 1200,
+          "country": "US",
+          "points": 2.5,
+          "wins": 0,
+          "draws": 5,
+          "losses": 0,
+          "buchholz": 12.5,
+          "colorHistory": [
+            "W",
+            "B",
+            "W",
+            "W",
+            "B",
+            "B"
+          ]
+        },
+        {
+          "id": "qa-p5",
+          "name": "Test Player 5",
+          "username": "qa_player_5",
+          "elo": 1200,
+          "pairingRating": 1200,
+          "country": "US",
+          "points": 2.5,
+          "wins": 0,
+          "draws": 5,
+          "losses": 0,
+          "buchholz": 12.5,
+          "colorHistory": [
+            "W",
+            "W",
+            "W",
+            "W",
+            "B",
+            "B"
+          ]
+        },
+        {
+          "id": "qa-p6",
+          "name": "Test Player 6",
+          "username": "qa_player_6",
+          "elo": 1200,
+          "pairingRating": 1200,
+          "country": "US",
+          "points": 2.5,
+          "wins": 0,
+          "draws": 5,
+          "losses": 0,
+          "buchholz": 12.5,
+          "colorHistory": [
+            "W",
+            "B",
+            "B",
+            "W",
+            "B",
+            "B"
+          ]
+        },
+        {
+          "id": "qa-p7",
+          "name": "Test Player 7",
+          "username": "qa_player_7",
+          "elo": 1200,
+          "pairingRating": 1200,
+          "country": "US",
+          "points": 2.5,
+          "wins": 0,
+          "draws": 5,
+          "losses": 0,
+          "buchholz": 12.5,
+          "colorHistory": [
+            "W",
+            "W",
+            "B",
+            "B",
+            "W",
+            "W"
+          ]
+        },
+        {
+          "id": "qa-p9",
+          "name": "Test Player 9",
+          "username": "qa_player_9",
+          "elo": 1200,
+          "pairingRating": 1200,
+          "country": "US",
+          "points": 2.5,
+          "wins": 0,
+          "draws": 5,
+          "losses": 0,
+          "buchholz": 12.5,
+          "colorHistory": [
+            "B",
+            "W",
+            "W",
+            "B",
+            "B",
+            "B"
+          ]
+        },
+        {
+          "id": "player-3508cef1-37b6-4279-b541-212dc0f7daec",
+          "name": "Test Player 10",
+          "username": "manual-fd4a1f61aeb2fa342a92c53cfe225dbc",
+          "elo": 1200,
+          "pairingRating": 1200,
+          "country": "",
+          "points": 2.5,
+          "wins": 0,
+          "draws": 5,
+          "losses": 0,
+          "buchholz": 12.5,
+          "colorHistory": [
+            "B"
+          ],
+          "manualPairingRating": 1200,
+          "ratingSource": "manual",
+          "joinedAt": 1796602805499,
+          "registrationKey": "[REDACTED]",
+          "withdrawn": false,
+          "checkedIn": false,
+          "registrationStatus": "registered"
+        }
+      ],
+      "bracketPublication": {
+        "id": "td-dec07-c-cut:bracket",
+        "cutoff": 8,
+        "playerIds": [
+          "qa-p2",
+          "qa-p3",
+          "qa-p4",
+          "qa-p5",
+          "qa-p6",
+          "qa-p7",
+          "qa-p9",
+          "player-3508cef1-37b6-4279-b541-212dc0f7daec"
+        ],
+        "swissRounds": 5,
+        "fingerprint": "{\"swissRounds\":5,\"cutoff\":8,\"players\":[[\"qa-p1\",true,1200],[\"qa-p2\",false,1200],[\"qa-p3\",false,1200],[\"qa-p4\",false,1200],[\"qa-p5\",false,1200],[\"qa-p6\",false,1200],[\"qa-p7\",false,1200],[\"player-2dfbaa51-7b3d-44c2-a154-5ab1a90c5664\",false,1200],[\"qa-p9\",false,1200],[\"player-3508cef1-37b6-4279-b541-212dc0f7daec\",false,1200],[\"qa-p11\",false,1200],[\"qa-p12\",false,1200],[\"qa-p13\",false,1200],[\"qa-p14\",false,1200],[\"qa-p15\",false,1200],[\"qa-p16\",false,1200]],\"games\":[[1,\"r1b1\",\"qa-p1\",\"qa-p9\",\"\u00bd-\u00bd\"],[1,\"r1b2\",\"qa-p2\",\"player-3508cef1-37b6-4279-b541-212dc0f7daec\",\"\u00bd-\u00bd\"],[1,\"r1b3\",\"qa-p3\",\"qa-p11\",\"\u00bd-\u00bd\"],[1,\"r1b4\",\"qa-p4\",\"qa-p12\",\"\u00bd-\u00bd\"],[1,\"r1b5\",\"qa-p5\",\"qa-p13\",\"\u00bd-\u00bd\"],[1,\"r1b6\",\"qa-p6\",\"qa-p14\",\"\u00bd-\u00bd\"],[1,\"r1b7\",\"qa-p7\",\"qa-p15\",\"\u00bd-\u00bd\"],[1,\"r1b8\",\"player-2dfbaa51-7b3d-44c2-a154-5ab1a90c5664\",\"qa-p16\",\"\u00bd-\u00bd\"],[2,\"r2b1\",\"qa-p1\",\"qa-p2\",\"\u00bd-\u00bd\"],[2,\"r2b2\",\"qa-p3\",\"qa-p4\",\"\u00bd-\u00bd\"],[2,\"r2b3\",\"qa-p5\",\"qa-p6\",\"\u00bd-\u00bd\"],[2,\"r2b4\",\"qa-p7\",\"player-2dfbaa51-7b3d-44c2-a154-5ab1a90c5664\",\"\u00bd-\u00bd\"],[2,\"r2b5\",\"qa-p9\",\"player-3508cef1-37b6-4279-b541-212dc0f7daec\",\"\u00bd-\u00bd\"],[2,\"r2b6\",\"qa-p11\",\"qa-p12\",\"\u00bd-\u00bd\"],[2,\"r2b7\",\"qa-p13\",\"qa-p14\",\"\u00bd-\u00bd\"],[2,\"r2b8\",\"qa-p15\",\"qa-p16\",\"\u00bd-\u00bd\"],[3,\"r3b1\",\"qa-p1\",\"qa-p3\",\"\u00bd-\u00bd\"],[3,\"r3b2\",\"qa-p5\",\"qa-p7\",\"\u00bd-\u00bd\"],[3,\"r3b3\",\"qa-p2\",\"qa-p6\",\"\u00bd-\u00bd\"],[3,\"r3b4\",\"qa-p4\",\"player-2dfbaa51-7b3d-44c2-a154-5ab1a90c5664\",\"\u00bd-\u00bd\"],[3,\"r3b5\",\"qa-p9\",\"qa-p13\",\"\u00bd-\u00bd\"],[3,\"r3b6\",\"qa-p11\",\"qa-p15\",\"\u00bd-\u00bd\"],[3,\"r3b7\",\"player-3508cef1-37b6-4279-b541-212dc0f7daec\",\"qa-p12\",\"\u00bd-\u00bd\"],[3,\"r3b8\",\"qa-p14\",\"qa-p16\",\"\u00bd-\u00bd\"],[4,\"r4b1\",\"qa-p5\",\"qa-p1\",\"\u00bd-\u00bd\"],[4,\"r4b2\",\"qa-p2\",\"qa-p3\",\"\u00bd-\u00bd\"],[4,\"r4b3\",\"qa-p4\",\"qa-p7\",\"\u00bd-\u00bd\"],[4,\"r4b4\",\"qa-p6\",\"qa-p9\",\"\u00bd-\u00bd\"],[4,\"r4b5\",\"player-2dfbaa51-7b3d-44c2-a154-5ab1a90c5664\",\"qa-p11\",\"\u00bd-\u00bd\"],[4,\"r4b6\",\"player-3508cef1-37b6-4279-b541-212dc0f7daec\",\"qa-p13\",\"\u00bd-\u00bd\"],[4,\"r4b7\",\"qa-p14\",\"qa-p15\",\"\u00bd-\u00bd\"],[4,\"r4b8\",\"qa-p12\",\"qa-p16\",\"\u00bd-\u00bd\"],[5,\"r5b1\",\"qa-p1\",\"qa-p4\",\"\u00bd-\u00bd\"],[5,\"r5b2\",\"qa-p2\",\"qa-p5\",\"\u00bd-\u00bd\"],[5,\"r5b3\",\"qa-p3\",\"qa-p6\",\"\u00bd-\u00bd\"],[5,\"r5b4\",\"qa-p7\",\"qa-p9\",\"\u00bd-\u00bd\"],[5,\"r5b5\",\"player-2dfbaa51-7b3d-44c2-a154-5ab1a90c5664\",\"player-3508cef1-37b6-4279-b541-212dc0f7daec\",\"\u00bd-\u00bd\"],[5,\"r5b6\",\"qa-p11\",\"qa-p14\",\"\u00bd-\u00bd\"],[5,\"r5b7\",\"qa-p12\",\"qa-p13\",\"\u00bd-\u00bd\"],[5,\"r5b8\",\"qa-p16\",\"qa-p15\",\"\u00bd-\u00bd\"]],\"ids\":[\"qa-p2\",\"qa-p3\",\"qa-p4\",\"qa-p5\",\"qa-p6\",\"qa-p7\",\"qa-p9\",\"player-3508cef1-37b6-4279-b541-212dc0f7daec\"],\"resolution\":\"Rehearsal playoff: Player 10 qualifies; Player 8 finishes ninth\"}",
+        "publishedAt": "2026-12-07T00:20:24.015Z",
+        "resolutionReason": "Rehearsal playoff: Player 10 qualifies; Player 8 finishes ninth"
+      },
+      "elimRoundLabelText": "Quarterfinals"
+    },
+    "updatedAt": "2026-12-07T00:20:24.000Z",
+    "revision": 14
+  },
+  "assignment": {
+    "playerId": "player-3508cef1-37b6-4279-b541-212dc0f7daec",
+    "opponentId": "qa-p2",
+    "color": "black",
+    "board": 1,
+    "round": 6
+  },
+  "outsideText": "Skip to main content\nLive\nSwiss qualification complete\n\nSwiss finish #8 \u00b7 Top 8 advance. View bracket to follow the knockout stage.\n\nView bracketRefresh state\n\nQualification ranking: points \u2192 Buchholz \u2192 Buchholz Cut 1 \u2192 Sonneborn\u2013Berger \u2192 effective rating"
+}

@@ -313,6 +313,28 @@ describe("Quickstart setup and persisted entry choice", () => {
 });
 
 describe("durable server-confirmed creation", () => {
+  it.each([
+    "Private door rehearsal td-dec07-a",
+    "A".repeat(30),
+    "Guest Preview",
+    "   Private door rehearsal td-dec07-a   ",
+  ])("bounds only the derived guest display name while creating %j", async (name) => {
+    mocks.user = null;
+    mocks.loginAsGuest.mockImplementation(async (displayName: string) => {
+      const trimmed = displayName.trim();
+      if (trimmed.length < 2 || trimmed.length > 30) throw new Error("Invalid guest display name");
+      return { id: "456", isGuest: true, displayName: trimmed };
+    });
+    await fresh(); change("Tournament name", name); create(); await flush();
+    expect(mocks.loginAsGuest).toHaveBeenCalledWith(name.trim().slice(0, 30));
+    expect(mocks.authFetch).toHaveBeenCalledTimes(1);
+    expect(payload().name).toBe(name.trim());
+    expect(payload().config.name).toBe(name.trim());
+    expect(draft().data).toMatchObject({ name: name.trim(), creationStatus: "ready" });
+    expect(getTournamentConfig(payload().tournamentId)?.name).toBe(name.trim());
+    expect(screen.getByRole("img", { name: /Scan to join/ })).toBeTruthy();
+  });
+
   it("persists all identity fields before guest authentication and waits for its token before POST", async () => {
     mocks.user = null;
     let resolveGuest!: (value: unknown) => void;

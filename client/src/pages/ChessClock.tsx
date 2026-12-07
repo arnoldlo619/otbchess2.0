@@ -25,6 +25,7 @@ import { GameResultModal } from "@/components/GameResultModal";
 import { toProxiedAvatarUrl } from "@/hooks/useChessAvatar";
 import { fetchFromChessCom } from "@/hooks/useChessComProfile";
 import { useAuthContext } from "@/context/AuthContext";
+import { participantIdentityFromParams, participantPlayPath } from "@/lib/participantIdentity";
 
 // ─── Brand colors ─────────────────────────────────────────────────────────────
 const FOREST_BG = "#0d1f12";
@@ -926,12 +927,11 @@ export default function ChessClock() {
     if (tournamentId) {
       const params = new URLSearchParams(search);
       const from = params.get("from");
-      const backUsername = params.get("username") ?? "";
-      const usernameQuery = backUsername ? `?username=${encodeURIComponent(backUsername)}` : "";
+      const playerPath = participantPlayPath(tournamentId, participantIdentityFromParams(params));
       if (from === "director") navigate(`/tournament/${tournamentId}/manage`);
-      else if (from === "player") navigate(`/tournament/${tournamentId}/play${usernameQuery}`);
+      else if (from === "player") navigate(playerPath);
       else if (window.history.length > 1) window.history.back();
-      else navigate(`/tournament/${tournamentId}/play${usernameQuery}`);
+      else navigate(playerPath);
     } else {
       navigate("/");
     }

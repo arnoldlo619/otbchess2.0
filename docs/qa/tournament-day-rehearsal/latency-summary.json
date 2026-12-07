@@ -1,0 +1,31 @@
+{
+  "run": "td-dec07-i",
+  "rows": [
+    {
+      "condition": "foreground",
+      "nPerMetric": 3,
+      "resultSavedAckMedianMs": 326.11,
+      "correctBoardMedianMs": 2843.51,
+      "correctBoardMinMs": 758.69,
+      "correctBoardMaxMs": 5302.28
+    },
+    {
+      "condition": "background-resume",
+      "nPerMetric": 3,
+      "resultSavedAckMedianMs": 321.46,
+      "correctBoardMedianMs": 829.02,
+      "correctBoardMinMs": 599.05,
+      "correctBoardMaxMs": 2448.82
+    },
+    {
+      "condition": "short-offline-reconnect",
+      "nPerMetric": 3,
+      "resultSavedAckMedianMs": 319.9,
+      "correctBoardMedianMs": 914.09,
+      "correctBoardMinMs": 700.59,
+      "correctBoardMaxMs": 2275.8
+    }
+  ],
+  "p95": "Not reported; n=3 per condition",
+  "publicationIncludesAuthoritativeReadVerification": true
+}
