@@ -47,6 +47,7 @@ import { SwissStandingsPanel } from "@/components/SwissStandingsPanel";
 import { SwissPhaseSummaryModal } from "@/components/SwissPhaseSummaryModal";
 import { PreStartPlayerLookup } from "@/components/tournament/PreStartPlayerLookup";
 import { PreviousRoundCorrectionModal } from "@/components/tournament/PreviousRoundCorrectionModal";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -5686,19 +5687,25 @@ export default function Director() {
                       }}
                       headerAction={
                         // Manual, Lichess, and CSV intake remain available without competing with the inline Chess.com path.
-                        <button
-                          type="button"
-                          onClick={() => setShowAddPlayer(true)}
-                          aria-label="Open manual, Lichess, and CSV player options"
-                          className={`inline-flex min-h-11 shrink-0 items-center justify-center rounded-lg px-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4CAF50]/60 ${
-                            isDark
-                              ? "text-white/70 hover:bg-white/06 hover:text-white"
-                              : "text-[#436850] hover:bg-[#436850]/06 hover:text-[#12372A]"
-                          }`}
-                          title="Add a Lichess or manual player, or import a CSV"
-                        >
-                          Other methods
-                        </button>
+                        <Tooltip delayDuration={250}>
+                          <TooltipTrigger asChild>
+                            <button
+                              type="button"
+                              onClick={() => setShowAddPlayer(true)}
+                              aria-label="Open manual, Lichess, and CSV player options"
+                              className={`inline-flex min-h-11 shrink-0 items-center justify-center rounded-lg px-2 text-sm font-medium transition-colors duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4CAF50]/60 ${
+                                isDark
+                                  ? "text-white/70 hover:bg-white/10 hover:text-white focus-visible:bg-white/10"
+                                  : "text-[#436850] hover:bg-[#436850]/10 hover:text-[#12372A] focus-visible:bg-[#436850]/10"
+                              }`}
+                            >
+                              Other methods
+                            </button>
+                          </TooltipTrigger>
+                          <TooltipContent side="bottom" align="end" sideOffset={6} className="max-w-[min(18rem,calc(100vw-2rem))] text-sm motion-reduce:animate-none">
+                            Add a Lichess or manual player, or import a CSV.
+                          </TooltipContent>
+                        </Tooltip>
                       }
                     />
 

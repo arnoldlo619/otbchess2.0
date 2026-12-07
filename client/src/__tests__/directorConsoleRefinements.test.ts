@@ -204,6 +204,12 @@ describe("Players tab hierarchy", () => {
     expect(headerAction).toContain("focus-visible:ring-2");
     expect(headerAction).not.toContain("<UserPlus");
     expect(headerAction).not.toContain("rounded-lg border");
+    expect(headerAction).toContain("hover:bg-white/10");
+    expect(headerAction).toContain("hover:bg-[#436850]/10");
+    expect(headerAction).toContain("<TooltipTrigger asChild>");
+    expect(headerAction).toContain("<TooltipContent");
+    expect(headerAction).toContain("Add a Lichess or manual player, or import a CSV.");
+    expect(headerAction).not.toContain('title="');
     expect(topRowSource).toContain("setShowAddPlayer(true)");
     expect(topRowSource).toContain("<PreStartPlayerLookup");
     expect(topRowSource).toContain("Manual, Lichess, and CSV intake remain available");

@@ -190,11 +190,33 @@ async function assertHeader({ page, roster, header, intake }: Fixture, count: nu
     expect(intakeBox.x + intakeBox.width - actionBox.x - actionBox.width).toBeLessThan(20);
     expect(actionBox.y + actionBox.height).toBeLessThanOrEqual(inputBox.y);
     expect(await otherMethods.evaluate(el => getComputedStyle(el).borderTopWidth)).toBe("0px");
+    const tooltip = page.getByRole("tooltip", { name: "Add a Lichess or manual player, or import a CSV.", exact: true });
+    // Tailwind intentionally limits hover styling to hover-capable pointers.
+    // Touch users keep direct modal access; keyboard focus also exposes the hint.
+    if (await page.evaluate(() => matchMedia("(hover: hover)").matches)) {
+      const background = await otherMethods.evaluate(el => getComputedStyle(el).backgroundColor);
+      await otherMethods.hover();
+      await expect.poll(() => otherMethods.evaluate(el => getComputedStyle(el).backgroundColor)).not.toBe(background);
+      await expect(tooltip).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(tooltip).toHaveCount(0);
+      await page.mouse.move(0, 0);
+    }
+    await intake.getByRole("textbox", { name: "Add player", exact: true }).focus();
     await otherMethods.focus();
     await expect(otherMethods).toBeFocused();
+    await expect(tooltip).toBeVisible();
+    await expect(otherMethods).toHaveAttribute("aria-describedby", await tooltip.getAttribute("id") as string);
+    const tooltipBox = (await page.locator('[data-slot="tooltip-content"]').boundingBox())!;
+    expect(tooltipBox.x).toBeGreaterThanOrEqual(0);
+    expect(tooltipBox.x + tooltipBox.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+    await page.screenshot({ path: `${evidenceDir}/other-methods-hover-${page.viewportSize()!.width}-${await page.locator("html").evaluate(el => el.classList.contains("dark") ? "dark" : "light")}.png` });
+    await page.keyboard.press("Escape");
+    await expect(tooltip).toHaveCount(0);
     await page.keyboard.press("Enter");
     const modal = page.locator(".modal-card");
     await expect(modal).toBeVisible();
+    await expect(tooltip).toHaveCount(0);
     for (const name of ["Lichess", "Manual", "Import CSV"]) {
       await expect(modal.getByRole("button", { name, exact: true })).toBeVisible();
     }
