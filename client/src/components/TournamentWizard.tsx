@@ -3946,17 +3946,71 @@ function SpectatorShareSection({ data, isDark }: { data: WizardData; isDark: boo
 
 // ─── Step 4 / Quickstart final: Share ────────────────────────────────────────
 
-function QuickstartSetup({ data, onChange, isDark, ownedClubs, loadingClubs }: {
+const QUICKSTART_SETTINGS = [
+  { step: 1, label: "Date & venue" },
+  { step: 3, label: "Competition" },
+  { step: 4, label: "Clock" },
+  { step: 5, label: "Ratings" },
+  { step: 0, label: "Name & cover" },
+] as const;
+type QuickstartSettingsStep = typeof QUICKSTART_SETTINGS[number]["step"];
+
+function QuickstartSettingsHeader({ settingsStep, onSelect, onBack, isDark, selectedRef }: {
+  settingsStep: QuickstartSettingsStep;
+  onSelect: (step: QuickstartSettingsStep) => void;
+  onBack: () => void;
+  isDark: boolean;
+  selectedRef: React.RefObject<HTMLButtonElement | null>;
+}) {
+  return (
+    <header aria-label="Quickstart settings navigation" className="shrink-0 border-b px-5 pt-3 sm:px-12 lg:px-16 xl:px-20" style={{ background: isDark ? T.dPanel : "#FFFFFF", borderColor: isDark ? T.dBorder : T.lBorder }}>
+      <div className="mx-auto w-full max-w-3xl">
+        <button type="button" onClick={onBack} className="mb-1 flex min-h-11 items-center gap-2 rounded-lg text-sm font-semibold transition-colors hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" style={{ color: isDark ? T.dSub : T.lSub }}>
+          <ChevronLeft aria-hidden="true" className="h-4 w-4" />Back to Quick setup
+        </button>
+        <nav aria-label="Settings categories" className="overflow-x-auto" style={{ touchAction: "pan-x" }}>
+          <div className="flex min-w-full w-max gap-5 sm:gap-6">
+            {QUICKSTART_SETTINGS.map((setting) => {
+              const active = settingsStep === setting.step;
+              return (
+                <button key={setting.step} ref={active ? selectedRef : undefined} type="button" aria-pressed={active} aria-controls="quickstart-settings" onClick={() => onSelect(setting.step)} className="flex min-h-12 shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-1 text-[15px] font-semibold transition-colors duration-150 hover:bg-black/[0.03] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 dark:hover:bg-white/[0.04] motion-reduce:transition-none" style={{ color: active ? isDark ? "#A8DAB5" : T.greenDark : isDark ? T.dSub : T.lSub, borderColor: active ? isDark ? "#A8DAB5" : T.green : "transparent" }}>
+                  {active && <Check aria-hidden="true" className="h-4 w-4 shrink-0" />}{setting.label}
+                </button>
+              );
+            })}
+          </div>
+        </nav>
+      </div>
+    </header>
+  );
+}
+
+function QuickstartSetup({ data, onChange, isDark, ownedClubs, loadingClubs, editing, settingsStep, onOpenSettings, returnFocusRef }: {
   data: WizardData;
   onChange: (patch: Partial<WizardData>) => void;
   isDark: boolean;
   ownedClubs: Club[];
   loadingClubs: boolean;
+  editing: boolean;
+  settingsStep: QuickstartSettingsStep;
+  onOpenSettings: (step?: QuickstartSettingsStep) => void;
+  returnFocusRef: React.RefObject<HTMLButtonElement | null>;
 }) {
-  const [editing, setEditing] = useState(false);
-  const [settingsStep, setSettingsStep] = useState(3);
-  const openSettings = (step: number) => { setSettingsStep(step); setEditing(true); };
   const selectedColor = isDark ? "#A8DAB5" : T.green;
+  if (editing) {
+    return (
+      <section id="quickstart-settings" aria-label="Quickstart settings" className="mx-auto w-full max-w-3xl space-y-5">
+        <h2 className="text-2xl font-bold" style={{ fontFamily: "'Clash Display', sans-serif", color: isDark ? T.dText : T.lText }}>{QUICKSTART_SETTINGS.find((setting) => setting.step === settingsStep)?.label}</h2>
+        <SegmentedOnboardingStep step={settingsStep} data={data} onChange={onChange} isDark={isDark} ownedClubs={ownedClubs} loadingClubs={loadingClubs} />
+        {settingsStep === 1 && <>
+          <SegmentedOnboardingStep step={2} data={data} onChange={onChange} isDark={isDark} ownedClubs={ownedClubs} loadingClubs={loadingClubs} />
+          <Label isDark={isDark} hint="optional">Description</Label>
+          <TextArea value={data.description} onChange={(description) => onChange({ description })} placeholder="Prizes, dress code, parking info…" isDark={isDark} />
+        </>}
+        <LargeEventPlan data={data} isDark={isDark} />
+      </section>
+    );
+  }
   return (
     <div className="mx-auto w-full max-w-3xl space-y-6">
       <div>
@@ -3969,32 +4023,15 @@ function QuickstartSetup({ data, onChange, isDark, ownedClubs, loadingClubs }: {
           <p className="mt-1 text-2xl font-bold" style={{ color: isDark ? T.dText : T.lText }}>{data.timeBase}+{data.timeIncrement}</p>
           <p className="mt-1 text-sm" style={{ color: isDark ? T.dMuted : T.lMuted }}>{data.timeBase} minutes + {data.timeIncrement} seconds per move</p>
         </div>
-        <button type="button" onClick={() => openSettings(4)} className="min-h-11 rounded-xl px-3 font-semibold focus-visible:outline focus-visible:outline-2" style={{ color: selectedColor }}>Edit clock</button>
+        <button type="button" onClick={() => onOpenSettings(4)} className="min-h-11 rounded-xl px-3 font-semibold focus-visible:outline focus-visible:outline-2" style={{ color: selectedColor }}>Edit clock</button>
       </div>
-      <button type="button" onClick={() => openSettings(3)} aria-label="Edit tournament format, rounds and capacity" className="flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl border p-4 text-left text-base font-semibold focus-visible:outline focus-visible:outline-2" style={{ color: isDark ? T.dText : T.lText, borderColor: isDark ? T.dBorder : T.lBorder }}>
+      <button type="button" onClick={() => onOpenSettings(3)} aria-label="Edit tournament format, rounds and capacity" className="flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl border p-4 text-left text-base font-semibold focus-visible:outline focus-visible:outline-2" style={{ color: isDark ? T.dText : T.lText, borderColor: isDark ? T.dBorder : T.lBorder }}>
         <span>{getTournamentFormatLabel(data.format)} · {data.rounds} rounds · {data.maxPlayers} players</span>
         <ChevronRight aria-hidden="true" className="h-5 w-5 shrink-0" />
       </button>
-      <button type="button" aria-expanded={editing} aria-controls="quickstart-settings" onClick={() => setEditing((value) => !value)} className="flex min-h-11 items-center gap-2 rounded-xl px-2 text-base font-semibold focus-visible:outline focus-visible:outline-2" style={{ color: selectedColor }}>
-        <ChevronDown aria-hidden="true" className={`h-5 w-5 ${editing ? "rotate-180" : ""}`} />{editing ? "Hide settings" : "Edit settings"}
+      <button ref={returnFocusRef} type="button" aria-expanded={false} aria-controls="quickstart-settings" onClick={() => onOpenSettings()} className="flex min-h-11 items-center gap-2 rounded-xl px-2 text-base font-semibold focus-visible:outline focus-visible:outline-2" style={{ color: selectedColor }}>
+        Edit settings<ChevronRight aria-hidden="true" className="h-5 w-5" />
       </button>
-      {editing && (
-        <section id="quickstart-settings" aria-label="Quickstart settings" className="space-y-5">
-          <div className="flex flex-wrap gap-2" aria-label="Settings categories">
-            {[{ step: 1, label: "Date & venue" }, { step: 3, label: "Competition" }, { step: 4, label: "Clock" }, { step: 5, label: "Ratings" }, { step: 0, label: "Name & cover" }].map((setting) => (
-              <button key={setting.step} type="button" aria-pressed={settingsStep === setting.step} onClick={() => setSettingsStep(setting.step)} className="flex min-h-11 items-center gap-2 rounded-xl border px-3 text-sm font-semibold" style={{ color: settingsStep === setting.step ? selectedColor : isDark ? T.dSub : T.lSub, borderColor: settingsStep === setting.step ? selectedColor : isDark ? T.dBorder : T.lBorder }}>
-                {settingsStep === setting.step && <Check aria-hidden="true" className="h-4 w-4" />}{setting.label}
-              </button>
-            ))}
-          </div>
-          <SegmentedOnboardingStep step={settingsStep} data={data} onChange={onChange} isDark={isDark} ownedClubs={ownedClubs} loadingClubs={loadingClubs} />
-          {settingsStep === 1 && <>
-            <SegmentedOnboardingStep step={2} data={data} onChange={onChange} isDark={isDark} ownedClubs={ownedClubs} loadingClubs={loadingClubs} />
-            <Label isDark={isDark} hint="optional">Description</Label>
-            <TextArea value={data.description} onChange={(description) => onChange({ description })} placeholder="Prizes, dress code, parking info…" isDark={isDark} />
-          </>}
-        </section>
-      )}
       <LargeEventPlan data={data} isDark={isDark} />
     </div>
   );
@@ -4604,6 +4641,11 @@ export function TournamentWizard({ open, onClose, initialClubId, initialClubName
   const [mode, setMode] = useState<WizardMode>("select");
   const [step, setStep] = useState(0);
   const [direction, setDirection] = useState<1 | -1>(1);
+  const [quickstartEditing, setQuickstartEditing] = useState(false);
+  const [quickstartSettingsStep, setQuickstartSettingsStep] = useState<QuickstartSettingsStep>(3);
+  const quickstartSelectedRef = useRef<HTMLButtonElement>(null);
+  const quickstartReturnFocusRef = useRef<HTMLButtonElement>(null);
+  const wasQuickstartEditingRef = useRef(false);
   const [data, setData] = useState<WizardData>({
     ...DEFAULT_DATA,
     inviteCode: nanoid(8).toUpperCase(),
@@ -4622,6 +4664,18 @@ export function TournamentWizard({ open, onClose, initialClubId, initialClubName
     containerRef: wizardDialogRef,
   });
   useKeyboardScroll(scrollContainerRef, 24);
+
+  useEffect(() => {
+    if (mode !== "quickstart" || step !== 0) return;
+    if (scrollContainerRef.current) scrollContainerRef.current.scrollTop = 0;
+    if (quickstartEditing) {
+      quickstartSelectedRef.current?.focus({ preventScroll: true });
+      quickstartSelectedRef.current?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    } else if (wasQuickstartEditingRef.current) {
+      quickstartReturnFocusRef.current?.focus({ preventScroll: true });
+    }
+    wasQuickstartEditingRef.current = quickstartEditing;
+  }, [mode, step, quickstartEditing, quickstartSettingsStep]);
 
   useEffect(() => {
     if (!open) return;
@@ -4677,6 +4731,8 @@ export function TournamentWizard({ open, onClose, initialClubId, initialClubName
       setStep(restoredData.creationConfig ? (entryMode === "quickstart" ? 1 : entryMode === "brackets" ? 2 : entryMode === "schedule" ? 3 : 7) : restoredMode === "quickstart" ? 0 : draft?.step ?? 0);
       setDirection(1);
       setData(restoredData);
+      setQuickstartEditing(false);
+      setQuickstartSettingsStep(3);
       draftReadyRef.current = true;
       // Prevent background scroll on iOS/Android while wizard is open.
       // iOS Safari requires position:fixed + capturing the current scrollY to
@@ -4713,6 +4769,8 @@ export function TournamentWizard({ open, onClose, initialClubId, initialClubName
 
   // Switching modes is explicit; editing the format alone never changes entryMode.
   const handleSelectMode = (m: "quickstart" | "schedule" | "large_event" | "brackets" | "quads") => {
+    setQuickstartEditing(false);
+    setQuickstartSettingsStep(3);
     if (data.creationConfig) {
       const original = data.entryMode ?? "quickstart";
       setMode(original);
@@ -5068,7 +5126,7 @@ export function TournamentWizard({ open, onClose, initialClubId, initialClubName
       aria-label="Create tournament configuration"
       tabIndex={-1}
       className="fixed inset-0 z-[200] flex"
-      style={{ background: isDark ? T.dBg : T.lBg, animation: "wizardFadeIn 0.3s ease both", overscrollBehavior: "contain", touchAction: "pan-y" }}
+      style={{ background: isDark ? T.dBg : T.lBg, animation: "wizardFadeIn 0.3s ease both", overscrollBehavior: "contain", touchAction: mode === "quickstart" && quickstartEditing ? "auto" : "pan-y" }}
     >
       {/* ── Left hero panel (hidden on mobile) ── */}
       <div className="hidden lg:flex lg:w-[32%] xl:w-[34%] flex-shrink-0">
@@ -5084,7 +5142,7 @@ export function TournamentWizard({ open, onClose, initialClubId, initialClubName
       </div>
 
       {/* ── Right input panel ── */}
-      <div className="flex-1 flex flex-col relative overflow-hidden" style={{ background: isDark ? T.dPanel : "#FFFFFF", height: "100%", maxHeight: "100dvh", touchAction: "pan-y" }}>
+      <div className="flex-1 flex flex-col relative overflow-hidden" style={{ background: isDark ? T.dPanel : "#FFFFFF", height: "100%", maxHeight: "100dvh", touchAction: mode === "quickstart" && quickstartEditing ? "auto" : "pan-y" }}>
         {/* Progress bar */}
         <ProgressBar step={step} total={totalSteps} isDark={isDark} />
 
@@ -5146,8 +5204,12 @@ export function TournamentWizard({ open, onClose, initialClubId, initialClubName
           </button>
         </div>
 
+        {mode === "quickstart" && !isShareStep && quickstartEditing && (
+          <QuickstartSettingsHeader settingsStep={quickstartSettingsStep} onSelect={setQuickstartSettingsStep} onBack={() => setQuickstartEditing(false)} isDark={isDark} selectedRef={quickstartSelectedRef} />
+        )}
+
         {/* Step content */}
-        <div className="flex-1 overflow-y-auto" ref={scrollContainerRef} style={{ WebkitOverflowScrolling: "touch", overscrollBehavior: "contain", scrollPaddingBottom: "8rem" }}>
+        <div data-testid="tournament-wizard-content" className="flex-1 overflow-y-auto" ref={scrollContainerRef} style={{ WebkitOverflowScrolling: "touch", overscrollBehavior: "contain", scrollPaddingBottom: "8rem", touchAction: "pan-y" }}>
           <div
             className="w-full px-5 sm:px-12 lg:px-16 xl:px-20 py-6 sm:py-10 lg:py-12 pb-7"
             key={`${mode}-${step}`}
@@ -5156,14 +5218,14 @@ export function TournamentWizard({ open, onClose, initialClubId, initialClubName
             {/* The mobile top bar owns the only textual progress counter. */}
             {/* Mobile step title */}
             <h2
-              className="lg:hidden text-xl font-bold mb-4"
+              className={`${mode === "quickstart" && quickstartEditing ? "hidden" : "lg:hidden"} text-xl font-bold mb-4`}
               style={{ fontFamily: "'Clash Display', sans-serif", color: isDark ? T.dText : T.lText }}
             >
               {stepTitle}
             </h2>
 
             {/* Quickstart path */}
-            {mode === "quickstart" && !isShareStep && <QuickstartSetup data={data} onChange={patch} isDark={isDark} ownedClubs={ownedClubs} loadingClubs={loadingClubs} />}
+            {mode === "quickstart" && !isShareStep && <QuickstartSetup data={data} onChange={patch} isDark={isDark} ownedClubs={ownedClubs} loadingClubs={loadingClubs} editing={quickstartEditing} settingsStep={quickstartSettingsStep} onOpenSettings={(settingsStep) => { if (settingsStep !== undefined) setQuickstartSettingsStep(settingsStep); setQuickstartEditing(true); }} returnFocusRef={quickstartReturnFocusRef} />}
             {isSegmentedMode && !isShareStep && (
               <SegmentedOnboardingStep
                 step={step}

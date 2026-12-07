@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TournamentConfig } from "../client/src/lib/tournamentRegistry";
 
@@ -55,6 +55,32 @@ async function fresh(mode = "Quickstart") {
 }
 function reopen() { cleanup(); render(<TournamentWizard open onClose={vi.fn()} />); }
 
+const settingsCategories = ["Date & venue", "Competition", "Clock", "Ratings", "Name & cover"];
+function settingsNavigation(selected: string) {
+  const header = screen.getByLabelText("Quickstart settings navigation", { selector: "header" });
+  const regions = screen.getAllByRole("region", { name: "Quickstart settings", exact: true });
+  expect(regions).toHaveLength(1);
+  const region = regions[0];
+  const content = screen.getByTestId("tournament-wizard-content");
+  expect(content.contains(header)).toBe(false);
+  expect(content.contains(region)).toBe(true);
+  expect(header.compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
+  for (const name of settingsCategories) {
+    expect(screen.getAllByRole("button", { name, exact: true })).toHaveLength(1);
+    expect(within(header).getByRole("button", { name, exact: true }).getAttribute("aria-pressed")).toBe(String(name === selected));
+    expect(within(region).queryByRole("button", { name, exact: true })).toBeNull();
+  }
+  expect(within(header).getByRole("button", { name: "Back to Quick setup", exact: true })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Edit clock", exact: true })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Edit tournament format, rounds and capacity", exact: true })).toBeNull();
+  return region;
+}
+function backToQuickSetup() {
+  fireEvent.click(screen.getByRole("button", { name: "Back to Quick setup", exact: true }));
+  expect(screen.queryByRole("region", { name: "Quickstart settings", exact: true })).toBeNull();
+  expect(screen.queryByLabelText("Quickstart settings navigation")).toBeNull();
+}
+
 beforeEach(() => {
   vi.useFakeTimers();
   localStorage.clear(); sessionStorage.clear();
@@ -96,6 +122,105 @@ describe("Quickstart setup and persisted entry choice", () => {
     expect(mocks.authFetch).toHaveBeenCalledTimes(postCount);
   });
 
+  it.each(["light", "dark"])("keeps Quick setup simple and moves a single selected settings panel below its header in %s", async (theme) => {
+    mocks.theme = theme;
+    await fresh();
+    expect(screen.getAllByLabelText("Tournament name")).toHaveLength(1);
+    expect(screen.getByText("10+5")).toBeTruthy();
+    expect(screen.getByText("Swiss · 5 rounds · 16 players")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Edit settings", exact: true })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Edit clock", exact: true })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Quickstart settings", exact: true })).toBeNull();
+    expect(screen.queryByLabelText("Quickstart settings navigation")).toBeNull();
+    for (const name of settingsCategories) expect(screen.queryByRole("button", { name, exact: true })).toBeNull();
+    for (const label of ["Tournament Format", "Tournament date", "Tournament location", "Upload tournament cover"]) expect(screen.queryByLabelText(label)).toBeNull();
+
+    change("Tournament name", "Header settings QA");
+    fireEvent.click(screen.getByRole("button", { name: "Edit settings", exact: true }));
+    let region = settingsNavigation("Competition");
+    expect(within(region).getByRole("combobox", { name: "Tournament Format" })).toBeTruthy();
+    expect(screen.queryByLabelText("Tournament name")).toBeNull();
+    expect(screen.queryByLabelText("Tournament date")).toBeNull();
+    expect(screen.queryByText("Swiss · 5 rounds · 16 players")).toBeNull();
+    expect(screen.queryByText("10+5", { exact: true })).toBeNull();
+    change("Tournament Format", "doubleswiss"); change("Tournament Rounds", "7"); change("Maximum Players", "24");
+
+    fireEvent.click(screen.getByRole("button", { name: "Clock", exact: true }));
+    region = settingsNavigation("Clock");
+    expect(within(region).getByRole("button", { name: /10\+5\s*Rapid/ })).toBeTruthy();
+    expect(screen.queryByLabelText("Tournament Format")).toBeNull();
+    fireEvent.click(within(region).getByRole("button", { name: /Custom\s*Set manually/ }));
+    expect(within(region).getByRole("button", { name: /Custom\s*Set manually/ }).getAttribute("aria-pressed")).toBe("true");
+    change("Custom Base", "17"); change("Custom Inc", "9");
+    fireEvent.keyDown(screen.getByLabelText("Custom Base"), { key: "Enter" });
+    expect(screen.getByRole("region", { name: "Quickstart settings" })).toBe(region);
+
+    fireEvent.click(screen.getByRole("button", { name: "Ratings", exact: true }));
+    region = settingsNavigation("Ratings");
+    expect(screen.queryByLabelText("Custom Base")).toBeNull();
+    fireEvent.click(within(region).getByRole("button", { name: /Lichess\s*Lichess rating source/ }));
+    fireEvent.click(within(region).getByRole("button", { name: /blitz\s*Faster online games/ }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Date & venue", exact: true }));
+    region = settingsNavigation("Date & venue");
+    expect(within(region).queryByRole("button", { name: /Lichess\s*Lichess rating source/ })).toBeNull();
+    change("Tournament date", "2026-12-20"); change("Tournament location", "Header Chess Hall");
+    change("Prizes, dress code, parking info…", "Header editor description");
+    fireEvent.keyDown(screen.getByLabelText("Tournament location"), { key: "Enter" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Name & cover", exact: true }));
+    region = settingsNavigation("Name & cover");
+    expect(screen.getAllByRole("textbox", { name: "Tournament name", exact: true })).toHaveLength(1);
+    expect((within(region).getByRole("textbox", { name: "Tournament name" }) as HTMLInputElement).value).toBe("Header settings QA");
+    expect(within(region).getByLabelText("Upload tournament cover")).toBeTruthy();
+    expect(screen.queryByLabelText("Tournament date")).toBeNull();
+    expect(screen.queryByLabelText("Tournament location")).toBeNull();
+    change("Tournament name", "Renamed header settings QA");
+    fireEvent.keyDown(screen.getByLabelText("Tournament name"), { key: "Enter" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Competition", exact: true }));
+    settingsNavigation("Competition");
+    expect((screen.getByLabelText("Tournament Format") as HTMLSelectElement).value).toBe("doubleswiss");
+    expect((screen.getByLabelText("Tournament Rounds") as HTMLSelectElement).value).toBe("7");
+    expect((screen.getByLabelText("Maximum Players") as HTMLSelectElement).value).toBe("24");
+    fireEvent.click(screen.getByRole("button", { name: "Clock", exact: true }));
+    settingsNavigation("Clock");
+    expect((screen.getByLabelText("Custom Base") as HTMLInputElement).value).toBe("17");
+    expect((screen.getByLabelText("Custom Inc") as HTMLInputElement).value).toBe("9");
+    backToQuickSetup();
+    expect((screen.getByLabelText("Tournament name") as HTMLInputElement).value).toBe("Renamed header settings QA");
+    expect(screen.getByText("17+9")).toBeTruthy();
+    expect(screen.getByText("Double Swiss · 7 rounds · 24 players")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Edit settings", exact: true }));
+    settingsNavigation("Clock");
+    backToQuickSetup();
+    expect(draft().data).toMatchObject({ name: "Renamed header settings QA", format: "doubleswiss", rounds: 7, maxPlayers: 24, timeBase: 17, timeIncrement: 9, ratingSystem: "lichess", ratingType: "blitz", date: "2026-12-20", venue: "Header Chess Hall", description: "Header editor description" });
+    expect(mocks.authFetch).not.toHaveBeenCalled();
+    expect(mocks.loginAsGuest).not.toHaveBeenCalled();
+    expect(screen.queryByRole("img", { name: /Scan to join/ })).toBeNull();
+  });
+
+  it("opens Clock or Competition from their summaries and closes the editor on mode selection", async () => {
+    await fresh(); change("Tournament name", "Mode reset QA");
+    fireEvent.click(screen.getByRole("button", { name: "Edit clock", exact: true }));
+    settingsNavigation("Clock");
+    fireEvent.click(screen.getByRole("button", { name: /15\+10\s*Rapid/ }));
+    backToQuickSetup();
+    expect(screen.getByText("15+10")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Edit tournament format, rounds and capacity" }));
+    settingsNavigation("Competition");
+    change("Tournament Rounds", "7");
+    fireEvent.click(screen.getByRole("button", { name: "Back to mode selection" }));
+    await select();
+    expect(screen.queryByRole("region", { name: "Quickstart settings" })).toBeNull();
+    expect(screen.queryByLabelText("Quickstart settings navigation")).toBeNull();
+    expect(screen.getByRole("button", { name: "Edit settings", exact: true })).toBeTruthy();
+    expect((screen.getByLabelText("Tournament name") as HTMLInputElement).value).toBe("Mode reset QA");
+    expect(screen.getByText("Swiss · 7 rounds · 16 players")).toBeTruthy();
+    expect(screen.getByText("15+10")).toBeTruthy();
+    expect(mocks.authFetch).not.toHaveBeenCalled();
+  });
+
   it("edits existing clock, competition, location, club, description and rating controls without changing entry mode", async () => {
     await fresh(); change("Tournament name", "Custom Quickstart QA");
     fireEvent.click(screen.getByRole("button", { name: "Edit tournament format, rounds and capacity" }));
@@ -103,7 +228,8 @@ describe("Quickstart setup and persisted entry choice", () => {
     fireEvent.click(screen.getByRole("button", { name: "Clock", exact: true }));
     fireEvent.click(screen.getByRole("button", { name: /Custom\s*Set manually/ }));
     change("Custom Base", "17"); change("Custom Inc", "9");
-    expect(screen.getByText("17+9")).toBeTruthy();
+    expect((screen.getByLabelText("Custom Base") as HTMLInputElement).value).toBe("17");
+    expect((screen.getByLabelText("Custom Inc") as HTMLInputElement).value).toBe("9");
     fireEvent.click(screen.getByRole("button", { name: "Ratings", exact: true }));
     fireEvent.click(screen.getByRole("button", { name: /Lichess\s*Lichess rating source/ }));
     fireEvent.click(screen.getByRole("button", { name: /blitz\s*Faster online games/ }));

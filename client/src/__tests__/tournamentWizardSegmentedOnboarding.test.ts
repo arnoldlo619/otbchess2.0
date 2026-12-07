@@ -46,9 +46,15 @@ describe("Tournament Wizard segmented onboarding", () => {
     expect(quickstartSource).toContain("{data.timeBase}+{data.timeIncrement}");
     expect(quickstartSource).toContain("{getTournamentFormatLabel(data.format)} · {data.rounds} rounds · {data.maxPlayers} players");
     expect(quickstartSource).toContain('aria-label="Edit tournament format, rounds and capacity"');
-    expect(quickstartSource).toContain('"Hide settings" : "Edit settings"');
-    expect(quickstartSource).toContain("{editing && (");
+    expect(quickstartSource).toContain("Edit settings<ChevronRight");
+    expect(quickstartSource).toContain("if (editing) {");
     expect(quickstartSource).toContain("<SegmentedOnboardingStep step={settingsStep}");
+    const header = wizardSource.slice(wizardSource.indexOf("function QuickstartSettingsHeader"), wizardSource.indexOf("function QuickstartSetup"));
+    expect(header).toContain('aria-label="Quickstart settings navigation"');
+    expect(header).toContain('aria-label="Settings categories"');
+    expect(header).toContain("Back to Quick setup");
+    expect(quickstartSource).not.toContain('aria-label="Settings categories"');
+    expect(wizardSource.indexOf("<QuickstartSettingsHeader settingsStep=")).toBeLessThan(wizardSource.indexOf('data-testid="tournament-wizard-content"'));
     expect(quickstartSource).not.toContain("Continue");
     expect(wizardSource).not.toContain('mode === "quickstart" && step === 0 && <QuickstartForm');
   });
