@@ -177,6 +177,40 @@ async function assertHeader({ page, roster, header, intake }: Fixture, count: nu
     expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   }
   await expect(roster.getByRole("heading", { name: "Add player", exact: true })).toHaveCount(0);
+  const edit = header.getByRole("button", { name: "Edit players", exact: true });
+  await expect(intake.getByRole("button", { name: /^(Edit players|Finish editing players)$/ })).toHaveCount(0);
+  if (registration && count > 0) {
+    await expect(edit).toBeVisible();
+    await expect(edit).toHaveText("");
+    await expect(edit).toHaveAttribute("aria-pressed", "false");
+    const editBox = (await edit.boundingBox())!;
+    const downloadBox = (await header.getByRole("button", { name: "Download player roster as CSV", exact: true }).boundingBox())!;
+    expect(editBox.width).toBe(44);
+    expect(editBox.height).toBe(44);
+    expect(editBox.x).toBeGreaterThanOrEqual(downloadBox.x + downloadBox.width);
+    expect(Math.abs(editBox.y + editBox.height / 2 - downloadBox.y - downloadBox.height / 2)).toBeLessThan(2);
+    await edit.focus();
+    await expect(page.getByRole("tooltip", { name: "Edit players", exact: true })).toBeVisible();
+    await page.keyboard.press("Enter");
+    const finish = header.getByRole("button", { name: "Finish editing players", exact: true });
+    await expect(finish).toHaveAttribute("aria-pressed", "true");
+    const remove = roster.getByRole("button", { name: "Remove Ada Lane from the roster", exact: true }).filter({ visible: true });
+    await expect(remove).toBeVisible();
+    await remove.click();
+    // Existing desktop/mobile copies share removal state and render portals.
+    // Exercise the topmost visible confirmation; do not claim dialog a11y here.
+    const dialogs = page.locator('[data-slot="alert-dialog-content"]');
+    const dialog = dialogs.last();
+    await expect(dialog.locator('[data-slot="alert-dialog-title"]')).toHaveText("Remove Ada Lane?");
+    await dialog.locator("button").filter({ hasText: /^Keep player$/ }).click();
+    await expect(dialogs).toHaveCount(0);
+    await finish.click();
+    await expect(edit).toHaveAttribute("aria-pressed", "false");
+    await expect(roster.getByRole("button", { name: /^Remove .* from the roster$/ }).filter({ visible: true })).toHaveCount(0);
+    await expect(header.getByText(`${count}/${count}`, { exact: true })).toBeVisible();
+  } else {
+    await expect(edit).toHaveCount(0);
+  }
   if (registration) {
     await expect(intake).toBeVisible();
     await expect(intake.getByRole("form", { name: "Add a player from Chess.com", exact: true })).toBeVisible();
@@ -267,6 +301,7 @@ const registrationCases: Scenario[] = [
   { name: "desktop-light-registration-populated", width: 1440, theme: "light" },
   { name: "desktop-dark-registration-empty", width: 1440, theme: "dark", empty: true },
   { name: "mobile390-registration-populated", width: 390, theme: "light" },
+  { name: "mobile390-dark-registration-populated", width: 390, theme: "dark" },
 ];
 for (const [width, theme] of [[1440, "light"], [390, "dark"]] as const) {
   test(`Explicit roster confirmation: ${width}px ${theme}`, async ({ browser }) => {

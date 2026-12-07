@@ -224,10 +224,17 @@ describe("Players tab hierarchy", () => {
   it("provides a guarded pre-start roster edit mode with explicit removal confirmation", () => {
     const topRowStart = playersTab.indexOf("Top row: player lookup and registration actions");
     const topRowSource = playersTab.slice(topRowStart, playersTab.indexOf("</section>", topRowStart));
+    const headerStart = playersTab.indexOf("<header data-director-player-roster-header");
+    const header = playersTab.slice(headerStart, playersTab.indexOf("</header>", headerStart));
 
-    expect(topRowSource).toContain("Edit Players");
-    expect(topRowSource).toContain("setIsEditingRoster((editing) => !editing)");
-    expect(topRowSource).toContain("aria-pressed={isEditingRoster}");
+    expect(topRowSource).not.toContain("setIsEditingRoster");
+    expect(header).toContain("setIsEditingRoster((editing) => !editing)");
+    expect(header).toContain("aria-pressed={isEditingRoster}");
+    expect(header).toContain('aria-label={isEditingRoster ? "Finish editing players" : "Edit players"}');
+    expect(header).toContain("inline-flex h-11 w-11 shrink-0");
+    expect(header).toContain('<Pencil className="h-4 w-4" aria-hidden="true" />');
+    expect(header).not.toContain('"Edit Players"');
+    expect(header.indexOf("Download player roster as CSV")).toBeLessThan(header.indexOf("setIsEditingRoster"));
     expect(playersTab).toContain("isRegistration && isEditingRoster");
     expect(playersTab).toContain("<RegistrationRemoveControl");
     expect(directorSource).toContain("Remove {playerName}?");

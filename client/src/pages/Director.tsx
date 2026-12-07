@@ -5709,34 +5709,6 @@ export default function Director() {
                       }
                     />
 
-                  {/* Roster actions */}
-                    {isRegistration && state.players.length > 0 && (
-                    <div className="flex justify-end">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setPendingRemoveId(null);
-                          setIsEditingRoster((editing) => !editing);
-                        }}
-                        aria-pressed={isEditingRoster}
-                        aria-label={isEditingRoster ? "Finish editing players" : "Edit players"}
-                        className={`flex min-h-11 items-center gap-1 rounded-lg border px-2.5 py-2 text-sm font-semibold transition-all active:scale-95 ${
-                          isEditingRoster
-                            ? isDark
-                              ? "border-amber-500/35 bg-amber-500/15 text-amber-300 hover:bg-amber-500/25"
-                              : "border-amber-300 bg-amber-50 text-amber-700 hover:bg-amber-100"
-                            : isDark
-                            ? "border-white/12 bg-white/04 text-white/70 hover:bg-white/08 hover:text-white"
-                            : "border-[#ADBC9F] bg-white text-[#436850] hover:bg-[#FBFADA] hover:text-[#12372A]"
-                        }`}
-                        title={isEditingRoster ? "Finish roster editing" : "Remove players before the tournament starts"}
-                      >
-                        <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span className="hidden min-[480px]:inline">{isEditingRoster ? "Done" : "Edit Players"}</span>
-                        <span className="min-[480px]:hidden">{isEditingRoster ? "Done" : "Edit"}</span>
-                      </button>
-                    </div>
-                    )}
                 </div>
               </section>
               )}
@@ -5840,6 +5812,38 @@ export default function Director() {
                       >
                         <Download aria-hidden="true" className="h-4 w-4" />
                       </button>
+                      {isRegistration && (
+                        <Tooltip delayDuration={250}>
+                          <TooltipTrigger asChild>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setPendingRemoveId(null);
+                                setIsEditingRoster((editing) => !editing);
+                              }}
+                              aria-pressed={isEditingRoster}
+                              aria-label={isEditingRoster ? "Finish editing players" : "Edit players"}
+                              style={{ touchAction: "manipulation" }}
+                              className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border p-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4CAF50]/60 motion-reduce:transition-none ${
+                                isEditingRoster
+                                  ? isDark
+                                    ? "border-amber-500/35 bg-amber-500/15 text-amber-300 hover:bg-amber-500/25"
+                                    : "border-amber-300 bg-amber-50 text-amber-700 hover:bg-amber-100"
+                                  : isDark
+                                    ? "border-white/10 text-white/50 hover:bg-white/06 hover:text-white/70"
+                                    : "border-[#ADBC9F] text-[#436850] hover:bg-[#436850]/06 hover:text-[#12372A]"
+                              }`}
+                            >
+                              {isEditingRoster
+                                ? <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                                : <Pencil className="h-4 w-4" aria-hidden="true" />}
+                            </button>
+                          </TooltipTrigger>
+                          <TooltipContent side="top" align="end" sideOffset={6} className="text-sm motion-reduce:animate-none">
+                            {isEditingRoster ? "Finish editing players" : "Edit players"}
+                          </TooltipContent>
+                        </Tooltip>
+                      )}
                     </div>
                   )}
                 </div>
