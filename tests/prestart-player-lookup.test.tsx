@@ -38,6 +38,20 @@ describe("PreStartPlayerLookup", () => {
     expect(screen.getByRole("form", { name: "Add a player from Chess.com" }).contains(heading)).toBe(true);
   });
 
+  it("places a non-submitting alternate action alongside the heading", async () => {
+    const user = userEvent.setup();
+    const onOpen = vi.fn();
+    render(<PreStartPlayerLookup isDark={false} existingUsernames={[]} onAdd={vi.fn()}
+      headerAction={<button type="button" onClick={onOpen}>Other methods</button>} />);
+    const heading = screen.getByRole("heading", { name: "Add player", level: 2 });
+    const action = screen.getByRole("button", { name: "Other methods" });
+    expect(heading.parentElement?.contains(action)).toBe(true);
+    await user.type(screen.getByRole("textbox", { name: "Add player" }), "hikaru");
+    await user.click(action);
+    expect(onOpen).toHaveBeenCalledOnce();
+    expect(lookupChessComMock).not.toHaveBeenCalled();
+  });
+
   it("looks up a Chess.com user and adds the rating-aware roster record after confirmation", async () => {
     const user = userEvent.setup();
     const onAdd = vi.fn();

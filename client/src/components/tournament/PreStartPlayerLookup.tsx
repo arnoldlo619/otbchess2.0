@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useRef, useState, type ReactNode } from "react";
 import { AlertCircle, CheckCircle2, Loader2, Search, UserPlus } from "lucide-react";
 import type { Player } from "@/lib/tournamentData";
 import { toProxiedAvatarUrl } from "@/hooks/useChessAvatar";
@@ -13,6 +13,7 @@ interface PreStartPlayerLookupProps {
   existingUsernames: string[];
   ratingType?: "rapid" | "blitz";
   onAdd: (player: Player) => void;
+  headerAction?: ReactNode;
 }
 
 type LookupStatus = "idle" | "loading" | "found" | "error";
@@ -26,6 +27,7 @@ export function PreStartPlayerLookup({
   existingUsernames,
   ratingType = "rapid",
   onAdd,
+  headerAction,
 }: PreStartPlayerLookupProps) {
   const [username, setUsername] = useState("");
   const [status, setStatus] = useState<LookupStatus>("idle");
@@ -84,18 +86,21 @@ export function PreStartPlayerLookup({
     <form
       data-director-prestart-player-lookup
       onSubmit={handleSubmit}
-      className="flex-1 min-w-0 w-full sm:max-w-xl"
+      className="min-w-0 w-full"
       aria-label="Add a player from Chess.com"
     >
-      <h2
-        className={`mb-3 text-lg font-semibold sm:text-xl ${
-          isDark ? "text-white/90" : "text-[#12372A]"
-        }`}
-        style={{ fontFamily: "'Clash Display', sans-serif" }}
-      >
-        <label htmlFor="prestart-player-username">Add player</label>
-      </h2>
-      <div className="flex items-stretch gap-2">
+      <div className="mb-3 flex min-h-11 items-center justify-between gap-3">
+        <h2
+          className={`text-lg font-semibold sm:text-xl ${
+            isDark ? "text-white/90" : "text-[#12372A]"
+          }`}
+          style={{ fontFamily: "'Clash Display', sans-serif" }}
+        >
+          <label htmlFor="prestart-player-username">Add player</label>
+        </h2>
+        {headerAction}
+      </div>
+      <div className="flex max-w-xl items-stretch gap-2">
         <div className="relative min-w-0 flex-1">
           <Search
             aria-hidden="true"

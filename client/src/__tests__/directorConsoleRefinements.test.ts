@@ -196,7 +196,14 @@ describe("Players tab hierarchy", () => {
     const topRowStart = playersTab.indexOf("Top row: player lookup and registration actions");
     const topRowSource = playersTab.slice(topRowStart, playersTab.indexOf("</section>", topRowStart));
 
-    expect(topRowSource).toContain("self-end sm:ml-auto");
+    expect(topRowSource).toContain("headerAction={");
+    const headerAction = topRowSource.slice(topRowSource.indexOf("headerAction={"), topRowSource.indexOf("/>"));
+    expect(headerAction).toContain('type="button"');
+    expect(headerAction).toContain("Other methods");
+    expect(headerAction).toContain("min-h-11");
+    expect(headerAction).toContain("focus-visible:ring-2");
+    expect(headerAction).not.toContain("<UserPlus");
+    expect(headerAction).not.toContain("rounded-lg border");
     expect(topRowSource).toContain("setShowAddPlayer(true)");
     expect(topRowSource).toContain("<PreStartPlayerLookup");
     expect(topRowSource).toContain("Manual, Lichess, and CSV intake remain available");

@@ -179,6 +179,27 @@ async function assertHeader({ page, roster, header, intake }: Fixture, count: nu
     await expect(intake.locator("section[data-director-player-roster]")).toHaveCount(0);
     await expect(roster.locator("section[data-director-player-intake]")).toHaveCount(0);
     const intakeBox = (await intake.boundingBox())!;
+    const otherMethods = intake.getByRole("button", { name: "Open manual, Lichess, and CSV player options", exact: true });
+    await expect(otherMethods).toHaveText("Other methods");
+    const actionBox = (await otherMethods.boundingBox())!;
+    const headingBox = (await addHeading.boundingBox())!;
+    const inputBox = (await intake.getByRole("textbox", { name: "Add player", exact: true }).boundingBox())!;
+    expect(actionBox.height).toBeGreaterThanOrEqual(44);
+    expect(Math.abs(actionBox.y + actionBox.height / 2 - headingBox.y - headingBox.height / 2)).toBeLessThan(2);
+    expect(actionBox.x).toBeGreaterThan(headingBox.x + headingBox.width);
+    expect(intakeBox.x + intakeBox.width - actionBox.x - actionBox.width).toBeLessThan(20);
+    expect(actionBox.y + actionBox.height).toBeLessThanOrEqual(inputBox.y);
+    expect(await otherMethods.evaluate(el => getComputedStyle(el).borderTopWidth)).toBe("0px");
+    await otherMethods.focus();
+    await expect(otherMethods).toBeFocused();
+    await page.keyboard.press("Enter");
+    const modal = page.locator(".modal-card");
+    await expect(modal).toBeVisible();
+    for (const name of ["Lichess", "Manual", "Import CSV"]) {
+      await expect(modal.getByRole("button", { name, exact: true })).toBeVisible();
+    }
+    await page.keyboard.press("Escape");
+    await expect(modal).toHaveCount(0);
     expect(intakeBox.y + intakeBox.height).toBeLessThanOrEqual((await roster.boundingBox())!.y + 1);
   } else {
     await expect(intake).toHaveCount(0);

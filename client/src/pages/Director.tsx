@@ -5675,7 +5675,7 @@ export default function Director() {
                 isDark ? "bg-[oklch(0.22_0.06_145)] border-white/08" : "bg-white border-[#ADBC9F]/70"
               }`}>
                 {/* Top row: player lookup and registration actions */}
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+                <div className="space-y-3">
                     <PreStartPlayerLookup
                       isDark={isDark}
                       existingUsernames={existingUsernames}
@@ -5684,28 +5684,27 @@ export default function Director() {
                         addPlayer(player);
                         toast.success(`${player.name} added to the tournament`);
                       }}
+                      headerAction={
+                        // Manual, Lichess, and CSV intake remain available without competing with the inline Chess.com path.
+                        <button
+                          type="button"
+                          onClick={() => setShowAddPlayer(true)}
+                          aria-label="Open manual, Lichess, and CSV player options"
+                          className={`inline-flex min-h-11 shrink-0 items-center justify-center rounded-lg px-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4CAF50]/60 ${
+                            isDark
+                              ? "text-white/70 hover:bg-white/06 hover:text-white"
+                              : "text-[#436850] hover:bg-[#436850]/06 hover:text-[#12372A]"
+                          }`}
+                          title="Add a Lichess or manual player, or import a CSV"
+                        >
+                          Other methods
+                        </button>
+                      }
                     />
 
                   {/* Roster actions */}
-                  <div className="flex flex-wrap items-center gap-1.5 flex-shrink-0 self-end sm:ml-auto">
-                    {/* Manual, Lichess, and CSV intake remain available without competing with the inline Chess.com path. */}
-                    {isRegistration && (
-                      <button
-                        onClick={() => setShowAddPlayer(true)}
-                        aria-label="Open manual, Lichess, and CSV player options"
-                        className={`flex min-h-11 items-center gap-1 rounded-lg border px-2.5 py-2 text-sm font-semibold transition-all active:scale-95 ${
-                          isDark
-                            ? "border-white/12 bg-white/04 text-white/70 hover:bg-white/08 hover:text-white"
-                            : "border-[#ADBC9F] bg-white text-[#436850] hover:bg-[#FBFADA] hover:text-[#12372A]"
-                        }`}
-                        title="Add a Lichess or manual player, or import a CSV"
-                      >
-                        <UserPlus className="w-3.5 h-3.5" />
-                        <span className="hidden min-[560px]:inline">Other methods</span>
-                        <span className="min-[560px]:hidden">More</span>
-                      </button>
-                    )}
                     {isRegistration && state.players.length > 0 && (
+                    <div className="flex justify-end">
                       <button
                         type="button"
                         onClick={() => {
@@ -5729,8 +5728,8 @@ export default function Director() {
                         <span className="hidden min-[480px]:inline">{isEditingRoster ? "Done" : "Edit Players"}</span>
                         <span className="min-[480px]:hidden">{isEditingRoster ? "Done" : "Edit"}</span>
                       </button>
+                    </div>
                     )}
-                  </div>
                 </div>
               </section>
               )}
