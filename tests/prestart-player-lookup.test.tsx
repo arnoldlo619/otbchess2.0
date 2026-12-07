@@ -75,11 +75,49 @@ describe("PreStartPlayerLookup", () => {
     expect(screen.getByText("R 2811")).toBeTruthy();
     expect(screen.getByText("B 3168")).toBeTruthy();
     expect(lookupChessComMock).toHaveBeenCalledWith("hikaru");
+    expect(onAdd).not.toHaveBeenCalled();
+    const confirm = screen.getByRole("button", { name: "Add to roster" });
+    expect(confirm.closest("[data-director-prestart-player-match]")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Look up" })).toBeTruthy();
 
-    await user.click(screen.getByRole("button", { name: "Add player" }));
+    await user.click(confirm);
     expect(createPlayerMock).toHaveBeenCalledWith(lookupResult, "blitz");
     expect(onAdd).toHaveBeenCalledWith(player);
+    expect(onAdd).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("button", { name: "Add to roster" })).toBeNull();
     expect((screen.getByRole("textbox", { name: "Add player" }) as HTMLInputElement).value).toBe("");
+  });
+
+  it("keeps Look up separate from confirmation and supports Enter to confirm", async () => {
+    const user = userEvent.setup();
+    const onAdd = vi.fn();
+    lookupChessComMock.mockResolvedValue(lookupResult);
+    render(<PreStartPlayerLookup isDark={false} existingUsernames={[]} onAdd={onAdd} />);
+    const input = screen.getByRole("textbox", { name: "Add player" });
+    await user.type(input, "hikaru{Enter}");
+    expect(await screen.findByRole("button", { name: "Add to roster" })).toBeTruthy();
+    expect(onAdd).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Look up" }));
+    expect(await screen.findByRole("button", { name: "Add to roster" })).toBeTruthy();
+    expect(onAdd).not.toHaveBeenCalled();
+    expect(lookupChessComMock).toHaveBeenCalledTimes(2);
+    await user.click(input);
+    await user.keyboard("{Enter}");
+    expect(onAdd).toHaveBeenCalledOnce();
+  });
+
+  it("removes the confirmation when the username changes", async () => {
+    const user = userEvent.setup();
+    const onAdd = vi.fn();
+    lookupChessComMock.mockResolvedValue(lookupResult);
+    render(<PreStartPlayerLookup isDark={false} existingUsernames={[]} onAdd={onAdd} />);
+    const input = screen.getByRole("textbox", { name: "Add player" });
+    await user.type(input, "hikaru");
+    await user.click(screen.getByRole("button", { name: "Look up" }));
+    expect(await screen.findByRole("button", { name: "Add to roster" })).toBeTruthy();
+    await user.type(input, "x");
+    expect(screen.queryByRole("button", { name: "Add to roster" })).toBeNull();
+    expect(onAdd).not.toHaveBeenCalled();
   });
 
   it("stops duplicate registration before it calls the profile service", async () => {
@@ -110,6 +148,6 @@ describe("PreStartPlayerLookup", () => {
     await user.click(screen.getByRole("button", { name: "Look up" }));
 
     expect((await screen.findByRole("alert")).textContent).toContain("Player not found on chess.com");
-    expect(screen.queryByRole("button", { name: "Add player" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add to roster" })).toBeNull();
   });
 });

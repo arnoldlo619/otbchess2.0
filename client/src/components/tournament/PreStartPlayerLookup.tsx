@@ -134,15 +134,14 @@ export function PreStartPlayerLookup({
           />
         </div>
         <button
-          type="submit"
+          type="button"
+          onClick={() => void handleLookup()}
           disabled={!username.trim() || status === "loading"}
           className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-semibold transition-all active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
           style={{ minHeight: "44px", background: "#436850", color: "#FFFFFF", touchAction: "manipulation" }}
         >
           {status === "loading" ? (
             <><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Looking up</>
-          ) : status === "found" ? (
-            <><UserPlus className="h-4 w-4" aria-hidden="true" /> Add player</>
           ) : (
             "Look up"
           )}
@@ -162,11 +161,12 @@ export function PreStartPlayerLookup({
       {status === "found" && result && (
         <div
           data-director-prestart-player-match
-          className={`mt-2 flex min-h-11 items-center gap-2.5 rounded-lg border px-2.5 py-2 ${
+          className={`mt-2 flex flex-col gap-3 rounded-lg border p-3 sm:flex-row sm:items-center ${
             isDark ? "border-[#4CAF50]/35 bg-[#4CAF50]/10" : "border-[#436850]/25 bg-[#436850]/08"
           }`}
           aria-live="polite"
         >
+          <div className="flex min-w-0 flex-1 items-center gap-2.5">
           {result.avatar ? (
             <img
               src={toProxiedAvatarUrl(result.avatar) ?? undefined}
@@ -191,6 +191,15 @@ export function PreStartPlayerLookup({
             {result.blitz ? <span className={ratingType === "blitz" ? "text-[#6FCF7F]" : isDark ? "text-white/45" : "text-[#436850]"}>B {result.blitz}</span> : null}
           </div>
           <CheckCircle2 className="h-4 w-4 shrink-0 text-[#4CAF50]" aria-label="Player found" />
+          </div>
+          <button
+            type="submit"
+            className="inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-2 rounded-lg bg-[#436850] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#34523F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4CAF50] focus-visible:ring-offset-2 motion-reduce:transition-none sm:w-auto"
+            style={{ touchAction: "manipulation" }}
+          >
+            <UserPlus className="h-4 w-4" aria-hidden="true" />
+            Add to roster
+          </button>
         </div>
       )}
     </form>

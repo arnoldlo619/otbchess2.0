@@ -27,8 +27,8 @@ const players: Player[] = [
 const nameOrder = ["Ada Lane", "Ben Cruz", "Mira Shah", "Zoe Reed"];
 const eloOrder = ["Zoe Reed", "Ben Cruz", "Mira Shah", "Ada Lane"];
 const playerNames = /^(Ada Lane|Ben Cruz|Mira Shah|Zoe Reed)$/;
-type Scenario = { name: string; width: number; theme: "light" | "dark"; empty?: boolean; active?: boolean };
-type Fixture = { page: Page; roster: Locator; header: Locator; intake: Locator };
+type Scenario = { name: string; width: number; theme: "light" | "dark"; empty?: boolean; active?: boolean; confirmAdd?: boolean };
+type Fixture = { page: Page; roster: Locator; header: Locator; intake: Locator; savedState: () => DirectorState };
 type Capture = { method: string; pathname: string };
 
 function fixtureState(scenario: Scenario): DirectorState {
@@ -56,7 +56,7 @@ async function withFixture(browser: Browser, scenario: Scenario, run: (fixture: 
   const errors: { message: string; stack?: string }[] = [];
   const captures: Capture[] = [];
   const unexpectedWrites: Capture[] = [];
-  const state = fixtureState(scenario);
+  let state = fixtureState(scenario);
   let revision = 1;
   page.on("pageerror", error => errors.push({ message: error.message, stack: error.stack }));
   await context.route("**/api/**", async route => {
@@ -67,13 +67,23 @@ async function withFixture(browser: Browser, scenario: Scenario, run: (fixture: 
     const json = (payload: unknown, status = 200) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(payload) });
     if (pathname === "/api/auth/me") return json({ error: "private_anonymous_fixture" }, 401);
     if (["/api/client-errors", "/api/operational-metrics", "/api/send"].includes(pathname)) return json({ ok: true, fixtureCapturedOnly: true });
+    if (scenario.confirmAdd && method === "GET" && pathname === "/api/chess/player/qa-confirm") {
+      return json({ username: "qa-confirm", name: "Casey Confirm", country: "https://api.chess.com/pub/country/us",
+        stats: { chess_rapid: { last: { rating: 1720 } }, chess_blitz: { last: { rating: 1680 } } } });
+    }
     if (pathname === `/api/tournament/${config.id}/state`) {
       if (method === "GET") return json({ state, revision, updatedAt: config.createdAt });
       if (method === "PUT") {
-        // The app autosaves even without edits. Record any attempted mutation;
-        // never silently accept a roster/event change as part of this UI audit.
+        // Autosaves are memory-only. Permit exactly the synthetic confirmation
+        // addition in its opt-in cases; all other event mutations still fail.
         const body = request.postDataJSON() as { state: DirectorState };
-        if (JSON.stringify(body.state) !== JSON.stringify(state)) unexpectedWrites.push({ method, pathname });
+        if (JSON.stringify(body.state) !== JSON.stringify(state)) {
+          const added = body.state.players.at(-1);
+          const expected = { ...state, players: [...state.players, added] };
+          if (scenario.confirmAdd && state.players.length === 0 && added?.username === "qa-confirm"
+            && added.elo === 1720 && JSON.stringify(body.state) === JSON.stringify(expected)) state = body.state;
+          else unexpectedWrites.push({ method, pathname });
+        }
         return json({ ok: true, state, revision: ++revision, fixtureCapturedOnly: true });
       }
     }
@@ -117,7 +127,7 @@ async function withFixture(browser: Browser, scenario: Scenario, run: (fixture: 
     const roster = page.locator("section[data-director-player-roster]");
     const header = roster.locator("header[data-director-player-roster-header]");
     const intake = page.locator("section[data-director-player-intake]");
-    await run({ page, roster, header, intake });
+    await run({ page, roster, header, intake, savedState: () => state });
     await assertNoOverflow(page);
     // Exclude only the known local HMR error, with its exact message and stack.
     expect(errors.filter(error => !(error.message === "WebSocket closed without opened." && error.stack?.includes("/@vite/client:")))).toEqual([]);
@@ -258,6 +268,40 @@ const registrationCases: Scenario[] = [
   { name: "desktop-dark-registration-empty", width: 1440, theme: "dark", empty: true },
   { name: "mobile390-registration-populated", width: 390, theme: "light" },
 ];
+for (const [width, theme] of [[1440, "light"], [390, "dark"]] as const) {
+  test(`Explicit roster confirmation: ${width}px ${theme}`, async ({ browser }) => {
+    const scenario: Scenario = { name: `confirm-add-${width}-${theme}`, width, theme, empty: true, confirmAdd: true };
+    await withFixture(browser, scenario, async ({ page, roster, header, intake, savedState }) => {
+      const input = intake.getByRole("textbox", { name: "Add player", exact: true });
+      await input.fill("qa-confirm");
+      await intake.getByRole("button", { name: "Look up", exact: true }).click();
+      const match = intake.locator("[data-director-prestart-player-match]");
+      await expect(match.getByText("Casey Confirm", { exact: true })).toBeVisible();
+      const confirm = match.getByRole("button", { name: "Add to roster", exact: true });
+      await expect(confirm).toBeVisible();
+      await expect(header.getByText("0/0", { exact: true })).toBeVisible();
+      expect(savedState().players).toHaveLength(0);
+      const box = (await confirm.boundingBox())!;
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      await assertNoOverflow(page);
+      await page.screenshot({ path: `${evidenceDir}/confirm-add-${width}-${theme}-before.png`, fullPage: true });
+      if (width === 390) await confirm.tap();
+      else { await confirm.focus(); await page.keyboard.press("Enter"); }
+      await expect(roster.getByText("Casey Confirm", { exact: true }).filter({ visible: true })).toHaveCount(1);
+      await expect(header.getByText("1/1", { exact: true })).toBeVisible();
+      await expect(match).toHaveCount(0);
+      await expect(input).toHaveValue("");
+      await expect(input).toBeFocused();
+      await expect.poll(() => savedState().players.length).toBe(1);
+      expect(savedState().players[0]).toMatchObject({ name: "Casey Confirm", username: "qa-confirm", elo: 1720, platform: "chesscom" });
+      await input.fill("qa-confirm");
+      await intake.getByRole("button", { name: "Look up", exact: true }).click();
+      await expect(intake.getByRole("alert")).toHaveText("This player is already registered.");
+      await expect(intake.getByRole("button", { name: "Add to roster", exact: true })).toHaveCount(0);
+      await expect(header.getByText("1/1", { exact: true })).toBeVisible();
+    });
+  });
+}
 for (const scenario of registrationCases) {
   test(`Players roster header: ${scenario.name}`, async ({ browser }) => {
     await withFixture(browser, scenario, async fixture => {
