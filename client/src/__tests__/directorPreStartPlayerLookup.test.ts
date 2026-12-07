@@ -17,18 +17,20 @@ describe("Director pre-start player lookup", () => {
   );
 
   it("uses the inline Chess.com lookup only while the tournament is in registration", () => {
-    expect(playersTab).toContain("{isRegistration ? (");
+    expect(playersTab).toContain("{isRegistration && (");
     expect(playersTab).toContain("<PreStartPlayerLookup");
     expect(playersTab).toContain("existingUsernames={existingUsernames}");
     expect(playersTab).toContain("ratingType={tournamentConfig?.ratingType}");
     expect(playersTab).toContain('aria-label="Open manual, Lichess, and CSV player options"');
   });
 
-  it("switches the same toolbar back to roster search after Round 0", () => {
+  it("places roster search in the list header after Round 0", () => {
     expect(playersTab).toContain('aria-label="Search name, username, ELO"');
     expect(playersTab).toContain('placeholder="Search name, username, ELO…"');
-    expect(playersTab).toContain("{isRegistration ? (");
-    expect(playersTab).toContain(") : (");
+    expect(playersTab).toContain("{!isRegistration && (");
+    const header = playersTab.slice(playersTab.indexOf("<header data-director-player-roster-header"), playersTab.indexOf("</header>"));
+    expect(header).toContain('aria-label="Search name, username, ELO"');
+    expect(header).toContain('aria-label="Clear player search"');
     expect(playersTab).not.toContain("Late Registration");
   });
 

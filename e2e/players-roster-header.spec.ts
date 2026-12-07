@@ -1,0 +1,265 @@
+import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
+import fs from "node:fs";
+import type { DirectorState } from "../client/src/lib/directorState";
+import type { Player } from "../client/src/lib/tournamentData";
+import type { TournamentConfig } from "../client/src/lib/tournamentRegistry";
+
+/** Private UI fixtures only: all APIs and SSE are intercepted. Local director
+ * access is synthetic, not authentication. Automatic saves are acknowledged only
+ * in memory; no registration, real event, database, or provider write is allowed.
+ * Mobile coverage is a 390px Chromium viewport, not physical-device proof. */
+const evidenceDir = "/home/ubuntu/players-roster-header-qa";
+const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:3000";
+const config: TournamentConfig = {
+  id: "private-roster-header-fixture", name: "Riverside Rapid — Private QA",
+  inviteCode: "QA-ROSTER", directorCode: "PRIVATE-LOCAL-ONLY", venue: "Private fixture hall",
+  date: "2026-12-06", description: "Isolated roster-header UI fixture", format: "swiss",
+  rounds: 5, maxPlayers: 16, timeBase: 10, timeIncrement: 5, timePreset: "10+5",
+  ratingSystem: "chess.com", ratingType: "rapid", createdAt: "2026-12-06T00:00:00.000Z",
+};
+const players: Player[] = [
+  { id: "qa-ada", name: "Ada Lane", username: "qa-ada", elo: 1500 },
+  { id: "qa-zoe", name: "Zoe Reed", username: "qa-zoe", elo: 2100 },
+  { id: "qa-ben", name: "Ben Cruz", username: "qa-ben", elo: 1800 },
+  { id: "qa-mira", name: "Mira Shah", username: "qa-mira", elo: 1650 },
+].map(player => ({ ...player, country: "US", platform: "chesscom", points: 0,
+  wins: 0, draws: 0, losses: 0, buchholz: 0, colorHistory: [] }));
+const nameOrder = ["Ada Lane", "Ben Cruz", "Mira Shah", "Zoe Reed"];
+const eloOrder = ["Zoe Reed", "Ben Cruz", "Mira Shah", "Ada Lane"];
+const playerNames = /^(Ada Lane|Ben Cruz|Mira Shah|Zoe Reed)$/;
+type Scenario = { name: string; width: number; theme: "light" | "dark"; empty?: boolean; active?: boolean };
+type Fixture = { page: Page; roster: Locator; header: Locator; intake: Locator };
+type Capture = { method: string; pathname: string };
+
+function fixtureState(scenario: Scenario): DirectorState {
+  return {
+    tournamentId: config.id, tournamentName: config.name, format: "swiss", totalRounds: 5,
+    players: scenario.empty ? [] : structuredClone(players), currentRound: scenario.active ? 1 : 0,
+    status: scenario.active ? "in_progress" : "registration", roundMinutes: 25,
+    config: { ...config, directorCode: "" }, timeBase: 10, timeIncrement: 5,
+    timePreset: "10+5", ratingSystem: "chess.com", ratingType: "rapid", maxPlayers: 16,
+    rounds: scenario.active ? [{ number: 1, status: "in_progress", games: [
+      { id: "qa-board-1", round: 1, board: 1, whiteId: "qa-zoe", blackId: "qa-ada", result: "*" },
+      { id: "qa-board-2", round: 1, board: 2, whiteId: "qa-ben", blackId: "qa-mira", result: "*" },
+    ] }] : [],
+  };
+}
+
+async function withFixture(browser: Browser, scenario: Scenario, run: (fixture: Fixture) => Promise<void>) {
+  fs.mkdirSync(evidenceDir, { recursive: true });
+  const context = await browser.newContext({
+    baseURL, viewport: { width: scenario.width, height: scenario.width === 390 ? 844 : 1000 },
+    hasTouch: scenario.width === 390, reducedMotion: "reduce", serviceWorkers: "block",
+    colorScheme: scenario.theme,
+  });
+  const page = await context.newPage();
+  const errors: { message: string; stack?: string }[] = [];
+  const captures: Capture[] = [];
+  const unexpectedWrites: Capture[] = [];
+  const state = fixtureState(scenario);
+  let revision = 1;
+  page.on("pageerror", error => errors.push({ message: error.message, stack: error.stack }));
+  await context.route("**/api/**", async route => {
+    const request = route.request();
+    const method = request.method();
+    const pathname = new URL(request.url()).pathname;
+    captures.push({ method, pathname });
+    const json = (payload: unknown, status = 200) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(payload) });
+    if (pathname === "/api/auth/me") return json({ error: "private_anonymous_fixture" }, 401);
+    if (["/api/client-errors", "/api/operational-metrics", "/api/send"].includes(pathname)) return json({ ok: true, fixtureCapturedOnly: true });
+    if (pathname === `/api/tournament/${config.id}/state`) {
+      if (method === "GET") return json({ state, revision, updatedAt: config.createdAt });
+      if (method === "PUT") {
+        // The app autosaves even without edits. Record any attempted mutation;
+        // never silently accept a roster/event change as part of this UI audit.
+        const body = request.postDataJSON() as { state: DirectorState };
+        if (JSON.stringify(body.state) !== JSON.stringify(state)) unexpectedWrites.push({ method, pathname });
+        return json({ ok: true, state, revision: ++revision, fixtureCapturedOnly: true });
+      }
+    }
+    if (method !== "GET") {
+      unexpectedWrites.push({ method, pathname });
+      return json({ error: "unhandled_private_fixture_write" }, 501);
+    }
+    if (pathname === `/api/tournament/${config.id}/players`) return json({ players: state.players });
+    if (pathname.endsWith("/live-state")) return json({ ...state, revision });
+    if (pathname.endsWith("/meta")) return json({ ...config, tournamentName: config.name });
+    if (pathname.endsWith("/timer")) return json({ status: "idle" });
+    if (pathname.endsWith("/public")) return json({ isPublic: false });
+    if (pathname.endsWith("/broadcast")) return json({ boards: [], statuses: [] });
+    return json({ tournaments: [], clubs: [], events: [], items: [], players: [], event: null });
+  });
+  await context.addInitScript(({ theme, config, state }) => {
+    localStorage.setItem("theme", theme);
+    localStorage.setItem("otb-tournament-registry-v1", JSON.stringify([config]));
+    localStorage.setItem("otb-director-sessions-v1", JSON.stringify([{ tournamentId: config.id, grantedAt: new Date().toISOString() }]));
+    localStorage.setItem(`otb-director-state-v3-${config.id}`, JSON.stringify({
+      schemaVersion: 3, savedAt: new Date().toISOString(), state, serverRevision: 1, pendingServerSave: false,
+    }));
+    // No real SSE transport leaves this isolated context.
+    class FixtureEventSource extends EventTarget {
+      static CONNECTING = 0; static OPEN = 1; static CLOSED = 2;
+      readyState = 1;
+      onopen: ((event: Event) => void) | null = null;
+      onerror: ((event: Event) => void) | null = null;
+      onmessage: ((event: MessageEvent) => void) | null = null;
+      constructor(public url: string) { super(); setTimeout(() => this.onopen?.(new Event("open")), 0); }
+      close() { this.readyState = 2; }
+    }
+    Object.defineProperty(window, "EventSource", { configurable: true, value: FixtureEventSource });
+  }, { theme: scenario.theme, config, state });
+  try {
+    await page.goto(`/tournament/${config.id}/manage`);
+    await expect(page.getByRole("heading", { name: config.name, exact: true })).toBeVisible();
+    await page.getByRole("button", { name: /^Players(?: \d+)?$/ }).filter({ visible: true }).click();
+    if (scenario.theme === "dark") await expect(page.locator("html")).toHaveClass(/\bdark\b/);
+    else await expect(page.locator("html")).not.toHaveClass(/\bdark\b/);
+    const roster = page.locator("section[data-director-player-roster]");
+    const header = roster.locator("header[data-director-player-roster-header]");
+    const intake = page.locator("section[data-director-player-intake]");
+    await run({ page, roster, header, intake });
+    await assertNoOverflow(page);
+    // Exclude only the known local HMR error, with its exact message and stack.
+    expect(errors.filter(error => !(error.message === "WebSocket closed without opened." && error.stack?.includes("/@vite/client:")))).toEqual([]);
+    expect(unexpectedWrites).toEqual([]);
+  } finally {
+    fs.writeFileSync(`${evidenceDir}/${scenario.name}-evidence.json`, JSON.stringify({
+      mode: "private intercepted APIs and synthetic local access only; not production auth/database/SSE or physical-device proof",
+      viewportWidth: scenario.width, theme: scenario.theme, errors, captures, unexpectedWrites,
+    }, null, 2) + "\n");
+    await context.close();
+  }
+}
+
+async function assertNoOverflow(page: Page) {
+  expect(await page.evaluate(() => ({ width: innerWidth, document: document.documentElement.scrollWidth, body: document.body.scrollWidth })))
+    .toEqual({ width: page.viewportSize()!.width, document: page.viewportSize()!.width, body: page.viewportSize()!.width });
+  for (const element of [page.locator("section[data-director-player-roster]"), page.locator("header[data-director-player-roster-header]")]) {
+    const box = (await element.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width + 1);
+  }
+}
+
+async function assertHeader({ page, roster, header, intake }: Fixture, count: number, registration: boolean) {
+  await expect(roster).toBeVisible();
+  await expect(roster).toHaveAttribute("aria-labelledby", "director-player-roster-title");
+  await expect(page.getByRole("region", { name: "Roster", exact: true })).toHaveCount(1);
+  await expect(header).toBeVisible();
+  await expect(page.locator("header[data-director-player-roster-header]")).toHaveCount(1);
+  const title = header.getByRole("heading", { name: "Roster", level: 2, exact: true });
+  await expect(title).toHaveAttribute("id", "director-player-roster-title");
+  await expect(page.getByRole("heading", { name: "Roster", exact: true })).toHaveCount(1);
+  const rosterCount = header.getByText(`${count}/${count}`, { exact: true });
+  await expect(rosterCount).toBeVisible();
+  const titleBox = (await title.boundingBox())!;
+  const countBox = (await rosterCount.boundingBox())!;
+  expect(Math.abs((titleBox.y + titleBox.height / 2) - (countBox.y + countBox.height / 2))).toBeLessThan(24);
+  expect(countBox.x).toBeGreaterThanOrEqual(titleBox.x + titleBox.width);
+  const sort = header.getByRole("group", { name: "Sort roster", exact: true });
+  await expect(sort).toBeVisible();
+  await expect(page.getByRole("group", { name: "Sort roster", exact: true })).toHaveCount(1);
+  await expect(sort.getByRole("button")).toHaveCount(4);
+  for (const name of [/^Rank$/, /^Points$/, /^ELO$/i, /^Name$/]) {
+    const control = sort.getByRole("button", { name });
+    await expect(control).toBeVisible();
+    await expect(control).toHaveAttribute("aria-pressed", name.test("Rank") ? "true" : "false");
+    expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  }
+  await expect(roster.getByRole("heading", { name: "Add player", exact: true })).toHaveCount(0);
+  if (registration) {
+    await expect(intake).toBeVisible();
+    await expect(intake.getByRole("form", { name: "Add a player from Chess.com", exact: true })).toBeVisible();
+    const addHeading = intake.getByRole("heading", { name: "Add player", level: 2, exact: true });
+    await expect(addHeading).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Add player", exact: true })).toHaveCount(1);
+    await expect(intake.getByRole("textbox", { name: "Add player", exact: true })).toBeVisible();
+    await expect(intake.getByRole("heading", { name: "Roster", exact: true })).toHaveCount(0);
+    await expect(intake.getByRole("group", { name: "Sort roster", exact: true })).toHaveCount(0);
+    await expect(intake.locator("section[data-director-player-roster]")).toHaveCount(0);
+    await expect(roster.locator("section[data-director-player-intake]")).toHaveCount(0);
+    const intakeBox = (await intake.boundingBox())!;
+    expect(intakeBox.y + intakeBox.height).toBeLessThanOrEqual((await roster.boundingBox())!.y + 1);
+  } else {
+    await expect(intake).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Add player", exact: true })).toHaveCount(0);
+    await expect(header.getByRole("textbox", { name: "Search name, username, ELO", exact: true })).toBeVisible();
+  }
+}
+
+const visibleNames = (roster: Locator) => roster.getByText(playerNames, { exact: true }).filter({ visible: true });
+async function assertSorting({ page, roster, header }: Fixture) {
+  const sort = header.getByRole("group", { name: "Sort roster", exact: true });
+  const name = sort.getByRole("button", { name: "Name", exact: true });
+  await name.click();
+  await expect(name).toHaveAttribute("aria-pressed", "true");
+  await expect(sort.locator('[aria-pressed="true"]')).toHaveCount(1);
+  await expect(visibleNames(roster)).toHaveText(nameOrder);
+  await assertNoOverflow(page);
+  await name.click();
+  await expect(visibleNames(roster)).toHaveText([...nameOrder].reverse());
+  const elo = sort.getByRole("button", { name: /^ELO$/i });
+  await elo.click();
+  await expect(elo).toHaveAttribute("aria-pressed", "true");
+  await expect(name).toHaveAttribute("aria-pressed", "false");
+  await expect(sort.locator('[aria-pressed="true"]')).toHaveCount(1);
+  await expect(visibleNames(roster)).toHaveText(eloOrder);
+  // Visible player rows/cards are below, and owned by, the list section.
+  const first = (await visibleNames(roster).first().boundingBox())!;
+  const headerBox = (await header.boundingBox())!;
+  expect(first.y).toBeGreaterThanOrEqual(headerBox.y + headerBox.height);
+}
+
+const registrationCases: Scenario[] = [
+  { name: "desktop-light-registration-populated", width: 1440, theme: "light" },
+  { name: "desktop-dark-registration-empty", width: 1440, theme: "dark", empty: true },
+  { name: "mobile390-registration-populated", width: 390, theme: "light" },
+];
+for (const scenario of registrationCases) {
+  test(`Players roster header: ${scenario.name}`, async ({ browser }) => {
+    await withFixture(browser, scenario, async fixture => {
+      await assertHeader(fixture, scenario.empty ? 0 : players.length, true);
+      if (scenario.empty) {
+        await expect(fixture.roster.getByText("No players found", { exact: true })).toBeVisible();
+        await expect(visibleNames(fixture.roster)).toHaveCount(0);
+        await fixture.header.getByRole("button", { name: "Name", exact: true }).click();
+        await expect(fixture.header.getByRole("button", { name: "Name", exact: true })).toHaveAttribute("aria-pressed", "true");
+        await expect(fixture.roster.getByText("No players found", { exact: true })).toBeVisible();
+      } else {
+        await expect(visibleNames(fixture.roster)).toHaveCount(players.length);
+        await assertSorting(fixture);
+      }
+      await assertNoOverflow(fixture.page);
+      await fixture.intake.scrollIntoViewIfNeeded();
+      await fixture.page.screenshot({ path: `${evidenceDir}/${scenario.name}.png`, fullPage: true });
+    });
+  });
+}
+
+test("Players roster header: mobile390-active-round-search-and-sort", async ({ browser }) => {
+  const scenario: Scenario = { name: "mobile390-active-round-search-and-sort", width: 390, theme: "light", active: true };
+  await withFixture(browser, scenario, async fixture => {
+    const { page, roster, header } = fixture;
+    await assertHeader(fixture, players.length, false);
+    const search = header.getByRole("textbox", { name: "Search name, username, ELO", exact: true });
+    await search.fill("qa-");
+    await expect(visibleNames(roster)).toHaveCount(4);
+    await assertSorting(fixture);
+    for (const [query, name] of [["Zoe", "Zoe Reed"], ["qa-ben", "Ben Cruz"], ["1650", "Mira Shah"]]) {
+      await search.fill(query);
+      await expect(visibleNames(roster)).toHaveText([name]);
+      await expect(header.getByText("1/4", { exact: true })).toBeVisible();
+      await assertNoOverflow(page);
+    }
+    await search.fill("no-synthetic-player-matches");
+    await expect(visibleNames(roster)).toHaveCount(0);
+    await expect(roster.getByText("No players found", { exact: true })).toBeVisible();
+    await expect(header.getByText("0/4", { exact: true })).toBeVisible();
+    await search.fill("");
+    await expect(visibleNames(roster)).toHaveText(eloOrder);
+    await expect(header.getByText("4/4", { exact: true })).toBeVisible();
+    await expect(header.getByRole("group", { name: "Sort roster", exact: true }).getByRole("button", { name: /^ELO$/i })).toHaveAttribute("aria-pressed", "true");
+    await header.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `${evidenceDir}/${scenario.name}.png`, fullPage: true });
+  });
+});

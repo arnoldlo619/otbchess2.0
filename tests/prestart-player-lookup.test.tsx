@@ -29,6 +29,15 @@ afterEach(() => {
 });
 
 describe("PreStartPlayerLookup", () => {
+  it("presents Add player as a section heading while retaining its associated input label", () => {
+    render(<PreStartPlayerLookup isDark={false} existingUsernames={[]} onAdd={vi.fn()} />);
+    const heading = screen.getByRole("heading", { name: "Add player", level: 2 });
+    const input = screen.getByRole("textbox", { name: "Add player" });
+    expect(heading.querySelector("label")?.htmlFor).toBe(input.id);
+    expect(heading.className).toContain("text-lg");
+    expect(screen.getByRole("form", { name: "Add a player from Chess.com" }).contains(heading)).toBe(true);
+  });
+
   it("looks up a Chess.com user and adds the rating-aware roster record after confirmation", async () => {
     const user = userEvent.setup();
     const onAdd = vi.fn();

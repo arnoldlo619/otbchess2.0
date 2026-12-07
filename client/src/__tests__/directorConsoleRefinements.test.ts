@@ -193,8 +193,8 @@ describe("Players tab hierarchy", () => {
   });
 
   it("uses an inline Round-0 lookup while retaining other registration methods", () => {
-    const topRowStart = playersTab.indexOf("Top row: roster identity, search, and direct actions");
-    const topRowSource = playersTab.slice(topRowStart, playersTab.indexOf("Sort controls and roster export", topRowStart));
+    const topRowStart = playersTab.indexOf("Top row: player lookup and registration actions");
+    const topRowSource = playersTab.slice(topRowStart, playersTab.indexOf("</section>", topRowStart));
 
     expect(topRowSource).toContain("self-end sm:ml-auto");
     expect(topRowSource).toContain("setShowAddPlayer(true)");
@@ -209,8 +209,8 @@ describe("Players tab hierarchy", () => {
   });
 
   it("provides a guarded pre-start roster edit mode with explicit removal confirmation", () => {
-    const topRowStart = playersTab.indexOf("Top row: roster identity, search, and direct actions");
-    const topRowSource = playersTab.slice(topRowStart, playersTab.indexOf("Sort controls and roster export", topRowStart));
+    const topRowStart = playersTab.indexOf("Top row: player lookup and registration actions");
+    const topRowSource = playersTab.slice(topRowStart, playersTab.indexOf("</section>", topRowStart));
 
     expect(topRowSource).toContain("Edit Players");
     expect(topRowSource).toContain("setIsEditingRoster((editing) => !editing)");
@@ -243,6 +243,26 @@ describe("Players tab hierarchy", () => {
     );
     expect(sortSource).toContain('aria-label="Download player roster as CSV"');
     expect(sortSource).not.toContain("Download CSV");
+  });
+
+  it("places title, count and sorting in one header owned by all roster display states", () => {
+    const intakeStart = playersTab.indexOf("<section data-director-player-intake");
+    const rosterStart = playersTab.indexOf("<section data-director-player-roster");
+    const intake = playersTab.slice(intakeStart, rosterStart);
+    const headerStart = playersTab.indexOf("<header data-director-player-roster-header");
+    const header = playersTab.slice(headerStart, playersTab.indexOf("</header>", headerStart));
+    expect(intake).toContain("<PreStartPlayerLookup");
+    expect(intake).not.toContain("director-player-roster-title");
+    expect(intake).not.toContain("toggleSort");
+    expect(header).toContain('id="director-player-roster-title"');
+    expect(header).toContain("{filteredPlayers.length}/{state.players.length}");
+    expect(header).toContain('role="group" aria-label="Sort roster"');
+    expect(header).toContain('(["rank", "points", "elo", "name"] as const)');
+    expect(header).toContain("aria-pressed={sortKey === key}");
+    expect(header).toContain("min-h-11");
+    expect(rosterStart).toBeLessThan(headerStart);
+    expect(playersTab.indexOf("</header>", headerStart)).toBeLessThan(playersTab.indexOf("{/* Empty state */"));
+    expect(playersTab.indexOf("{/* Mobile: card stack */")).toBeLessThan(playersTab.lastIndexOf("</section>"));
   });
 });
 

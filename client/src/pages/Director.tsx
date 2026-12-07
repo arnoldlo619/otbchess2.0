@@ -5667,31 +5667,15 @@ export default function Director() {
           })()}
 
           {/* ── Players Tab ─────────────────────────────────────────────────── */}
-
-          {/* ── Players Tab ─────────────────────────────────────────────────── */}
           {activeTab === "players" && (
             <div className="space-y-4">
-              {/* ── Search + roster actions ─────────────────────────────────────── */}
-              <div className={`rounded-xl border p-3 space-y-3 ${
+              {/* ── Pre-start player intake ─────────────────────────────────── */}
+              {isRegistration && (
+              <section data-director-player-intake aria-label="Add players" className={`rounded-xl border p-4 ${
                 isDark ? "bg-[oklch(0.22_0.06_145)] border-white/08" : "bg-white border-[#ADBC9F]/70"
               }`}>
-                {/* Top row: roster identity, search, and direct actions */}
-                <div className="flex flex-col sm:flex-row sm:items-center gap-2">
-                  <div className="flex items-center gap-2">
-                    <h2
-                      className={`text-lg sm:text-xl font-semibold flex-shrink-0 ${isDark ? "text-white/80" : "text-[#12372A]/85"}`}
-                      style={{ fontFamily: "'Clash Display', sans-serif" }}
-                    >
-                      Roster
-                    </h2>
-                    <span className={`text-sm font-medium px-2.5 py-1 rounded-full flex-shrink-0 ${
-                      isDark ? "bg-white/10 text-white/50" : "bg-[#FBFADA] text-[#6B7280]"
-                    }`}>
-                      {filteredPlayers.length}/{state.players.length}
-                    </span>
-                  </div>
-
-                  {isRegistration ? (
+                {/* Top row: player lookup and registration actions */}
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
                     <PreStartPlayerLookup
                       isDark={isDark}
                       existingUsernames={existingUsernames}
@@ -5701,36 +5685,6 @@ export default function Director() {
                         toast.success(`${player.name} added to the tournament`);
                       }}
                     />
-                  ) : (
-                    <div className={`relative flex-1 w-full sm:max-w-xs`}>
-                      <Search className={`absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 pointer-events-none ${
-                        isDark ? "text-white/30" : "text-[#436850]"
-                      }`} />
-                      <input
-                        aria-label="Search name, username, ELO"
-                        type="text"
-                        value={playerSearch}
-                        onChange={(e) => setPlayerSearch(e.target.value)}
-                        placeholder="Search name, username, ELO…"
-                        style={{ minHeight: "44px" }}
-                        className={`w-full pl-8 pr-8 py-2.5 text-base rounded-lg border outline-none transition-colors ${
-                          isDark
-                            ? "bg-white/06 border-white/10 text-white placeholder:text-white/30 focus:border-[#4CAF50]/50 focus:bg-white/08"
-                            : "bg-[#FBFADA]/70 border-[#ADBC9F] text-[#12372A] placeholder:text-[#436850]/60 focus:border-[#436850]/40 focus:bg-white"
-                        }`}
-                      />
-                      {playerSearch && (
-                        <button
-                          onClick={() => setPlayerSearch("")}
-                          className={`absolute right-2.5 top-1/2 -translate-y-1/2 ${
-                            isDark ? "text-white/40 hover:text-white/70" : "text-[#436850] hover:text-[#436850]"
-                          }`}
-                        >
-                          <X className="w-3 h-3" />
-                        </button>
-                      )}
-                    </div>
-                  )}
 
                   {/* Roster actions */}
                   <div className="flex flex-wrap items-center gap-1.5 flex-shrink-0 self-end sm:ml-auto">
@@ -5778,34 +5732,73 @@ export default function Director() {
                     )}
                   </div>
                 </div>
+              </section>
+              )}
 
+              <section data-director-player-roster aria-labelledby="director-player-roster-title" className={`overflow-hidden rounded-xl border ${
+                isDark ? "bg-[oklch(0.22_0.06_145)] border-white/08" : "bg-white border-[#ADBC9F]/70"
+              }`}>
+                <header data-director-player-roster-header className={`space-y-3 border-b p-4 ${isDark ? "border-white/08" : "border-[#ADBC9F]/50"}`}>
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex items-center gap-2">
+                      <h2 id="director-player-roster-title"
+                        className={`text-lg sm:text-xl font-semibold flex-shrink-0 ${isDark ? "text-white/90" : "text-[#12372A]"}`}
+                        style={{ fontFamily: "'Clash Display', sans-serif" }}
+                      >Roster</h2>
+                      <span className={`rounded-full px-2.5 py-1 text-sm font-medium tabular-nums ${isDark ? "bg-white/10 text-white/70" : "bg-[#FBFADA] text-[#436850]"}`}>
+                        {filteredPlayers.length}/{state.players.length}
+                      </span>
+                    </div>
+                    {!isRegistration && (
+                      <div className="relative w-full sm:max-w-xs">
+                        <Search aria-hidden="true" className={`pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 ${isDark ? "text-white/40" : "text-[#436850]"}`} />
+                        <input
+                          aria-label="Search name, username, ELO"
+                          type="text"
+                          value={playerSearch}
+                          onChange={(e) => setPlayerSearch(e.target.value)}
+                          placeholder="Search name, username, ELO…"
+                          style={{ minHeight: "44px" }}
+                          className={`w-full pl-9 pr-11 py-2.5 text-base rounded-lg border outline-none transition-colors focus-visible:ring-2 focus-visible:ring-[#4CAF50]/60 ${
+                            isDark
+                              ? "bg-white/06 border-white/10 text-white placeholder:text-white/30 focus:border-[#4CAF50]/50 focus:bg-white/08"
+                              : "bg-[#FBFADA]/70 border-[#ADBC9F] text-[#12372A] placeholder:text-[#436850]/60 focus:border-[#436850]/40 focus:bg-white"
+                          }`}
+                        />
+                        {playerSearch && (
+                          <button type="button" aria-label="Clear player search" onClick={() => setPlayerSearch("")}
+                            className={`absolute right-0 top-0 flex h-full min-h-11 w-11 items-center justify-center rounded-lg focus-visible:outline-2 focus-visible:outline-[#4CAF50] ${isDark ? "text-white/60 hover:text-white" : "text-[#436850] hover:text-[#12372A]"}`}>
+                            <X aria-hidden="true" className="h-4 w-4" />
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
                 {/* Sort controls and roster export */}
-                <div className={`flex flex-wrap items-center justify-between gap-2 pt-3 border-t ${
-                  isDark ? "border-white/06" : "border-[#ADBC9F]/50"
-                }`}>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className={`text-xs font-semibold uppercase tracking-widest mr-1 ${
-                      isDark ? "text-white/30" : "text-[#436850]"
-                    }`}>Sort</span>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div role="group" aria-label="Sort roster" className="flex flex-wrap items-center gap-1.5">
+                    <span className="sr-only">Sort</span>
                     {(["rank", "points", "elo", "name"] as const).map((key) => (
                       <button
                         key={key}
+                        type="button"
                         onClick={() => toggleSort(key)}
-                        className={`flex items-center gap-1 text-sm px-2.5 py-1.5 rounded-md font-medium transition-all ${
+                        aria-pressed={sortKey === key}
+                        className={`flex min-h-11 items-center gap-1 text-sm px-3 py-2 rounded-lg font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4CAF50] ${
                           sortKey === key
                             ? isDark
-                              ? "bg-[#436850]/40 text-[#4CAF50] border border-[#4CAF50]/30"
+                              ? "bg-[#436850]/40 text-[#91D99D] border border-[#4CAF50]/30"
                               : "bg-[#436850]/10 text-[#436850] border border-[#436850]/20"
                             : isDark
-                            ? "text-white/40 hover:text-white/60 border border-transparent hover:border-white/10"
+                            ? "text-white/70 hover:text-white border border-transparent hover:border-white/10"
                             : "text-[#436850] hover:text-[#436850] border border-transparent hover:border-[#ADBC9F]"
                         }`}
                       >
-                        {key.charAt(0).toUpperCase() + key.slice(1)}
+                        {key === "elo" ? "ELO" : key.charAt(0).toUpperCase() + key.slice(1)}
                         {sortKey === key && (
                           sortDir === "asc"
-                            ? <SortAsc className="w-3 h-3" />
-                            : <SortDesc className="w-3 h-3" />
+                            ? <SortAsc aria-hidden="true" className="w-3 h-3" />
+                            : <SortDesc aria-hidden="true" className="w-3 h-3" />
                         )}
                       </button>
                     ))}
@@ -5844,13 +5837,11 @@ export default function Director() {
                     </div>
                   )}
                 </div>
-              </div>
+                </header>
 
               {/* Empty state */}
               {filteredPlayers.length === 0 && (
-                <div className={`rounded-xl border flex flex-col items-center justify-center py-12 gap-3 ${
-                  isDark ? "border-white/08 bg-[oklch(0.22_0.06_145)]" : "border-[#ADBC9F]/70 bg-white"
-                }`}>
+                <div className="flex flex-col items-center justify-center gap-3 px-4 py-12">
                   <Search className={`w-8 h-8 ${
                     isDark ? "text-white/20" : "text-[#436850]/50"
                   }`} />
@@ -5877,9 +5868,7 @@ export default function Director() {
 
               {/* Desktop: list view */}
               {filteredPlayers.length > 0 && (
-              <div className={`hidden sm:block rounded-xl border overflow-hidden ${
-                isDark ? "bg-[oklch(0.22_0.06_145)] border-white/08" : "bg-white border-[#ADBC9F]/70"
-              }`}>
+              <div className="hidden sm:block">
                 <div className="divide-y divide-gray-100">
                   {/* For Quads, group players under their section header */}
                   {state.format === "quads" && state.quadSections && state.quadSections.length > 0
@@ -6244,6 +6233,7 @@ export default function Director() {
                 ))}
               </div>
               )}
+              </section>
               {/* ── Start Tournament CTA (registration phase only) ─────────── */}
               {isRegistration && (
                 <div

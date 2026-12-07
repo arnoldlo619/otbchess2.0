@@ -87,14 +87,14 @@ export function PreStartPlayerLookup({
       className="flex-1 min-w-0 w-full sm:max-w-xl"
       aria-label="Add a player from Chess.com"
     >
-      <label
-        htmlFor="prestart-player-username"
-        className={`mb-1.5 block text-xs font-semibold uppercase tracking-[0.12em] ${
-          isDark ? "text-white/45" : "text-[#436850]"
+      <h2
+        className={`mb-3 text-lg font-semibold sm:text-xl ${
+          isDark ? "text-white/90" : "text-[#12372A]"
         }`}
+        style={{ fontFamily: "'Clash Display', sans-serif" }}
       >
-        Add player
-      </label>
+        <label htmlFor="prestart-player-username">Add player</label>
+      </h2>
       <div className="flex items-stretch gap-2">
         <div className="relative min-w-0 flex-1">
           <Search
