@@ -66,4 +66,17 @@ describe("landing header retro OTB!! wordmark", () => {
     expect(animeNavbarSource).not.toContain('const MASCOT_URL = "/brand/otb-retro-app-icon-512.png"');
     expect(liveLandingHeader).toContain('src="/brand/otb-retro-cream-green-wordmark.webp"');
   });
+
+  it("enlarges only the active landing navigation labels and preserves shared defaults", () => {
+    const activeLandingNav = homeSource.slice(homeSource.indexOf("const rightSlotEl = ("));
+    const mobileDrawerSource = readFileSync(resolve(process.cwd(), "client/src/components/MobileNavDrawer.tsx"), "utf8");
+    const sharedHeaderSource = readFileSync(resolve(process.cwd(), "client/src/components/AppNavBar.tsx"), "utf8");
+    expect(activeLandingNav).toContain('itemClassName="text-base md:text-base lg:text-lg md:px-4 lg:px-5"');
+    expect(activeLandingNav).toContain('itemClassName="text-base"');
+    expect(animeNavbarSource).toContain("text-xs md:text-sm font-semibold");
+    expect(mobileDrawerSource).toContain("rounded-xl text-sm font-semibold");
+    expect(animeNavbarSource).toContain("itemClassName?: string");
+    expect(mobileDrawerSource).toContain("itemClassName?: string");
+    expect(sharedHeaderSource).not.toContain("itemClassName=");
+  });
 });

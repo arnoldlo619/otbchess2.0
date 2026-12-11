@@ -2288,6 +2288,7 @@ export default function Home() {
         <MobileNavDrawer
           currentPage={activeNavTab}
           onSignInClick={() => setAuthOpen(true)}
+          itemClassName="text-base"
           onSignOutClick={!isGuestUser ? logout : undefined}
           isGuest={isGuestUser}
           user={user}
@@ -2311,6 +2312,7 @@ export default function Home() {
       {!wizardOpen && (
         <AnimeNavBar
           items={navItems}
+          itemClassName="text-base md:text-base lg:text-lg md:px-4 lg:px-5"
           defaultActive={activeNavTab}
           logo={logoEl}
           rightSlot={rightSlotEl}

@@ -47,6 +47,8 @@ interface NavItem {
 interface AnimeNavBarProps {
   items: NavItem[]
   className?: string
+  /** Optional page-specific navigation label typography; shared defaults are preserved. */
+  itemClassName?: string
   defaultActive?: string
   logo?: React.ReactNode
   rightSlot?: React.ReactNode
@@ -171,6 +173,7 @@ const MascotFace = MascotLogo
 export function AnimeNavBar({
   items,
   className,
+  itemClassName,
   defaultActive,
   logo,
   rightSlot,
@@ -329,7 +332,8 @@ export function AnimeNavBar({
                       }}
                       className={cn(
                         "relative cursor-pointer text-xs md:text-sm font-semibold px-4 md:px-5 py-2 rounded-full transition-colors duration-200 select-none overflow-visible",
-                        isHighlighted ? tabActiveText : tabInactiveText
+                        isHighlighted ? tabActiveText : tabInactiveText,
+                        itemClassName
                       )}
                     >
                       {/* ── Floating mascot above hovered tab (stays on last hovered, defaults to first) ── */}

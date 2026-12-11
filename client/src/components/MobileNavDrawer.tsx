@@ -22,6 +22,7 @@ import {
 import { useLocation } from "wouter";
 import { useTheme } from "@/contexts/ThemeContext";
 import { useChessAvatar } from "@/hooks/useChessAvatar";
+import { cn } from "@/lib/utils";
 import type { AuthUser } from "@/hooks/useAuth";
 
 // ─── Nav items ────────────────────────────────────────────────────────────────
@@ -95,6 +96,8 @@ interface MobileNavDrawerProps {
   onSignOutClick?: () => void;
   /** Extra class names for the outer wrapper */
   className?: string;
+  /** Optional page-specific navigation label typography; shared defaults are preserved. */
+  itemClassName?: string;
   /** Preferred dedicated Club League workspace for signed-in members. */
   leagueUrl?: string;
 }
@@ -107,6 +110,7 @@ export function MobileNavDrawer({
   isGuest = true,
   user = null,
   className = "",
+  itemClassName,
   leagueUrl,
 }: MobileNavDrawerProps) {
   const [open, setOpen]         = useState(false);
@@ -333,7 +337,7 @@ export function MobileNavDrawer({
                   <button
                     key={item.name}
                     onClick={() => handleNav(item.href)}
-                    className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold transition-all text-left"
+                    className={cn("w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold transition-all text-left", itemClassName)}
                     style={active
                       ? itemActiveStyle
                       : { color: itemDefaultColor, border: "1px solid transparent" }

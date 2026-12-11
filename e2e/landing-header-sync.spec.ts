@@ -35,7 +35,19 @@ for (const theme of ["light", "dark"] as const) {
       await expect(page.getByTestId("anime-nav-mascot")).toHaveCount(0);
       await expect(page.getByTestId("anime-nav-highlight")).toHaveCount(0);
       await page.getByRole("button", { name: "Open menu", exact: true }).click();
-      await expect(page.getByRole("link", { name: "Tools", exact: true })).toBeVisible();
+      for (const name of ["Clubs", "Tournaments", "League", "Tools"]) {
+        const item = page.getByRole("button", { name, exact: true });
+        await expect(item).toBeVisible();
+        await expect(item).toHaveCSS("font-size", "16px");
+        expect((await item.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      }
+      await page.setViewportSize({ width: 320, height: 844 });
+      const drawerItem = page.getByRole("button", { name: "Tournaments", exact: true });
+      await expect(drawerItem).toBeVisible();
+      const drawerBox = await drawerItem.boundingBox();
+      expect(drawerBox!.x).toBeGreaterThanOrEqual(0);
+      expect(drawerBox!.x + drawerBox!.width).toBeLessThanOrEqual(320);
+      await page.screenshot({ path: `/home/ubuntu/nav-text-qa/mobile-320-${theme}.png` });
       await page.getByRole("button", { name: "Close menu", exact: true }).click();
       await expect(page.getByRole("button", { name: "Open menu", exact: true })).toBeVisible();
     } else {
@@ -60,6 +72,34 @@ for (const theme of ["light", "dark"] as const) {
       await expect(page.getByTestId("anime-nav-highlight").locator("..")).not.toHaveAttribute("aria-current");
       await expect(page).toHaveURL(/\/$/);
       await expect.poll(() => page.getByTestId("anime-nav-mascot").locator("img").evaluate((image) => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+      const pill = page.getByTestId("anime-nav-highlight").locator("../..");
+      const items = pill.locator(':scope > a, :scope > div[role="button"]');
+      await expect(items).toHaveCount(4);
+      for (const width of [1280, 1024, 768]) {
+        await page.setViewportSize({ width, height: 900 });
+        for (const name of ["Clubs", "Tournaments", "League", "Tools"]) {
+          const item = items.filter({ hasText: name });
+          await expect(item).toBeVisible();
+          await expect(item).toHaveCSS("font-size", width >= 1024 ? "18px" : "16px");
+          const label = item.locator(":scope > span");
+          expect(await label.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+          const itemBox = await item.boundingBox();
+          const labelBox = await label.boundingBox();
+          expect(labelBox!.x).toBeGreaterThanOrEqual(itemBox!.x);
+          expect(labelBox!.x + labelBox!.width).toBeLessThanOrEqual(itemBox!.x + itemBox!.width);
+        }
+        await expect.poll(async () => {
+          const logoRect = await logo.boundingBox();
+          const pillRect = await pill.boundingBox();
+          return pillRect!.x - (logoRect!.x + logoRect!.width);
+        }).toBeGreaterThan(8);
+        const pillBox = await pill.boundingBox();
+        const themeBox = await page.getByRole("button", { name: /switch to .* mode/i }).boundingBox();
+        expect(pillBox!.x + pillBox!.width).toBeLessThan(themeBox!.x - 8);
+        const header = page.locator("div.fixed").filter({ has: page.locator("img.nav-logo") }).first();
+        expect(await header.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+        await page.screenshot({ path: `/home/ubuntu/nav-text-qa/desktop-${width}-${theme}.png` });
+      }
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     expect(errors).toEqual([]);
@@ -80,6 +120,13 @@ for (const theme of ["light", "dark"] as const) {
       ? page.getByRole("button", { name: "Open menu", exact: true })
       : page.getByTestId("anime-nav-highlight");
     await expect(rightControl).toBeVisible();
+    if (mobile) {
+      await rightControl.click();
+      await expect(page.getByRole("button", { name: "Tools", exact: true })).toHaveCSS("font-size", "14px");
+      await page.getByRole("button", { name: "Close menu", exact: true }).click();
+    } else {
+      await expect(rightControl.locator("..")).toHaveCSS("font-size", "14px");
+    }
     expect(logoBox!.x + logoBox!.width).toBeLessThan((await rightControl.boundingBox())!.x);
     await logo.locator("..").focus();
     await expect(logo.locator("..")).toBeFocused();
