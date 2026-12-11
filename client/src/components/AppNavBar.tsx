@@ -131,7 +131,7 @@ export function AppNavBar({ defaultActive = "Tournaments", onSignInClick, classN
       <img
         src={LOGO_URL}
         alt="OTB Chess"
-        className={`nav-logo h-9 w-auto object-contain transition-opacity hover:opacity-90 ${isDark ? "nav-logo-dark" : ""}`}
+        className={`nav-logo h-11 w-auto shrink-0 object-contain transition-opacity hover:opacity-90 sm:h-12 ${isDark ? "nav-logo-dark" : ""}`}
         style={{ mixBlendMode: isDark ? "screen" : "normal" }}
         draggable={false}
       />

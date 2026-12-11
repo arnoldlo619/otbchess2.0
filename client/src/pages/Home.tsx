@@ -2272,7 +2272,7 @@ export default function Home() {
         alt="OTB!!"
         width={512}
         height={341}
-        className={`nav-logo h-8 w-auto object-contain transition-opacity hover:opacity-90 sm:h-9 ${isDark ? "nav-logo-dark" : ""}`}
+        className={`nav-logo h-11 w-auto shrink-0 object-contain transition-opacity hover:opacity-90 sm:h-12 ${isDark ? "nav-logo-dark" : ""}`}
         draggable={false}
       />
     </Link>

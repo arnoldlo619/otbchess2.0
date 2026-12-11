@@ -24,6 +24,12 @@ for (const theme of ["light", "dark"] as const) {
     });
     await page.goto("/", { waitUntil: "domcontentloaded" });
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    const logo = page.locator('img.nav-logo[alt="OTB!!"]');
+    await expect(logo).toHaveCSS("height", testInfo.project.name === "mobile-chromium" ? "44px" : "48px");
+    await expect.poll(() => logo.evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+    const logoBox = await logo.boundingBox();
+    expect(logoBox!.width / logoBox!.height).toBeCloseTo(512 / 341, 2);
+    await expect(logo.locator("..")).toHaveAttribute("href", "/");
 
     if (testInfo.project.name === "mobile-chromium") {
       await expect(page.getByTestId("anime-nav-mascot")).toHaveCount(0);
@@ -57,5 +63,27 @@ for (const theme of ["light", "dark"] as const) {
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     expect(errors).toEqual([]);
+  });
+
+  test(`larger shared header logo stays clear of controls in ${theme} mode`, async ({ page }, testInfo) => {
+    const mobile = testInfo.project.name === "mobile-chromium";
+    if (mobile) await page.setViewportSize({ width: 320, height: 844 });
+    await page.addInitScript((value) => localStorage.setItem("theme", value), theme);
+    await page.goto("/training", { waitUntil: "domcontentloaded" });
+    const nav = page.getByRole("navigation", { name: "Main navigation", exact: true });
+    const logo = nav.locator("img.nav-logo");
+    await expect(logo).toBeVisible();
+    await expect(logo).toHaveCSS("height", mobile ? "44px" : "48px");
+    await expect.poll(() => logo.evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+    const logoBox = await logo.boundingBox();
+    const rightControl = mobile
+      ? page.getByRole("button", { name: "Open menu", exact: true })
+      : page.getByTestId("anime-nav-highlight");
+    await expect(rightControl).toBeVisible();
+    expect(logoBox!.x + logoBox!.width).toBeLessThan((await rightControl.boundingBox())!.x);
+    await logo.locator("..").focus();
+    await expect(logo.locator("..")).toBeFocused();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.screenshot({ path: `/home/ubuntu/header-logo-qa/training-${mobile ? "320" : "desktop"}-${theme}.png` });
   });
 }

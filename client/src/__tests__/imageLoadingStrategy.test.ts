@@ -42,6 +42,24 @@ describe("image loading strategy", () => {
     }
   });
 
+  it("uses proportionate larger main-header wordmarks without resizing footer branding", () => {
+    const home = read("client/src/pages/Home.tsx");
+    const landingLogo = home.slice(home.indexOf("const logoEl = ("), home.indexOf("const isGuestUser ="));
+    for (const source of [landingLogo, read("client/src/components/AppNavBar.tsx")]) {
+      expect(source).toContain("nav-logo h-11 w-auto shrink-0 object-contain");
+      expect(source).toContain("sm:h-12");
+    }
+    expect(home).toContain("nav-logo h-8 w-auto object-contain");
+  });
+
+  it("enlarges compact logos while preserving the tournament header height and explicit overrides", () => {
+    for (const file of ["NavLogo.tsx", "MinimalTournamentNav.tsx"]) {
+      expect(read(`client/src/components/${file}`)).toContain("nav-logo h-10 w-auto shrink-0 object-contain");
+    }
+    expect(read("client/src/components/MinimalTournamentNav.tsx")).toContain('minHeight: "3.5rem"');
+    expect(read("client/src/components/NavLogo.tsx")).toContain('${className}');
+  });
+
   it("keeps primary tournament and authentication imagery eager", () => {
     expect(read("client/src/pages/Tournament.tsx")).not.toContain('loading="lazy"');
     const auth = read("client/src/pages/Auth.tsx");

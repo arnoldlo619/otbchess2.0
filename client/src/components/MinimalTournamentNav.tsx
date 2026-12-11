@@ -73,7 +73,7 @@ export function MinimalTournamentNav({
           <img
             src={LOGO_URL}
             alt="OTB Chess — Back to Home"
-            className={`nav-logo h-9 w-auto object-contain transition-opacity hover:opacity-90 active:scale-95 ${isDark ? "nav-logo-dark" : ""}`}
+            className={`nav-logo h-10 w-auto shrink-0 object-contain transition-opacity hover:opacity-90 active:scale-95 ${isDark ? "nav-logo-dark" : ""}`}
             style={{ mixBlendMode: isDark ? "screen" : "normal" }}
             draggable={false}
           />

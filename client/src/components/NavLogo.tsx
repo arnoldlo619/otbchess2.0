@@ -23,7 +23,7 @@ export function NavLogo({ className = "", linked = true }: NavLogoProps) {
     <img
       src={OTB_WORDMARK_ASSET}
       alt="OTB Chess"
-      className={`nav-logo h-9 w-auto object-contain transition-opacity hover:opacity-90 active:opacity-70 ${isDark ? "nav-logo-dark" : ""} ${className}`}
+      className={`nav-logo h-10 w-auto shrink-0 object-contain transition-opacity hover:opacity-90 active:opacity-70 ${isDark ? "nav-logo-dark" : ""} ${className}`}
       style={{ mixBlendMode: isDark ? "screen" : "normal" }}
       draggable={false}
     />

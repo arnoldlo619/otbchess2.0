@@ -399,6 +399,10 @@ for (const [width, theme] of [[1440, "light"], [390, "dark"]] as const) {
     const scenario: Scenario = { name: `home-start-${width}-${theme}`, width, theme, home: true, start: true };
     await withFixture(browser, scenario, async ({ page, savedState, captures }) => {
       await expect(page.getByText("Check-In Roster", { exact: true })).toBeVisible();
+      const nav = page.locator("header").filter({ has: page.getByRole("img", { name: "OTB Chess — Back to Home", exact: true }) });
+      await expect(nav.locator("img.nav-logo")).toHaveCSS("height", "40px");
+      // 40px logo + existing 8px top/bottom padding + 1px border.
+      await expect(nav).toHaveCSS("height", "57px");
       const footer = page.locator("[data-director-registration-start]");
       const start = footer.getByRole("button", { name: "Start Tournament", exact: true });
       await expect(footer).toHaveCount(1);
