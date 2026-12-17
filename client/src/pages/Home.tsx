@@ -77,6 +77,7 @@ import { AsciiArt } from "@/components/ui/d60-hero";
 import { PatternText } from "@/components/ui/pattern-text";
 import { normalizePlatformStats } from "@/lib/platformStats";
 import { useLeagueWorkspaceNavigation } from "@/lib/leagueWorkspaceNavigation";
+import { LandingIntegrationVideo } from "@/components/LandingIntegrationVideo";
 
 const LIVE_TOURNAMENT_DEMO_PATH = "/tournament/otb-demo-2026/manage";
 const LANDING_CHESS_VIDEO_SOURCE = "/videos/chess-hero-text-loop.mp4";
@@ -1629,7 +1630,6 @@ function PlayerDemo() {
   const { theme } = useTheme();
   const isDark = theme === "dark";
   const [username, setUsername] = useState("");
-  const [videoLoaded, setVideoLoaded] = useState(false);
   const { status, profile, error: lookupError, lookup, reset: _reset, analysisLoading } = useChessComProfile();
   const loading = status === "loading";
 
@@ -1644,7 +1644,7 @@ function PlayerDemo() {
       className={`py-12 sm:py-16 lg:py-24 transition-colors duration-500 relative overflow-hidden ${isDark ? "bg-[oklch(0.23_0.07_145)]" : "bg-[#FBFADA]"}`}
       ref={ref}
     >
-      {/* The poster keeps the integration section intentional if a privacy tool blocks YouTube. */}
+      {/* First-party chess footage avoids third-party player errors and verification screens. */}
       <div className="absolute inset-0 pointer-events-none overflow-hidden" style={{ zIndex: 0 }}>
         <div
           aria-hidden="true"
@@ -1655,39 +1655,7 @@ function PlayerDemo() {
               : "radial-gradient(circle at 50% 35%, rgba(112, 164, 121, 0.28), transparent 54%), linear-gradient(135deg, #F3F8F3 0%, #E6F0E6 100%)",
           }}
         />
-        <img
-          src="https://i.ytimg.com/vi/KEi0wr1vRG8/maxresdefault.jpg"
-          alt=""
-          aria-hidden="true"
-          className="absolute inset-0 h-full w-full object-cover transition-opacity duration-700"
-          style={{ opacity: videoLoaded ? 0.16 : 0.42 }}
-        />
-        <iframe
-          src={inView ? "https://www.youtube-nocookie.com/embed/KEi0wr1vRG8?autoplay=1&mute=1&loop=1&playlist=KEi0wr1vRG8&controls=0&rel=0&modestbranding=1&playsinline=1&enablejsapi=0&iv_load_policy=3&disablekb=1" : undefined}
-          allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-          allowFullScreen={false}
-          loading="lazy"
-          referrerPolicy="strict-origin-when-cross-origin"
-          tabIndex={-1}
-          title="ChessOTB tournament footage background"
-          aria-hidden="true"
-          onLoad={() => setVideoLoaded(true)}
-          onError={() => setVideoLoaded(false)}
-          style={{
-            position: "absolute",
-            top: "50%",
-            left: "50%",
-            width: "177.78vh",
-            minWidth: "100%",
-            height: "56.25vw",
-            minHeight: "100%",
-            transform: "translate(-50%, -50%)",
-            border: "none",
-            opacity: videoLoaded ? (isDark ? 0.62 : 0.55) : 0,
-            pointerEvents: "none",
-            transition: "opacity 700ms ease",
-          }}
-        />
+        <LandingIntegrationVideo src={LANDING_CHESS_VIDEO_SOURCE} isDark={isDark} />
         {/* Dark overlay to ensure text readability */}
         <div
           style={{
