@@ -2152,7 +2152,7 @@ function Footer() {
                   <li key={item.label}>
                     <a
                       href={item.href}
-                      className="text-base text-white/75 hover:text-white transition-colors"
+                      className="text-base lg:text-lg text-white/75 hover:text-white transition-colors"
                     >
                       {item.label}
                     </a>

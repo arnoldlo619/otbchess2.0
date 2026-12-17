@@ -79,4 +79,10 @@ describe("landing header retro OTB!! wordmark", () => {
     expect(mobileDrawerSource).toContain("itemClassName?: string");
     expect(sharedHeaderSource).not.toContain("itemClassName=");
   });
+
+  it("matches main footer links to the landing navigation font scale without enlarging secondary text", () => {
+    expect(landingFooter).toContain('className="text-base lg:text-lg text-white/75 hover:text-white transition-colors"');
+    expect(landingFooter).toContain('className="text-sm font-semibold tracking-widest uppercase text-white/60 mb-4"');
+    expect(landingFooter).toContain('className="text-sm text-white/65"');
+  });
 });

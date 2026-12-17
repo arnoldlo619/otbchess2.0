@@ -1,0 +1,217 @@
+{
+  "routes": [
+    {
+      "path": "/auth"
+    },
+    {
+      "path": "/"
+    },
+    {
+      "path": "/tournament/:id"
+    },
+    {
+      "path": "/tournament/:id/manage"
+    },
+    {
+      "path": "/tournament/:id/play"
+    },
+    {
+      "path": "/tournament/:id/print"
+    },
+    {
+      "path": "/join/:code"
+    },
+    {
+      "path": "/join"
+    },
+    {
+      "path": "/tournaments"
+    },
+    {
+      "path": "/tournament/:id/report"
+    },
+    {
+      "path": "/director-access"
+    },
+    {
+      "path": "/tournament/:id/results"
+    },
+    {
+      "path": "/tournament/:id/overview"
+    },
+    {
+      "path": "/tournament/:id/clock"
+    },
+    {
+      "path": "/clock"
+    },
+    {
+      "path": "/profile"
+    },
+    {
+      "path": "/clubs"
+    },
+    {
+      "path": "/clubs/demo"
+    },
+    {
+      "path": "/clubs/leaderboard"
+    },
+    {
+      "path": "/clubs/:id/manage"
+    },
+    {
+      "path": "/clubs/:id/home"
+    },
+    {
+      "path": "/clubs/:clubId/meetup/:eventId"
+    },
+    {
+      "path": "/clubs/:clubId/meetup/:eventId/rsvp-form/builder"
+    },
+    {
+      "path": "/checkin/:eventId"
+    },
+    {
+      "path": "/rsvp/:slug"
+    },
+    {
+      "path": "/clubs/:id/messages"
+    },
+    {
+      "path": "/join-club/code/:code"
+    },
+    {
+      "path": "/join-club/:clubId"
+    },
+    {
+      "path": "/clubs/:id"
+    },
+    {
+      "path": "/tournament/:id/broadcast-console"
+    },
+    {
+      "path": "/tournament/:id/broadcast/:boardNumber"
+    },
+    {
+      "path": "/live/board/:slug/display"
+    },
+    {
+      "path": "/live/board/:slug"
+    },
+    {
+      "path": "/league"
+    },
+    {
+      "path": "/league/new"
+    },
+    {
+      "path": "/league-demo"
+    },
+    {
+      "path": "/league/:leagueId/history"
+    },
+    {
+      "path": "/leagues/:leagueId/history"
+    },
+    {
+      "path": "/league/:leagueId"
+    },
+    {
+      "path": "/leagues/:leagueId"
+    },
+    {
+      "path": "/prep/analysis"
+    },
+    {
+      "path": "/prep/:username"
+    },
+    {
+      "path": "/prep"
+    },
+    {
+      "path": "/games"
+    },
+    {
+      "path": "/record"
+    },
+    {
+      "path": "/record/camera"
+    },
+    {
+      "path": "/game/join/:token"
+    },
+    {
+      "path": "/otb/leaderboard"
+    },
+    {
+      "path": "/game/:gameId/analysis"
+    },
+    {
+      "path": "/training"
+    },
+    {
+      "path": "/invite/:token"
+    },
+    {
+      "path": "/live/:slug"
+    },
+    {
+      "path": "/tournament/:id/analytics"
+    },
+    {
+      "path": "/openings/:openingSlug/study/:lineSlug"
+    },
+    {
+      "path": "/openings/demo/:slug"
+    },
+    {
+      "path": "/openings/demo"
+    },
+    {
+      "path": "/openings/:slug"
+    },
+    {
+      "path": "/openings"
+    },
+    {
+      "path": "/repertoire/:id"
+    },
+    {
+      "path": "/repertoire"
+    },
+    {
+      "path": "/pricing"
+    },
+    {
+      "path": "/terms"
+    },
+    {
+      "path": "/pro/success"
+    },
+    {
+      "path": "/admin/staff"
+    },
+    {
+      "path": "/blog/:slug"
+    },
+    {
+      "path": "/blog"
+    },
+    {
+      "path": "/recap/:slug"
+    },
+    {
+      "path": "/admin/openings"
+    },
+    {
+      "path": "/tournaments/new"
+    },
+    {
+      "path": "/create"
+    },
+    {
+      "path": "/tools"
+    }
+  ]
+}
