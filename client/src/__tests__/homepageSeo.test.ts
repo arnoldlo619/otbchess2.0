@@ -10,7 +10,7 @@ const home = readFileSync(resolve(process.cwd(), "client/src/pages/Home.tsx"), "
 const seo = home.match(/usePageMeta\(\{\s*title: "([^"]+)",\s*description: "([^"]+)",\s*keywords: "([^"]+)",\s*path: "\/"/);
 if (!seo) throw new Error("Homepage SEO configuration missing");
 const [, title, description, keywords] = seo;
-const heading = "Chess tournaments and leagues for local chess clubs";
+const heading = "For the Chess Clubs.";
 
 function expectLimits() {
   expect(document.title.length).toBeGreaterThanOrEqual(30);

@@ -17,7 +17,7 @@ test("homepage metadata and descriptive H2 satisfy every strict SEO limit", asyn
   const keywords = seo.keywords[0].split(",").map((keyword) => keyword.trim()).filter(Boolean);
   expect(keywords.length).toBeGreaterThanOrEqual(3);
   expect(keywords.length).toBeLessThanOrEqual(8);
-  const heading = page.getByRole("heading", { level: 2, name: "Chess tournaments and leagues for local chess clubs", exact: true });
+  const heading = page.getByRole("heading", { level: 2, name: "For the Chess Clubs.", exact: true });
   await expect(heading).toBeVisible();
   expect((await heading.innerText()).trim().length).toBeLessThanOrEqual(80);
 });
