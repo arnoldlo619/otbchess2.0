@@ -9,7 +9,7 @@ fs.mkdirSync(evidenceDir, { recursive: true });
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).filter({ visible: true });
 const categories = ["Date & venue", "Competition", "Clock", "Ratings", "Name & cover"];
 
-for (const width of [390, 768, 1440]) {
+for (const width of [390, 768, 1440, 1920]) {
   for (const theme of ["light", "dark"]) {
     test(`Quickstart header ${width}px ${theme}`, async ({ browser }) => {
       const context = await browser.newContext({ viewport: { width, height: 900 }, hasTouch: true, reducedMotion: "reduce", serviceWorkers: "block" });
@@ -20,7 +20,9 @@ for (const width of [390, 768, 1440]) {
       page.on("pageerror", error => errors.push({ message: error.message, stack: error.stack }));
       let authenticated = false;
       const user = { id: "910001", displayName: "Private wizard QA", isGuest: true, email: "", isPro: false };
-      await context.addInitScript(theme => localStorage.setItem("theme", theme), theme);
+      await context.addInitScript(theme => {
+        if (location.origin === "http://127.0.0.1:3000") localStorage.setItem("theme", theme);
+      }, theme);
       await context.route("**/api/**", async route => {
         const request = route.request();
         const pathname = new URL(request.url()).pathname;
@@ -54,6 +56,20 @@ for (const width of [390, 768, 1440]) {
         const cbox = (await content.boundingBox())!;
         expect(hbox.y + hbox.height).toBeLessThanOrEqual(cbox.y + 1);
         expect(hbox.y).toBeLessThan(150);
+        const rail = (await region.boundingBox())!;
+        const categoryNav = (await header.getByRole("navigation", { name: "Settings categories" }).boundingBox())!;
+        expect(Math.abs(categoryNav.x - rail.x)).toBeLessThan(1);
+        expect(Math.abs(categoryNav.width - rail.width)).toBeLessThan(1);
+        if (width >= 1024) {
+          for (const id of ["wizard-desktop-header-rail", "wizard-desktop-footer-rail"]) {
+            const box = (await page.getByTestId(id).boundingBox())!;
+            expect(Math.abs(box.x - rail.x)).toBeLessThan(1);
+            expect(Math.abs(box.width - rail.width)).toBeLessThan(1);
+          }
+          const createBox = (await button(page, "Create tournament").boundingBox())!;
+          expect(Math.abs(createBox.x + createBox.width - rail.x - rail.width)).toBeLessThan(1);
+          expect((await button(page, "Back to options").boundingBox())!.height).toBeGreaterThanOrEqual(44);
+        }
         await page.getByLabel("Tournament Rounds", { exact: true }).selectOption("7");
         await page.getByLabel("Maximum Players", { exact: true }).selectOption("24");
         if (width === 1440) await page.screenshot({ path: `${evidenceDir}/desktop-${theme}.png` });
@@ -68,7 +84,18 @@ for (const width of [390, 768, 1440]) {
           await expect(target).toHaveAttribute("aria-pressed", "true");
           await expect(header.locator('[aria-pressed="true"]')).toHaveCount(1);
           await expect(region.getByRole("heading", { name: category, exact: true })).toBeVisible();
-          if (category === "Date & venue") await page.getByLabel("Tournament location", { exact: true }).fill("Retained private venue");
+          if (category === "Date & venue") {
+            await page.getByLabel("Tournament location", { exact: true }).fill("Retained private venue");
+            const description = region.locator("textarea");
+            const descriptionGroup = description.locator("..");
+            await description.scrollIntoViewIfNeeded();
+            const labelBox = (await descriptionGroup.locator("label").boundingBox())!;
+            const fieldBox = (await description.boundingBox())!;
+            expect(fieldBox.y - labelBox.y - labelBox.height).toBeLessThanOrEqual(12);
+            const dateCard = region.getByLabel("Tournament date").locator("../../../..");
+            await expect(dateCard).toHaveCSS("padding-top", width < 640 ? "20px" : "24px");
+            await page.screenshot({ path: `${evidenceDir}/date-venue-${width}-${theme}.png` });
+          }
           if (category === "Clock") await region.getByRole("button", { name: "15+10 Rapid", exact: true }).click();
         }
         await expect(name).toHaveCount(1);

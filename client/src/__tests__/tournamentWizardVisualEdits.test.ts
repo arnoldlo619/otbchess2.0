@@ -47,9 +47,18 @@ describe("Tournament Wizard visual edits", () => {
       wizardSource.indexOf("// ─── Step 1: Details"),
     );
 
-    expect(onboarding).toContain("max-w-3xl rounded-[24px] p-6 sm:p-9");
+    expect(onboarding).toContain("max-w-3xl rounded-[24px] p-5 sm:p-6");
     expect(onboarding).toContain('className="h-14 w-full appearance-none rounded-2xl px-4 text-base font-semibold outline-none"');
     expect(onboarding).toContain("min-h-[132px] p-5");
     expect(onboarding).toContain('className="mt-1 text-sm leading-relaxed"');
+  });
+
+  it("aligns header, form and desktop actions on one rail without changing the contextual hero", () => {
+    expect(wizardSource).toContain('data-testid="wizard-desktop-header-rail"');
+    expect(wizardSource).toContain('data-testid="wizard-desktop-footer-rail"');
+    expect(wizardSource).toContain('className="mx-auto w-full max-w-3xl py-6 sm:py-8 pb-7"');
+    expect(wizardSource).toContain('className="hidden lg:flex lg:w-[32%] xl:w-[34%] flex-shrink-0"');
+    expect(wizardSource).toContain('aria-label="Back to mode selection"');
+    expect(wizardSource).toContain('className="absolute left-1/2 -translate-x-1/2 flex items-center gap-1.5"');
   });
 });

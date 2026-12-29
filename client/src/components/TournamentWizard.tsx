@@ -2908,7 +2908,7 @@ function SegmentedOnboardingStep({
   const sectionStyle = {
     background: isDark ? "rgba(255,255,255,0.035)" : "#FFFFFF",
     border: `1px solid ${isDark ? "rgba(255,255,255,0.10)" : "#E4E9E4"}`,
-    boxShadow: isDark ? "0 18px 42px rgba(0,0,0,0.16)" : "0 16px 34px rgba(32,61,42,0.07)",
+    boxShadow: isDark ? "0 4px 16px rgba(0,0,0,0.12)" : "0 4px 16px rgba(32,61,42,0.04)",
   };
   const selectedColor = isDark ? "#A8DAB5" : T.green;
   const selectionStyle = (active: boolean) => ({
@@ -2944,7 +2944,7 @@ function SegmentedOnboardingStep({
   };
 
   const card = (content: React.ReactNode) => (
-    <div className="mx-auto w-full max-w-3xl rounded-[24px] p-6 sm:p-9" style={sectionStyle}>
+    <div className="mx-auto w-full max-w-3xl rounded-[24px] p-5 sm:p-6" style={sectionStyle}>
       {content}
     </div>
   );
@@ -3965,7 +3965,7 @@ function QuickstartSettingsHeader({ settingsStep, onSelect, onBack, isDark, sele
   return (
     <header aria-label="Quickstart settings navigation" className="shrink-0 border-b px-5 pt-3 sm:px-12 lg:px-16 xl:px-20" style={{ background: isDark ? T.dPanel : "#FFFFFF", borderColor: isDark ? T.dBorder : T.lBorder }}>
       <div className="mx-auto w-full max-w-3xl">
-        <button type="button" onClick={onBack} className="mb-1 flex min-h-11 items-center gap-2 rounded-lg text-sm font-semibold transition-colors hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" style={{ color: isDark ? T.dSub : T.lSub }}>
+        <button type="button" onClick={onBack} className="flex min-h-11 items-center gap-2 rounded-lg text-sm font-semibold transition-colors hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" style={{ color: isDark ? T.dSub : T.lSub }}>
           <ChevronLeft aria-hidden="true" className="h-4 w-4" />Back to Quick setup
         </button>
         <nav aria-label="Settings categories" className="overflow-x-auto" style={{ touchAction: "pan-x" }}>
@@ -4004,8 +4004,10 @@ function QuickstartSetup({ data, onChange, isDark, ownedClubs, loadingClubs, edi
         <SegmentedOnboardingStep step={settingsStep} data={data} onChange={onChange} isDark={isDark} ownedClubs={ownedClubs} loadingClubs={loadingClubs} />
         {settingsStep === 1 && <>
           <SegmentedOnboardingStep step={2} data={data} onChange={onChange} isDark={isDark} ownedClubs={ownedClubs} loadingClubs={loadingClubs} />
-          <Label isDark={isDark} hint="optional">Description</Label>
-          <TextArea value={data.description} onChange={(description) => onChange({ description })} placeholder="Prizes, dress code, parking info…" isDark={isDark} />
+          <div className="[&>div:first-child]:mb-2">
+            <Label isDark={isDark} hint="optional">Description</Label>
+            <TextArea value={data.description} onChange={(description) => onChange({ description })} placeholder="Prizes, dress code, parking info…" isDark={isDark} />
+          </div>
         </>}
         <LargeEventPlan data={data} isDark={isDark} />
       </section>
@@ -5143,13 +5145,13 @@ export function TournamentWizard({ open, onClose, initialClubId, initialClubName
       </div>
 
       {/* ── Right input panel ── */}
-      <div className="flex-1 flex flex-col relative overflow-hidden" style={{ background: isDark ? T.dPanel : "#FFFFFF", height: "100%", maxHeight: "100dvh", touchAction: mode === "quickstart" && quickstartEditing ? "auto" : "pan-y" }}>
+      <div className="flex-1 min-w-0 flex flex-col relative overflow-hidden" style={{ background: isDark ? T.dPanel : "#FFFFFF", height: "100%", maxHeight: "100dvh", touchAction: mode === "quickstart" && quickstartEditing ? "auto" : "pan-y" }}>
         {/* Progress bar */}
         <ProgressBar step={step} total={totalSteps} isDark={isDark} />
 
         {/* ── Mobile top bar ── */}
         <div
-          className="lg:hidden flex items-center justify-between px-4 pb-3 flex-shrink-0 border-b"
+          className="lg:hidden flex items-center justify-between px-5 pb-3 flex-shrink-0 border-b"
           style={{ paddingTop: "max(0.75rem, env(safe-area-inset-top))", borderColor: isDark ? "rgba(255,255,255,0.07)" : "#F0F0F0" }}
         >
           <div className="flex items-center gap-3">
@@ -5188,21 +5190,24 @@ export function TournamentWizard({ open, onClose, initialClubId, initialClubName
         </div>
 
         {/* ── Desktop top bar ── */}
-        <div className="hidden lg:flex items-center justify-between px-16 xl:px-20 pt-8 pb-0 flex-shrink-0">
-          <div className="flex items-center gap-3">
-            <span className="text-xs font-semibold tracking-widest uppercase" style={{ color: isDark ? T.dMuted : T.lMuted }}>
-              {stepLabel}
-            </span>
+        <div className="hidden lg:block px-16 xl:px-20 pt-6 pb-2 flex-shrink-0">
+          <div data-testid="wizard-desktop-header-rail" className="mx-auto flex w-full max-w-3xl items-center justify-between">
+            <div className="flex items-center gap-3">
+              <span className="text-xs font-semibold tracking-widest uppercase" style={{ color: isDark ? T.dMuted : T.lMuted }}>
+                {stepLabel}
+              </span>
+            </div>
+            <button
+              onClick={() => setMode("select")}
+              aria-label="Back to mode selection"
+              className="w-11 h-11 rounded-full flex items-center justify-center transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+              style={{ background: isDark ? "rgba(255,255,255,0.06)" : "#F3F4F6", color: isDark ? T.dSub : T.lSub }}
+              onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.background = isDark ? "rgba(255,255,255,0.12)" : "#E5E7EB"; }}
+              onMouseLeave={(e) => { (e.currentTarget as HTMLButtonElement).style.background = isDark ? "rgba(255,255,255,0.06)" : "#F3F4F6"; }}
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
-          <button
-            onClick={() => setMode("select")}
-            className="w-9 h-9 rounded-full flex items-center justify-center transition-colors"
-            style={{ background: isDark ? "rgba(255,255,255,0.06)" : "#F3F4F6", color: isDark ? T.dSub : T.lSub }}
-            onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.background = isDark ? "rgba(255,255,255,0.12)" : "#E5E7EB"; }}
-            onMouseLeave={(e) => { (e.currentTarget as HTMLButtonElement).style.background = isDark ? "rgba(255,255,255,0.06)" : "#F3F4F6"; }}
-          >
-            <X className="w-4 h-4" />
-          </button>
         </div>
 
         {mode === "quickstart" && !isShareStep && quickstartEditing && (
@@ -5210,9 +5215,9 @@ export function TournamentWizard({ open, onClose, initialClubId, initialClubName
         )}
 
         {/* Step content */}
-        <div data-testid="tournament-wizard-content" className="flex-1 overflow-y-auto" ref={scrollContainerRef} style={{ WebkitOverflowScrolling: "touch", overscrollBehavior: "contain", scrollPaddingBottom: "8rem", touchAction: "pan-y" }}>
+        <div data-testid="tournament-wizard-content" className="flex-1 min-h-0 overflow-y-auto px-5 sm:px-12 lg:px-16 xl:px-20" ref={scrollContainerRef} style={{ WebkitOverflowScrolling: "touch", overscrollBehavior: "contain", scrollPaddingBottom: "8rem", touchAction: "pan-y" }}>
           <div
-            className="w-full px-5 sm:px-12 lg:px-16 xl:px-20 py-6 sm:py-10 lg:py-12 pb-7"
+            className="mx-auto w-full max-w-3xl py-6 sm:py-8 pb-7"
             key={`${mode}-${step}`}
             style={{ animation: `stepSlideIn${direction > 0 ? "Right" : "Left"} 0.30s cubic-bezier(0.22,1,0.36,1) both` }}
           >
@@ -5252,7 +5257,7 @@ export function TournamentWizard({ open, onClose, initialClubId, initialClubName
 
         {/* ── Mobile bottom nav ── */}
         <div
-          className="lg:hidden flex-shrink-0 flex flex-col gap-2 px-4 border-t"
+          className="lg:hidden flex-shrink-0 flex flex-col gap-2 px-5 border-t"
           style={{
             paddingTop: '0.875rem',
             paddingBottom: 'max(1rem, env(safe-area-inset-bottom))',
@@ -5303,61 +5308,63 @@ export function TournamentWizard({ open, onClose, initialClubId, initialClubName
 
         {/* ── Desktop bottom nav ── */}
         <div
-          className="hidden lg:flex flex-shrink-0 items-center justify-between px-16 xl:px-20 py-5 border-t"
+          className="hidden lg:block flex-shrink-0 px-16 xl:px-20 py-5 border-t"
           style={{ borderColor: isDark ? "rgba(255,255,255,0.08)" : "#F0F0F0", background: isDark ? T.dPanel : "#FFFFFF" }}
         >
-          <button
-            type="button"
-            onClick={handleBack}
-            className="flex items-center gap-1.5 text-sm font-medium rounded-xl transition-all duration-200"
-            style={{ padding: "10px 16px", color: isDark ? T.dSub : T.lSub }}
-            onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.background = isDark ? "rgba(255,255,255,0.06)" : "#F3F4F6"; (e.currentTarget as HTMLButtonElement).style.color = isDark ? T.dText : T.lText; }}
-            onMouseLeave={(e) => { (e.currentTarget as HTMLButtonElement).style.background = "transparent"; (e.currentTarget as HTMLButtonElement).style.color = isDark ? T.dSub : T.lSub; }}
-          >
-            <ChevronLeft className="w-4 h-4" />
-            {step === 0 ? "Back to options" : "Back"}
-          </button>
+          <div data-testid="wizard-desktop-footer-rail" className="relative mx-auto flex w-full max-w-3xl items-center justify-between">
+            <button
+              type="button"
+              onClick={handleBack}
+              className="flex min-h-11 items-center gap-1.5 text-sm font-medium rounded-xl transition-all duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+              style={{ padding: "10px 16px", color: isDark ? T.dSub : T.lSub }}
+              onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.background = isDark ? "rgba(255,255,255,0.06)" : "#F3F4F6"; (e.currentTarget as HTMLButtonElement).style.color = isDark ? T.dText : T.lText; }}
+              onMouseLeave={(e) => { (e.currentTarget as HTMLButtonElement).style.background = "transparent"; (e.currentTarget as HTMLButtonElement).style.color = isDark ? T.dSub : T.lSub; }}
+            >
+              <ChevronLeft className="w-4 h-4" />
+              {step === 0 ? "Back to options" : "Back"}
+            </button>
 
-          <div className="flex items-center gap-1.5">
-            {Array.from({ length: totalSteps }).map((_, i) => (
-              <div
-                key={i}
-                className="rounded-full transition-all duration-300"
-                style={{
-                  width: i === step ? 20 : 6,
-                  height: 6,
-                  background: i === step ? T.green : i < step ? "rgba(77,105,64,0.45)" : isDark ? "rgba(255,255,255,0.15)" : "#D1D5DB",
-                }}
-              />
-            ))}
+            <div aria-hidden="true" className="absolute left-1/2 -translate-x-1/2 flex items-center gap-1.5">
+              {Array.from({ length: totalSteps }).map((_, i) => (
+                <div
+                  key={i}
+                  className="rounded-full transition-all duration-300"
+                  style={{
+                    width: i === step ? 20 : 6,
+                    height: 6,
+                    background: i === step ? T.green : i < step ? "rgba(77,105,64,0.45)" : isDark ? "rgba(255,255,255,0.15)" : "#D1D5DB",
+                  }}
+                />
+              ))}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => handleNext(true)}
+              disabled={!canAdvance}
+              className="flex items-center gap-2 text-sm font-semibold rounded-xl transition-all duration-200"
+              style={{
+                padding: "10px 22px",
+                minHeight: 44,
+                background: canAdvance ? T.green : isDark ? "rgba(255,255,255,0.08)" : "#FBFADA",
+                color: canAdvance ? "#FFFFFF" : isDark ? "rgba(255,255,255,0.25)" : T.lMuted,
+                cursor: canAdvance ? "pointer" : "not-allowed",
+                boxShadow: canAdvance ? `0 4px 14px rgba(77,105,64,0.30)` : "none",
+              }}
+              onMouseEnter={(e) => { if (!canAdvance) return; (e.currentTarget as HTMLButtonElement).style.background = T.greenDark; (e.currentTarget as HTMLButtonElement).style.transform = "translateY(-1px)"; (e.currentTarget as HTMLButtonElement).style.boxShadow = "0 6px 20px rgba(77,105,64,0.40)"; }}
+              onMouseLeave={(e) => { if (!canAdvance) return; (e.currentTarget as HTMLButtonElement).style.background = T.green; (e.currentTarget as HTMLButtonElement).style.transform = "translateY(0)"; (e.currentTarget as HTMLButtonElement).style.boxShadow = "0 4px 14px rgba(77,105,64,0.30)"; }}
+            >
+              {creating ? (
+                <><Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />Syncing…</>
+              ) : isShareStep ? (
+                <><ArrowRight className="w-4 h-4" /> Go to Tournament</>
+              ) : isCreateStep ? (
+                <><CheckCircle2 className="w-4 h-4" /> Create tournament</>
+              ) : (
+                <>Continue <ChevronRight className="w-4 h-4" /></>
+              )}
+            </button>
           </div>
-
-          <button
-            type="button"
-            onClick={() => handleNext(true)}
-            disabled={!canAdvance}
-            className="flex items-center gap-2 text-sm font-semibold rounded-xl transition-all duration-200"
-            style={{
-              padding: "10px 22px",
-              minHeight: 44,
-              background: canAdvance ? T.green : isDark ? "rgba(255,255,255,0.08)" : "#FBFADA",
-              color: canAdvance ? "#FFFFFF" : isDark ? "rgba(255,255,255,0.25)" : T.lMuted,
-              cursor: canAdvance ? "pointer" : "not-allowed",
-              boxShadow: canAdvance ? `0 4px 14px rgba(77,105,64,0.30)` : "none",
-            }}
-            onMouseEnter={(e) => { if (!canAdvance) return; (e.currentTarget as HTMLButtonElement).style.background = T.greenDark; (e.currentTarget as HTMLButtonElement).style.transform = "translateY(-1px)"; (e.currentTarget as HTMLButtonElement).style.boxShadow = "0 6px 20px rgba(77,105,64,0.40)"; }}
-            onMouseLeave={(e) => { if (!canAdvance) return; (e.currentTarget as HTMLButtonElement).style.background = T.green; (e.currentTarget as HTMLButtonElement).style.transform = "translateY(0)"; (e.currentTarget as HTMLButtonElement).style.boxShadow = "0 4px 14px rgba(77,105,64,0.30)"; }}
-          >
-            {creating ? (
-              <><Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />Syncing…</>
-            ) : isShareStep ? (
-              <><ArrowRight className="w-4 h-4" /> Go to Tournament</>
-            ) : isCreateStep ? (
-              <><CheckCircle2 className="w-4 h-4" /> Create tournament</>
-            ) : (
-              <>Continue <ChevronRight className="w-4 h-4" /></>
-            )}
-          </button>
         </div>
       </div>
 
