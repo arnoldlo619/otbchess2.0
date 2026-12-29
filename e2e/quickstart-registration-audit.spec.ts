@@ -153,6 +153,12 @@ async function tap(page: Page, name: string | RegExp) {
   expect(geometry.unoccluded).toBe(true); expect(geometry.height).toBeGreaterThanOrEqual(44);
   await page.touchscreen.tap(geometry.x, geometry.y); return geometry;
 }
+async function quickstartReview(page: Page) {
+  for (const name of ["Date & venue", "Competition", "Clock", "Ratings", "Review & create"]) {
+    await tap(page, "Continue");
+    await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
+  }
+}
 async function resolved(page: Page, api: PrivateInMemoryFixtureApi, manual = false, code = "AB-CD_E7") {
   await page.goto(manual ? "/join" : `/join/${code}`);
   if (manual) { await page.getByLabel("Tournament Code", { exact: true }).fill(code); await visibleButton(page, "Continue").click(); }
@@ -189,8 +195,10 @@ test.describe("Quickstart registration private browser audit", () => {
         await host.page.goto("/?action=create"); await expect(host.page.getByRole("dialog", { name: "Create a Tournament", exact: true })).toBeVisible();
         const start = performance.now(); await host.page.getByRole("button", { name: "Quickstart. Quick setup", exact: true }).click();
         await host.page.getByLabel("Tournament name", { exact: true }).fill(`Private quick sample ${index + 1}`);
+        await quickstartReview(host.page);
         await expect(host.page.getByText("10+5", { exact: true }).first()).toBeVisible();
-        await expect(host.page.getByRole("button", { name: "Edit tournament format, rounds and capacity" })).toContainText("Swiss · 5 rounds · 16 players");
+        await expect(host.page.getByRole("region", { name: "Review & create", exact: true })).toContainText("Swiss · 5 rounds");
+        await expect(host.page.getByRole("region", { name: "Review & create", exact: true })).toContainText("16 players");
         expect(api.captures.filter(item => item.pathname === "/api/auth/guest")).toHaveLength(0);
         if (index === 0) await save(host.page, "quickstart-mobile-light");
         await tap(host.page, "Create tournament");
@@ -217,15 +225,20 @@ test.describe("Quickstart registration private browser audit", () => {
     const api = new PrivateInMemoryFixtureApi(); const host = await session(browser, api, "custom-host", true); let participant: Session | undefined;
     try {
       await host.page.goto("/?action=create"); await host.page.getByRole("button", { name: "Quickstart. Quick setup", exact: true }).click();
-      await host.page.getByLabel("Tournament name", { exact: true }).fill("Private custom resumed"); await visibleButton(host.page, "Edit settings").click();
+      await host.page.getByLabel("Tournament name", { exact: true }).fill("Private custom resumed"); await tap(host.page, "Continue");
+      await host.page.getByLabel("Tournament location", { exact: true }).fill("Retained private venue"); await tap(host.page, "Continue");
       await host.page.getByLabel("Tournament Rounds", { exact: true }).selectOption("7"); await host.page.getByLabel("Maximum Players", { exact: true }).selectOption("24");
-      await visibleButton(host.page, "Clock").click(); await host.page.getByRole("button", { name: "15+10 Rapid", exact: true }).click();
-      await visibleButton(host.page, "Date & venue").click(); await host.page.getByLabel("Tournament location", { exact: true }).fill("Retained private venue");
-      await host.page.reload(); await expect(host.page.getByLabel("Tournament name", { exact: true })).toHaveValue("Private custom resumed");
-      await expect(host.page.getByRole("button", { name: "Edit tournament format, rounds and capacity" })).toContainText("Swiss · 7 rounds · 24 players");
+      await tap(host.page, "Continue"); await host.page.getByRole("button", { name: "15+10 Rapid", exact: true }).click();
+      await tap(host.page, "Continue"); await tap(host.page, "Continue");
+      await host.page.reload(); await expect(host.page.getByRole("region", { name: "Review & create", exact: true })).toContainText("Private custom resumed");
+      await expect(host.page.getByRole("region", { name: "Review & create", exact: true })).toContainText("Swiss · 7 rounds");
+      await expect(host.page.getByRole("region", { name: "Review & create", exact: true })).toContainText("24 players");
       await expect(host.page.getByText("15+10", { exact: true })).toBeVisible();
+      await host.page.getByRole("navigation", { name: "Tournament setup steps" }).getByRole("button", { name: /Name & cover$/ }).click();
       await visibleButton(host.page, "Back to options").click(); await host.page.getByRole("button", { name: "Quickstart. Quick setup", exact: true }).click();
-      await expect(host.page.getByRole("button", { name: "Edit tournament format, rounds and capacity" })).toContainText("7 rounds · 24 players");
+      await expect(host.page.getByLabel("Tournament name", { exact: true })).toHaveValue("Private custom resumed");
+      await quickstartReview(host.page);
+      await expect(host.page.getByRole("region", { name: "Review & create", exact: true })).toContainText("24 players");
       api.dropCreateAck = true; await tap(host.page, "Create tournament"); await expect(host.page.getByText("Sharing is not ready yet", { exact: true })).toBeVisible();
       const first = api.captures.find(item => item.pathname === "/api/auth/user/tournaments" && item.method === "POST")!;
       const pending = await host.page.evaluate(() => JSON.parse(localStorage.getItem("otb-tournament-wizard-draft-v1:standalone") ?? "null"));
@@ -246,8 +259,12 @@ test.describe("Quickstart registration private browser audit", () => {
       await host.page.keyboard.press("Escape");
       await host.page.getByRole("button", { name: "Quickstart. Quick setup", exact: true }).click();
       await expect(host.page.getByLabel("Tournament name", { exact: true })).toHaveValue(config.name);
-      await expect(host.page.getByRole("button", { name: "Edit tournament format, rounds and capacity" })).toContainText("Swiss · 5 rounds · 16 players");
-      await visibleButton(host.page, "Edit settings").click(); await visibleButton(host.page, "Date & venue").click(); await expect(host.page.getByLabel("Tournament location", { exact: true })).toHaveValue(config.venue);
+      await tap(host.page, "Continue"); await expect(host.page.getByLabel("Tournament location", { exact: true })).toHaveValue(config.venue);
+      await tap(host.page, "Continue");
+      await expect(host.page.getByLabel("Tournament Format", { exact: true })).toHaveValue("swiss");
+      await expect(host.page.getByLabel("Tournament Rounds", { exact: true })).toHaveValue("5");
+      await expect(host.page.getByLabel("Maximum Players", { exact: true })).toHaveValue("16");
+      for (const name of ["Clock", "Ratings", "Review & create"]) { await tap(host.page, "Continue"); await expect(host.page.getByRole("heading", { name, exact: true })).toBeVisible(); }
       await tap(host.page, "Create tournament"); await expect(host.page.getByRole("region", { name: "Tournament invite" })).toBeVisible();
       const created = [...api.events.values()].find(event => event.config.name === config.name)!;
       expect(created.config).toMatchObject({ format: "swiss", rounds: 5, maxPlayers: 16, name: config.name, venue: config.venue });
@@ -368,6 +385,7 @@ test.describe("Quickstart registration private browser audit", () => {
     try {
       await host.page.goto("/?action=create"); await host.page.getByRole("button", { name: "Quickstart. Quick setup", exact: true }).click();
       await host.page.getByLabel("Tournament name", { exact: true }).fill("Private desktop target audit");
+      await quickstartReview(host.page);
       const geometry = await visibleButton(host.page, "Create tournament").boundingBox();
       await evidence(info, api, { viewport: { width: 1440, height: 1000 }, geometry });
       await tap(host.page, "Create tournament"); await expect(host.page.getByRole("region", { name: "Tournament invite" })).toBeVisible();

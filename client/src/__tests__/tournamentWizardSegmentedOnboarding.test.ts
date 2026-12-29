@@ -20,7 +20,7 @@ const shareSource = wizardSource.slice(
 );
 
 describe("Tournament Wizard segmented onboarding", () => {
-  it("keeps seven focused questions for Large Event and Quads, with one setup screen for Quickstart", () => {
+  it("keeps seven focused questions for Large Event and Quads, with six guided screens for Quickstart", () => {
     const stages = wizardSource.slice(
       wizardSource.indexOf("const ONBOARDING_STEPS = ["),
       wizardSource.indexOf("] as const;", wizardSource.indexOf("const ONBOARDING_STEPS = [")),
@@ -36,27 +36,45 @@ describe("Tournament Wizard segmented onboarding", () => {
     expect(stages.match(/label:/g)).toHaveLength(7);
     expect(wizardSource).toContain('const isSegmentedMode = mode === "large_event" || mode === "quads"');
     expect(wizardSource).toContain("const segmentedStepCount = ONBOARDING_STEPS.length + 1");
-    expect(wizardSource).toContain("const quickstartStepCount = 2;");
+    expect(wizardSource).toContain("const quickstartStepCount = QUICKSTART_STEPS.length + 1;");
+    const quickstartSteps = wizardSource.slice(wizardSource.indexOf("const QUICKSTART_STEPS = ["), wizardSource.indexOf("function QuickstartStepsHeader"));
+    expect(quickstartSteps.match(/label:/g)).toHaveLength(6);
+    for (const label of ["Name & cover", "Date & venue", "Competition", "Clock", "Ratings", "Review & create"]) expect(quickstartSteps).toContain(`label: "${label}"`);
   });
 
-  it("renders Quickstart name, effective clock and editable summary without requiring the focused questions", () => {
+  it("guides Quickstart through visible settings without a collapsed editor or early-create shortcut", () => {
     expect(wizardSource).toContain('mode === "quickstart" && !isShareStep && <QuickstartSetup');
     expect(wizardSource).toContain("isSegmentedMode && !isShareStep && (");
-    expect(quickstartSource).toContain('ariaLabel="Tournament name"');
-    expect(quickstartSource).toContain("{data.timeBase}+{data.timeIncrement}");
-    expect(quickstartSource).toContain("{getTournamentFormatLabel(data.format)} · {data.rounds} rounds · {data.maxPlayers} players");
-    expect(quickstartSource).toContain('aria-label="Edit tournament format, rounds and capacity"');
-    expect(quickstartSource).toContain("Edit settings<ChevronRight");
-    expect(quickstartSource).toContain("if (editing) {");
-    expect(quickstartSource).toContain("<SegmentedOnboardingStep step={settingsStep}");
-    const header = wizardSource.slice(wizardSource.indexOf("function QuickstartSettingsHeader"), wizardSource.indexOf("function QuickstartSetup"));
-    expect(header).toContain('aria-label="Quickstart settings navigation"');
-    expect(header).toContain('aria-label="Settings categories"');
-    expect(header).toContain("Back to Quick setup");
-    expect(quickstartSource).not.toContain('aria-label="Settings categories"');
-    expect(wizardSource.indexOf("<QuickstartSettingsHeader settingsStep=")).toBeLessThan(wizardSource.indexOf('data-testid="tournament-wizard-content"'));
-    expect(quickstartSource).not.toContain("Continue");
+    expect(quickstartSource).toContain('aria-labelledby="quickstart-step-title"');
+    expect(quickstartSource).toContain("<SegmentedOnboardingStep step={current.step}");
+    expect(quickstartSource).toContain("<SegmentedOnboardingStep step={2}");
+    expect(quickstartSource).toContain("Description</Label>");
+    expect(quickstartSource).toContain("Check your selections, then create your tournament.");
+    expect(wizardSource).not.toContain("quickstartEditing");
+    expect(wizardSource).not.toContain("Edit settings<ChevronRight");
+    const header = wizardSource.slice(wizardSource.indexOf("function QuickstartStepsHeader"), wizardSource.indexOf("function QuickstartSetup"));
+    expect(header).toContain('aria-label="Quickstart step navigation"');
+    expect(header).toContain('aria-label="Tournament setup steps"');
+    expect(header).toContain('aria-current={active ? "step" : undefined}');
+    expect(header).toContain("disabled={index > step}");
+    expect(wizardSource.indexOf("<QuickstartStepsHeader step=")).toBeLessThan(wizardSource.indexOf('data-testid="tournament-wizard-content"'));
     expect(wizardSource).not.toContain('mode === "quickstart" && step === 0 && <QuickstartForm');
+  });
+
+  it("versions guided progress while restoring frozen Quickstart attempts directly to sharing", () => {
+    expect(wizardSource).toContain("quickstartFlowVersion?: 2");
+    expect(wizardSource).toContain("draft?.quickstartFlowVersion === 2 && Number.isInteger(draft.step)");
+    expect(wizardSource).toContain("Math.max(0, Math.min(draft.step, QUICKSTART_STEPS.length - 1))");
+    expect(wizardSource).toContain('entryMode === "quickstart" ? QUICKSTART_STEPS.length');
+    expect(wizardSource).toContain('original === "quickstart" ? QUICKSTART_STEPS.length');
+    expect(wizardSource).toContain("quickstartFlowVersion: 2, step: shareStep");
+  });
+
+  it("focuses the guided heading and requires explicit final creation rather than Enter or swipe", () => {
+    expect(wizardSource).toContain("quickstartHeadingRef.current?.focus({ preventScroll: true })");
+    expect(wizardSource).toContain("if (explicitCreate) void registerTournamentNow()");
+    expect(wizardSource).toContain('e.key === "Enter" && canAdvance && !isCreateStep');
+    expect(wizardSource).toContain(".wizard-step-content { animation: none !important; }");
   });
 
   it("restores explicit entry identity before inferring older aliased drafts and keeps Schedule separate", () => {

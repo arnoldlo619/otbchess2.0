@@ -136,7 +136,12 @@ test.describe("Tournament-day normal persistence rehearsal", () => {
       await button(host.page, "Back to options").click();
       await button(host.page, "Quickstart. Quick setup").click();
       await host.page.getByLabel("Tournament name", { exact: true }).fill(`Private door rehearsal ${run}`);
-      await expect(button(host.page, "Edit tournament format, rounds and capacity")).toContainText("Swiss · 5 rounds · 16 players");
+      for (const name of ["Date & venue", "Competition", "Clock", "Ratings", "Review & create"]) {
+        await tap(host.page, "Continue");
+        await expect(host.page.getByRole("heading", { name, exact: true })).toBeVisible();
+      }
+      await expect(host.page.getByRole("region", { name: "Review & create", exact: true })).toContainText("Swiss · 5 rounds");
+      await expect(host.page.getByRole("region", { name: "Review & create", exact: true })).toContainText("16 players");
       await expect(host.page.getByText("10+5", { exact: true }).first()).toBeVisible();
       const createResponse = host.page.waitForResponse(response => response.url().endsWith("/api/auth/user/tournaments") && response.request().method() === "POST", { timeout: 30000 });
       await tap(host.page, "Create tournament"); const created = await (await createResponse).json(); id = created.config.id;

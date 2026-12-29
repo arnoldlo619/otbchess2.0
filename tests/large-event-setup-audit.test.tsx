@@ -29,6 +29,7 @@ import { addPlayerToTournament, loadTournamentState } from "../client/src/lib/di
 
 type DraftFixture = {
   mode: string;
+  quickstartFlowVersion?: 2;
   step: number;
   data: Record<string, unknown> & { rounds: number; swissRounds?: number; maxPlayers: number; format: string };
 };
@@ -80,12 +81,16 @@ async function startSettings(mode = "Large Event") {
   await act(async () => { vi.advanceTimersByTime(220); });
   change("Tournament name", "December Audit Open");
   if (mode === "Quickstart") {
-    expect(screen.getByText("Swiss · 5 rounds · 16 players")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Continue", exact: true })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Edit settings", exact: true }));
-    fireEvent.click(screen.getByRole("button", { name: "Date & venue", exact: true }));
+    expect(screen.getByRole("region", { name: "Name & cover" })).toBeTruthy();
+    expect(screen.getByRole("navigation", { name: "Tournament setup steps" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Create tournament" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Edit settings" })).toBeNull();
+    next();
+    expect(screen.getByLabelText("Tournament date")).toBeTruthy();
     change("Tournament location", "Audit Chess Hall");
-    fireEvent.click(screen.getByRole("button", { name: "Competition", exact: true }));
+    next();
+    expect(screen.getByText("Swiss · 5 rounds · up to 16 players.")).toBeTruthy();
+    expect(draft()).toMatchObject({ quickstartFlowVersion: 2, step: 2 });
     return;
   }
   next(); // date is prefilled by the selected format
@@ -95,15 +100,18 @@ async function startSettings(mode = "Large Event") {
 }
 
 function finishReview(mode = "Large Event") {
+  next();
+  const clock = screen.getByRole("button", { name: /10\+5\s*Rapid/ });
+  if (mode === "Quickstart") expect(clock.getAttribute("aria-pressed")).toBe("true");
+  fireEvent.click(clock);
+  next();
+  next();
   if (mode === "Quickstart") {
-    fireEvent.click(screen.getByRole("button", { name: "Clock", exact: true }));
-    fireEvent.click(screen.getByRole("button", { name: /10\+5\s*Rapid/ }));
-    return;
+    expect(screen.getByRole("region", { name: "Review & create" })).toBeTruthy();
+    expect(draft().step).toBe(5);
   }
-  next();
-  fireEvent.click(screen.getByRole("button", { name: /10\+5\s*Rapid/ }));
-  next();
-  next();
+  expect(mocks.authFetch).not.toHaveBeenCalled();
+  expect(mocks.loginAsGuest).not.toHaveBeenCalled();
 }
 
 function selectedOption(label: string) {
