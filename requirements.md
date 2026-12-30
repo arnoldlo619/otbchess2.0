@@ -33,3 +33,9 @@ Design reference: [Eventbrite creating an event](https://mobbin.com/flows/864b89
 ## Demo league landing
 
 Users entering `/league-demo` first see Standings with Bracket Display selected. Preserve the existing bracket design, Standings Table toggle, other demo tabs and all live-league landing behavior.
+
+## Tournament roster CSV import
+
+The director's existing CSV importer accepts `name,username` with optional `elo`, via file upload or paste. Preserve comma/tab formats, optional/reordered headers, quoted fields and existing username-based upserts. Validate supplied ratings as whole numbers in 100–3500. For a new player without ELO, use the existing Chess.com lookup and selected Rapid/Blitz rating policy; disclose the established 1200 fallback for accounts with no ratings. For an existing player with omitted ELO, retain their current rating. Keep supplied names and explicit ratings.
+
+Only explicit import adds or updates players through existing director callbacks. Block duplicate clicks and conflicting controls during bounded-concurrency lookups. Keep failed/invalid rows readable and retryable without re-importing successful rows or inventing ratings on lookup failure. Preserve tournament results, round pairings, registration/late-entry policies and server-save behavior. No dependencies, schema changes, real test-data writes or unrelated UI redesign.

@@ -23,3 +23,7 @@ Puzzle Relay is retired at new-event creation and gameplay mutation API boundari
 ## Demo league landing
 
 `LeagueDemo.tsx` initializes its local `activeTab` to `standings` and `standingsView` to `bracket`, rendering the existing LeagueBracket immediately on entry. Existing tab handlers and live LeagueDashboard initialization remain unchanged; no routing, storage or API changes are needed.
+
+## Tournament roster CSV import
+
+`rosterCsv.ts` uses the already-installed Papa Parse for standard CSV/TSV quoting, header mapping, strict supplied-rating validation and normalized username deduplication. Missing ELO is represented explicitly, not rejected or silently converted to zero. `AddPlayerModal` resolves missing new-player ratings through existing playerLookup helpers with bounded concurrency, preserves omitted existing ratings, and submits through unchanged onAdd/onBulkUpsert callbacks. An import busy guard prevents repeat activation/closing or source changes; successful rows are removed from both source and preview while failed rows remain for retry. Existing director state owns all roster and tournament persistence.
