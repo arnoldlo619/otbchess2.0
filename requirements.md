@@ -29,3 +29,7 @@ The event-type chooser shows both supported options fully, stacked on mobile and
 Club Meetup creation guides owners through Event details (title, optional description and cropped cover), Date & place (local date/time, venue/address and existing one-time/weekly/biweekly/monthly cadence), then Review & publish. Back and earlier-step navigation preserve choices. Show readable labels, inline validation, accessible keyboard focus, 44px controls and mobile-safe sticky actions. Only the final explicit Publish action creates events. Keep the canonical server-confirmed creation, recurrence generation, feed callback and redirect to the created event, with an honest retryable failure state. Club Tournament continues into the existing tournament setup unchanged.
 
 Design reference: [Eventbrite creating an event](https://mobbin.com/flows/864b8936-698a-4f41-a935-629c6de23ac5?tab=screens), including [the grouped event builder and preview](https://mobbin.com/screens/809bf39f-8305-4ecb-b2ae-be967286b051). Borrow interaction hierarchy, not Eventbrite branding or unsupported ticket/payment features. No new dependencies, payments, schema changes, production test writes or unrelated cleanup.
+
+## Demo league landing
+
+Users entering `/league-demo` first see Standings with Bracket Display selected. Preserve the existing bracket design, Standings Table toggle, other demo tabs and all live-league landing behavior.

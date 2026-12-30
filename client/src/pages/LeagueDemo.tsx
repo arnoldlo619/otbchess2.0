@@ -177,10 +177,10 @@ export default function LeagueDemo() {
   const [, navigate] = useLocation();
   const { theme } = useTheme();
   const isDark = theme === "dark";
-  const [activeTab, setActiveTab] = useState<TabId>("overview");
+  const [activeTab, setActiveTab] = useState<TabId>("standings");
   const [sidebarHovered, setSidebarHovered] = useState(false);
   const [sidebarKeyboardExpanded, setSidebarKeyboardExpanded] = useState(false);
-  const [standingsView, setStandingsView] = useState<"table" | "bracket">("table");
+  const [standingsView, setStandingsView] = useState<"table" | "bracket">("bracket");
   const [selectedScheduleWeek, setSelectedScheduleWeek] = useState(14);
   const [commissionerResults, setCommissionerResults] = useState<Record<number, "white_win" | "black_win" | "draw">>({});
   const { user } = useAuthContext();

@@ -32,9 +32,9 @@ describe("League phone navigation and action safety", () => {
     expect(readabilityStyles).toContain('body:has([data-testid="league-mobile-tab-bar"]):has([aria-label="Install OTB Chess app"]) .league-content-scale');
   });
 
-  it("reserves scrollable content clearance and a safe top inset for the Demo League", () => {
-    expect(demoSource).toContain('useState<TabId>("overview")');
-    expect(demoSource).toContain('useState<"table" | "bracket">("table")');
+  it("opens the Demo League on Bracket Display with safe mobile content clearance", () => {
+    expect(demoSource).toContain('useState<TabId>("standings")');
+    expect(demoSource).toContain('useState<"table" | "bracket">("bracket")');
     expect(demoSource).toContain('h-[100dvh] w-full max-w-full overflow-hidden overscroll-x-none');
     expect(demoSource).toContain("otb-header-safe lg:hidden");
     expect(demoSource).toContain("overflow-x-hidden overflow-y-auto pb-[calc(7rem+env(safe-area-inset-bottom,0px))] lg:pb-6");
