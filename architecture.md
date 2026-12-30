@@ -11,3 +11,11 @@ Quickstart uses six guided setup screens followed by the existing server-confirm
 The right panel retains a centered 48rem content rail for the context header, step navigation, form and desktop actions, with 20px mobile / 48px tablet / 64px desktop / 80px wide-desktop outer gutters. Segmented field cards retain their current rounded style, readable inputs and brand colors, with 20px mobile / 24px larger-screen padding and a quieter shadow. Related labels stay adjacent to their input rather than becoming separate spaced sections.
 
 The existing green/cream palette, Clash Display heading typography, theme variants, sidebar proportions, mobile navigation scrolling, keyboard interaction and reduced-motion behavior remain in place. Other mode flows, routing, APIs, persistence infrastructure and dependencies are unchanged.
+
+## Club event creation
+
+Extract the event-type chooser from ClubDashboard's obsolete relay-only details form into a small ClubEventTypePicker. A shared ClubEventSetupLayout provides a full-viewport accessible setup surface, brand header, desktop progress rail/mobile progress navigation, constrained content width and persistent actions. Reuse the existing ThemeContext, Lucide icon family, Tailwind utilities and useAccessibleOverlay rather than adding UI dependencies.
+
+ClubMeetupWizard owns three local guided steps and reuses existing createPersistedClubEvent/createPersistedRecurringEvents, cover cropper and completion callback. Step validation checks title and valid ordered same-day local date/times before review; empty end time remains optional. Navigation does not submit; only an explicitly activated final Publish button starts persistence. Preserve the existing weekly default and supported recurrence horizons, make recurrence visible on review, and keep errors in context with retry available. No new ticketing or payment behavior.
+
+Puzzle Relay is retired at new-event creation and gameplay mutation API boundaries and removed from meetup-page active session rendering. Legacy type parsing, stored event/session schema and read access remain for non-destructive compatibility; existing events are not converted to another mode or deleted. Changes are limited to event setup and this retirement.

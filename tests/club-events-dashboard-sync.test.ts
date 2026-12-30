@@ -42,7 +42,19 @@ describe("Club Events dashboard synchronization", () => {
     expect(registry).toContain("const canonicalEvent = toClubEvent");
     expect(meetupWizard).toContain("await createPersistedClubEvent");
     expect(meetupWizard).toContain("await createPersistedRecurringEvents");
-    expect(dashboard).toContain("await createPersistedClubEvent");
+    expect(meetupWizard).toContain("<ClubEventSetupLayout");
+    expect(meetupWizard).toContain("onCreated(seed)");
+    expect(dashboard).toContain("showCreateEvent && user && isOwnerOrDirector");
+    expect(dashboard).toContain("<ClubEventTypePicker");
+    expect(dashboard).toContain("onOpenMeetupWizard={() => setShowMeetupWizard(true)}");
+    expect(dashboard).toContain("onOpenTournamentWizard={() => setShowTournamentWizard(true)}");
+    expect(dashboard).not.toContain("await createPersistedClubEvent");
+    const wizardCompletion = dashboard.slice(dashboard.indexOf("<ClubMeetupWizard"), dashboard.indexOf("{/* ── Invite Members Dialog"));
+    expect(wizardCompletion).toContain("onCreated={(event) => {");
+    expect(wizardCompletion).toContain("refreshEvents()");
+    expect(wizardCompletion).toContain("refreshFeed()");
+    expect(wizardCompletion).toContain("recordMeetupCreated(club.id, user.displayName, event.title, event.id");
+    expect(wizardCompletion).toContain("navigate(`/clubs/${club.id}/meetup/${event.id}`)");
     expect(profile).toContain("await createPersistedClubEvent");
   });
 

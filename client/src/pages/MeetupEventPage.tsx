@@ -45,7 +45,6 @@ import { CheckInAnnounceModal } from "@/components/CheckInAnnounceModal";
 import { authFetch } from "@/lib/apiFetch";
 import { ClipboardList } from "lucide-react";
 import { toast } from "sonner";
-import { ClubPuzzleRelaySession } from "@/components/club/ClubPuzzleRelaySession";
 import { ClubDashboardSidebar, type ClubDashboardSidebarItem } from "@/components/club/ClubDashboardSidebar";
 
 const RECURRENCE_LABELS: Record<string, string> = {
@@ -433,15 +432,6 @@ export default function MeetupEventPage() {
                         </div>
                       )}
                     </div>
-
-                    {event.eventType === "puzzle_relay" && clubId && eventId && (
-                      <ClubPuzzleRelaySession
-                        clubId={clubId}
-                        eventId={eventId}
-                        currentUserId={user?.id}
-                        canManage={Boolean(isOwnerOrDirector)}
-                      />
-                    )}
 
                     {/* Checked-in attendees (event day only) */}
                     {onEventDay && checkedInMembers.length > 0 && (

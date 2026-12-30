@@ -27,7 +27,7 @@ const migratedOverlays = [
   "client/src/components/RegisterGameModal.tsx",
   "client/src/components/SpectatorQRScreen.tsx",
   "client/src/components/SpectatorShareModal.tsx",
-  "client/src/components/ClubMeetupWizard.tsx",
+  "client/src/components/club/ClubEventSetupLayout.tsx",
   "client/src/components/ClubShareModal.tsx",
   "client/src/components/ContactOwnerModal.tsx",
   "client/src/components/CreateClubWizard.tsx",
@@ -104,7 +104,7 @@ describe("principal custom overlay accessibility", () => {
     const expectations = new Map<string, number>([
       ["client/src/components/AvatarNavDropdown.tsx", 1],
       ["client/src/components/TournamentWizard.tsx", 3],
-      ["client/src/pages/ClubDashboard.tsx", 10],
+      ["client/src/pages/ClubDashboard.tsx", 9],
       ["client/src/pages/ClubProfile.tsx", 5],
     ]);
 

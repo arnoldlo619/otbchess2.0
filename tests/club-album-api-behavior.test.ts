@@ -34,6 +34,8 @@ const publicClub = {
   isPublic: 1,
 };
 
+const relayRetiredMessage = "Puzzle Relay is no longer available. Create a Club Meetup or Club Tournament instead.";
+
 function queryBuilder(result: unknown) {
   const builder: Record<string, unknown> = {};
   builder.from = () => builder;
@@ -149,16 +151,8 @@ describe("Club Album API behavior", () => {
     }));
   });
 
-  it("creates Puzzle Relay events with validated teams and difficulty", async () => {
-    const createdEvent = {
-      id: "relay-event-1", clubId: "club-1", title: "Friday Puzzle Relay", description: null,
-      startAt: new Date("2026-10-10T19:00:00.000Z"), endAt: null, venue: null, address: null,
-      admissionNote: null, coverImageUrl: null, accentColor: "#4CAF50", creatorId: "owner-1",
-      creatorName: "Owner", isPublished: 1, eventType: "puzzle_relay", tournamentId: null,
-      puzzleRelayTeams: 4, puzzleRelayDifficulty: "advanced", recurrence: "none", recurrenceSeriesId: null,
-      recurrenceEndDate: null, createdAt: new Date(), updatedAt: new Date(),
-    };
-    const { insertValues } = fakeDb([[publicClub], [], [], [createdEvent]]);
+  it("rejects otherwise valid Puzzle Relay creation as retired without writing", async () => {
+    const { db } = fakeDb([[publicClub], []]);
 
     const response = await fetch(`${baseUrl}/api/clubs/club-1/events`, {
       method: "POST",
@@ -173,32 +167,186 @@ describe("Club Album API behavior", () => {
       }),
     });
 
-    expect(response.status).toBe(201);
-    expect(insertValues).toHaveBeenCalledWith(expect.objectContaining({
-      eventType: "puzzle_relay",
-      puzzleRelayTeams: 4,
-      puzzleRelayDifficulty: "advanced",
-    }));
+    expect(response.status).toBe(410);
+    await expect(response.json()).resolves.toEqual({ error: relayRetiredMessage });
+    expect(db.insert).not.toHaveBeenCalled();
+    expect(db.update).not.toHaveBeenCalled();
+    expect(db.delete).not.toHaveBeenCalled();
+    expect(mocks.storagePut).not.toHaveBeenCalled();
   });
 
-  it("rejects invalid Puzzle Relay team settings before an event is inserted", async () => {
-    const { insertValues } = fakeDb([[publicClub], []]);
+  it("returns retirement rather than settings validation for a director's Puzzle Relay request", async () => {
+    const { db } = fakeDb([[publicClub], [{ role: "director" }]]);
 
     const response = await fetch(`${baseUrl}/api/clubs/club-1/events`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", "x-test-user-id": "owner-1" },
+      headers: { "Content-Type": "application/json", "x-test-user-id": "director-1" },
       body: JSON.stringify({
         title: "Broken Relay",
         startAt: "2026-10-10T19:00:00.000Z",
         eventType: "puzzle_relay",
         puzzleRelayTeams: 9,
-        puzzleRelayDifficulty: "advanced",
+        puzzleRelayDifficulty: "unsupported",
       }),
     });
 
-    expect(response.status).toBe(400);
-    expect(await response.json()).toMatchObject({ error: expect.stringContaining("Puzzle Relay requires") });
-    expect(insertValues).not.toHaveBeenCalled();
+    expect(response.status).toBe(410);
+    await expect(response.json()).resolves.toEqual({ error: relayRetiredMessage });
+    expect(db.insert).not.toHaveBeenCalled();
+    expect(db.update).not.toHaveBeenCalled();
+    expect(db.delete).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { eventType: "PUZZLE_RELAY", tournamentId: undefined },
+    { eventType: " puzzle_relay ", tournamentId: undefined },
+    { eventType: "\tPuZzLe_ReLaY\n", tournamentId: undefined },
+    { eventType: "puzzle_relay", tournamentId: "tournament-1" },
+    { eventType: "\tPuZzLe_ReLaY\n", tournamentId: "tournament-1" },
+  ])("blocks relay creation normalization/linking bypasses: $eventType, $tournamentId", async ({ eventType, tournamentId }) => {
+    const { db } = fakeDb([[publicClub], [], [{ id: "existing-event", clubId: "club-1" }]]);
+    const response = await fetch(`${baseUrl}/api/clubs/club-1/events`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-test-user-id": "owner-1" },
+      body: JSON.stringify({
+        id: "existing-event",
+        title: "Relay bypass",
+        startAt: "2026-10-10T19:00:00.000Z",
+        eventType,
+        tournamentId,
+        coverImageUrl: `data:image/webp;base64,${Buffer.from("relay-cover").toString("base64")}`,
+      }),
+    });
+
+    expect(response.status).toBe(410);
+    await expect(response.json()).resolves.toEqual({ error: relayRetiredMessage });
+    expect(db.select).toHaveBeenCalledTimes(2);
+    expect(db.insert).not.toHaveBeenCalled();
+    expect(db.update).not.toHaveBeenCalled();
+    expect(db.delete).not.toHaveBeenCalled();
+    expect(mocks.storagePut).not.toHaveBeenCalled();
+  });
+
+  it("keeps the owner/director creation guard ahead of relay retirement", async () => {
+    const { db } = fakeDb([[publicClub], [{ role: "member" }]]);
+    const response = await fetch(`${baseUrl}/api/clubs/club-1/events`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-test-user-id": "member-1" },
+      body: JSON.stringify({ eventType: "puzzle_relay" }),
+    });
+
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toEqual({ error: "Only directors can create events" });
+    expect(db.insert).not.toHaveBeenCalled();
+    expect(db.update).not.toHaveBeenCalled();
+    expect(db.delete).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    "events",
+    "events/relay-event-1/puzzle-relay/start",
+    "events/relay-event-1/puzzle-relay/attempt",
+  ])("requires authentication before the retired API or database: %s", async (route) => {
+    const response = await fetch(`${baseUrl}/api/clubs/club-1/${route}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ eventType: "puzzle_relay" }),
+    });
+
+    expect(response.status).toBe(401);
+    expect(mocks.getDb).not.toHaveBeenCalled();
+  });
+
+  describe.each(["start", "attempt"])("retired Puzzle Relay %s API", (action) => {
+    it.each(["owner-1", "director-1", "member-1"])("returns 410 for authorized %s without any mutation", async (userId) => {
+      const { db } = fakeDb([[publicClub], [{ id: "membership-1" }]]);
+      const response = await fetch(`${baseUrl}/api/clubs/test-club/events/relay-event-1/puzzle-relay/${action}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-test-user-id": userId },
+        body: JSON.stringify({ teamId: "team-1", from: "e2", to: "e4" }),
+      });
+
+      expect(response.status).toBe(410);
+      await expect(response.json()).resolves.toEqual({ error: relayRetiredMessage });
+      expect(db.select).toHaveBeenCalledTimes(userId === "owner-1" ? 1 : 2);
+      expect(db.insert).not.toHaveBeenCalled();
+      expect(db.update).not.toHaveBeenCalled();
+      expect(db.delete).not.toHaveBeenCalled();
+      expect(mocks.storagePut).not.toHaveBeenCalled();
+    });
+
+    it("returns retirement without requiring a valid gameplay payload or event", async () => {
+      const { db } = fakeDb([[publicClub]]);
+      const response = await fetch(`${baseUrl}/api/clubs/test-club/events/missing-event/puzzle-relay/${action}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-test-user-id": "owner-1" },
+        body: JSON.stringify({}),
+      });
+
+      expect(response.status).toBe(410);
+      await expect(response.json()).resolves.toEqual({ error: relayRetiredMessage });
+      expect(db.select).toHaveBeenCalledTimes(1);
+      expect(db.insert).not.toHaveBeenCalled();
+      expect(db.update).not.toHaveBeenCalled();
+      expect(db.delete).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      { name: "non-member", results: [[publicClub], []], selectCount: 2 },
+      { name: "missing club", results: [[]], selectCount: 1 },
+    ])("preserves private club access checks for $name", async ({ results, selectCount }) => {
+      const { db } = fakeDb(results);
+      const response = await fetch(`${baseUrl}/api/clubs/test-club/events/relay-event-1/puzzle-relay/${action}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-test-user-id": "outsider-1" },
+        body: JSON.stringify({}),
+      });
+
+      expect(response.status).toBe(404);
+      await expect(response.json()).resolves.toEqual({ error: "Club not found" });
+      expect(db.select).toHaveBeenCalledTimes(selectCount);
+      expect(db.insert).not.toHaveBeenCalled();
+      expect(db.update).not.toHaveBeenCalled();
+      expect(db.delete).not.toHaveBeenCalled();
+    });
+  });
+
+  it("keeps stored Puzzle Relay sessions readable without modifying history", async () => {
+    const { db } = fakeDb([
+      [publicClub],
+      [{ id: "relay-event-1", clubId: "club-1", eventType: "puzzle_relay", tournamentId: null }],
+      [{ id: "session-1", clubId: "club-1", eventId: "relay-event-1", status: "completed", difficulty: "advanced", puzzlesPerTeam: 5, startedBy: "owner-1", startedAt: new Date("2026-10-10T19:00:00.000Z"), completedAt: new Date("2026-10-10T19:30:00.000Z") }],
+      [{ id: "team-1", teamNumber: 1, name: "Team 1", score: 5, currentPuzzleIndex: 5, currentMemberIndex: 0, completedAt: new Date("2026-10-10T19:30:00.000Z") }],
+      [{ teamId: "team-1", userId: "owner-1", displayName: "Owner", avatarUrl: null, orderIndex: 0 }],
+    ]);
+    const response = await fetch(`${baseUrl}/api/clubs/test-club/events/relay-event-1/puzzle-relay`, {
+      headers: { "x-test-user-id": "owner-1" },
+    });
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({
+      session: {
+        id: "session-1", status: "completed", difficulty: "advanced",
+        teams: [{ id: "team-1", score: 5, completed: true, currentPuzzle: null, members: [{ userId: "owner-1" }] }],
+      },
+    });
+    expect(db.insert).not.toHaveBeenCalled();
+    expect(db.update).not.toHaveBeenCalled();
+    expect(db.delete).not.toHaveBeenCalled();
+  });
+
+  it("retains explicit legacy event deletion compatibility", async () => {
+    const { db, deleteWhere } = fakeDb([[publicClub], [], [{ id: "session-1" }], [{ id: "team-1" }]]);
+    const response = await fetch(`${baseUrl}/api/clubs/club-1/events/relay-event-1`, {
+      method: "DELETE",
+      headers: { "x-test-user-id": "owner-1" },
+    });
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({ success: true });
+    expect(deleteWhere).toHaveBeenCalledTimes(4);
+    expect(db.insert).not.toHaveBeenCalled();
+    expect(db.update).not.toHaveBeenCalled();
   });
 
   it("validates required album metadata and creates a valid owner album", async () => {
